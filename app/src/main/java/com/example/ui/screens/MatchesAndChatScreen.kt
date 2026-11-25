@@ -1,0 +1,2261 @@
+package com.example.ui.screens
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.CalendarContract
+import android.widget.Toast
+import java.util.Locale
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.model.*
+import com.example.ui.theme.*
+import com.example.data.AiMessageTone
+import com.example.ui.components.AiMessageAssistantDialog
+import com.example.ui.components.FirstMeetupChecklistDialog
+import com.example.ui.components.SafetyWalkDialog
+import coil.compose.AsyncImage
+
+@Composable
+fun MatchesAndChatScreen(
+    matches: List<MatchItem>,
+    favorites: List<FavoriteProfileItem> = emptyList(),
+    activeChat: MatchItem?,
+    onSelectMatch: (MatchItem) -> Unit,
+    onBackFromChat: () -> Unit,
+    onSendMessage: (String) -> Unit,
+    onProposeWalk: (DatingProfile) -> Unit,
+    onRemoveFavorite: (FavoriteProfileItem) -> Unit = {},
+    onSendFavoriteNow: (FavoriteProfileItem) -> Unit = {},
+    onGenerateAiMessage: (DatingProfile, AiMessageTone, String?, (String) -> Unit) -> Unit = { _, _, _, _ -> },
+    isGeneratingAi: Boolean = false,
+    userPhoneNumber: String = "",
+    onSendPhotoMessage: (String) -> Unit = {},
+    onSendVoiceMemo: (Int) -> Unit = {},
+    onSendWalkAppointment: (String, String, String) -> Unit = { _, _, _ -> },
+    onShareLocation: (String, Double, Double) -> Unit = { _, _, _ -> },
+    trustedSafetyContact: TrustedSafetyContact = TrustedSafetyContact(),
+    safetyWalkSessions: List<SafetyWalkSession> = emptyList(),
+    onStartSafetyWalk: (String, String, String, String, String, Int) -> Unit = { _, _, _, _, _, _ -> },
+    onConfirmReturnedSafely: (String) -> Unit = {},
+    onTriggerDeadManAlert: (String) -> Unit = {},
+    onSendWouldYouRather: (WouldYouRatherQuestion, String) -> Unit = { _, _ -> },
+    isProAccount: Boolean = false,
+    onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
+    onReportAndMonitorUser: (DatingProfile) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    if (activeChat != null) {
+        // Individual Chat View
+        ChatDetailView(
+            match = activeChat,
+            onBack = onBackFromChat,
+            onSendMessage = onSendMessage,
+            onSendPhotoMessage = onSendPhotoMessage,
+            onSendVoiceMemo = onSendVoiceMemo,
+            onSendWalkAppointment = onSendWalkAppointment,
+            onShareLocation = onShareLocation,
+            onProposeWalk = { onProposeWalk(activeChat.profile) },
+            onGenerateAiMessage = onGenerateAiMessage,
+            isGeneratingAi = isGeneratingAi,
+            userPhoneNumber = userPhoneNumber,
+            trustedSafetyContact = trustedSafetyContact,
+            safetyWalkSessions = safetyWalkSessions,
+            onStartSafetyWalk = onStartSafetyWalk,
+            onConfirmReturnedSafely = onConfirmReturnedSafely,
+            onTriggerDeadManAlert = onTriggerDeadManAlert,
+            onSendWouldYouRather = onSendWouldYouRather,
+            onOpenAdminSupportCenter = onOpenAdminSupportCenter,
+            onReportAndMonitorUser = { onReportAndMonitorUser(activeChat.profile) },
+            modifier = modifier
+        )
+    } else {
+        // Matches List & Conversations View (3 Onglets : Messagerie, Matchs, Favoris)
+        MatchesListView(
+            matches = matches,
+            favorites = favorites,
+            isProAccount = isProAccount,
+            onSelectMatch = onSelectMatch,
+            onProposeWalk = onProposeWalk,
+            onRemoveFavorite = onRemoveFavorite,
+            onSendFavoriteNow = onSendFavoriteNow,
+            onOpenAdminSupportCenter = onOpenAdminSupportCenter,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun MatchesListView(
+    matches: List<MatchItem>,
+    favorites: List<FavoriteProfileItem>,
+    isProAccount: Boolean,
+    onSelectMatch: (MatchItem) -> Unit,
+    onProposeWalk: (DatingProfile) -> Unit,
+    onRemoveFavorite: (FavoriteProfileItem) -> Unit,
+    onSendFavoriteNow: (FavoriteProfileItem) -> Unit,
+    onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
+    modifier: Modifier = Modifier
+) {
+    var selectedSection by remember(isProAccount) { mutableStateOf(0) } // 0: Messagerie, 1: Matchs, 2: Favoris secrets
+
+    val adminMatch = remember(matches) {
+        matches.find { it.id == "match_admin_official" || it.profile.id == "admin_official_support" }
+    }
+    val regularMatches = remember(matches) {
+        matches.filterNot { it.id == "match_admin_official" || it.profile.id == "admin_official_support" }
+    }
+    val unreadCount = remember(matches) {
+        matches.count { it.hasUnread }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("matches_list_view")
+    ) {
+        // Top Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = if (isProAccount) "Messagerie Clients 💼" else "Messages & Favoris",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (isProAccount) {
+                        "Échanges directs avec les propriétaires d'animaux"
+                    } else {
+                        "Messagerie, affinités mutuelles et favoris secrets"
+                    },
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (unreadCount > 0) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = DogCoralPrimary
+                ) {
+                    Text(
+                        text = "$unreadCount non lu${if (unreadCount > 1) "s" else ""}",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        // Section Tabs Switcher (masqué en compte Pro : messagerie clients directe)
+        if (!isProAccount) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+        ) {
+            SegmentedButton(
+                selected = selectedSection == 0,
+                onClick = { selectedSection = 0 },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
+                icon = {},
+                modifier = Modifier.testTag("segment_messagerie_tab")
+            ) {
+                val adminHasUnread = adminMatch?.hasUnread == true
+                Text(
+                    text = if (adminHasUnread) "💬 Messagerie 🔴" else "💬 Messagerie",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+            SegmentedButton(
+                selected = selectedSection == 1,
+                onClick = { selectedSection = 1 },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
+                icon = {},
+                modifier = Modifier.testTag("segment_matches_tab")
+            ) {
+                Text(
+                    text = "🐾 Affinités (${regularMatches.size})",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+            SegmentedButton(
+                selected = selectedSection == 2,
+                onClick = { selectedSection = 2 },
+                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+                icon = {},
+                modifier = Modifier.testTag("segment_favorites_tab")
+            ) {
+                Text(
+                    text = "⭐ Favoris (${favorites.size})",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        when (selectedSection) {
+            0 -> {
+                // ==========================================
+                // 1. ONGLET MESSAGERIE (Discussions Matchs + Admin)
+                // ==========================================
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    // Pinned Official Admin Discussion Card
+                    item {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "CANAL OFFICIEL & ANNONCES 📢",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogAmberDark
+                                )
+                                Text(
+                                    text = "Administration DogDate",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            val hasAdminUnread = adminMatch?.hasUnread == true
+                            val lastAdminMsg = adminMatch?.messages?.lastOrNull()
+
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .border(
+                                        width = if (hasAdminUnread) 2.dp else 1.5.dp,
+                                        color = if (hasAdminUnread) DogCoralPrimary else DogAmberTertiary.copy(alpha = 0.8f),
+                                        shape = RoundedCornerShape(16.dp)
+                                    )
+                                    .clickable {
+                                        if (adminMatch != null) {
+                                            onSelectMatch(adminMatch)
+                                        }
+                                    }
+                                    .testTag("conversation_row_match_admin_official"),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (hasAdminUnread) DogCoralLight.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .clip(CircleShape)
+                                            .background(DogAmberLight)
+                                            .border(2.dp, DogAmberTertiary, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("⚡", fontSize = 26.sp)
+                                    }
+
+                                    Spacer(modifier = Modifier.width(12.dp))
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text = "Équipe DogDate ⚡ (Administration)",
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                            Text(
+                                                text = lastAdminMsg?.timestamp ?: "Support",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(3.dp))
+
+                                        Text(
+                                            text = lastAdminMsg?.text ?: "Annonces officielles, assistance et alertes canines de Rennes Métropole.",
+                                            fontSize = 13.sp,
+                                            color = if (hasAdminUnread) DogCoralPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = if (hasAdminUnread) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+
+                                        Spacer(modifier = Modifier.height(4.dp))
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = DogAmberLight
+                                            ) {
+                                                Text(
+                                                    text = "Canal officiel • Toujours disponible",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = DogAmberDark,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            if (hasAdminUnread) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = DogCoralPrimary
+                                                ) {
+                                                    Text(
+                                                        text = "NOUVEAU MESSAGE",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = Color.White,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = { onOpenAdminSupportCenter(1, "GENERAL") },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 40.dp)
+                                                    .testTag("admin_row_tickets_button")
+                                            ) {
+                                                Text("📋 Mes tickets", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            Button(
+                                                onClick = { onOpenAdminSupportCenter(0, "GENERAL") },
+                                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 40.dp)
+                                                    .testTag("admin_row_new_ticket_button")
+                                            ) {
+                                                Text("✉️ Écrire au support", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Section Header: Discussions entre maîtres ou clients
+                    item {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = if (isProAccount) "DISCUSSIONS CLIENTS GARDE PRO 💬" else "DISCUSSIONS & AFFINITÉS 💬",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    if (regularMatches.isEmpty()) {
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(if (isProAccount) "💼" else "🐕", fontSize = 36.sp)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = if (isProAccount) "Aucune conversation client pour l'instant" else "Aucune discussion pour l'instant",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = if (isProAccount) {
+                                            "Dès qu'un propriétaire réserve un rendez-vous ou vous contacte pour une garde, la conversation apparaît ici."
+                                        } else {
+                                            "Dès qu'un coup de cœur est mutuel avec un maître, votre discussion apparaît ici. Consultez aussi l'onglet « Affinités » !"
+                                        },
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(regularMatches) { match ->
+                            val lastMessage = match.messages.lastOrNull()
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelectMatch(match) }
+                                    .testTag("conversation_row_${match.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Dog avatar with human indicator
+                                    Box(
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                    ) {
+                                        if (match.profile.dog.imageResId != null) {
+                                            Image(
+                                                painter = painterResource(id = match.profile.dog.imageResId),
+                                                contentDescription = match.profile.dog.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .background(DogCoralLight),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(if (match.profile.human.hasPet) match.profile.dog.breed.emoji else "💚", fontSize = 24.sp)
+                                                }
+                                            }
+
+                                            // Small human badge
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomEnd)
+                                                    .size(20.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(match.profile.human.avatarBgColorHex))
+                                                    .border(1.5.dp, Color.White, CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    match.profile.human.name.take(1),
+                                                    color = Color.White,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.width(14.dp))
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = match.profile.displayTitleWithPet,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            Text(
+                                                text = lastMessage?.timestamp ?: match.matchedDate,
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(2.dp))
+
+                                        Text(
+                                            text = lastMessage?.text ?: "Vous avez matché ! Dites bonjour 🐾",
+                                            fontSize = 13.sp,
+                                            color = if (match.hasUnread) DogCoralPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = if (match.hasUnread) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+
+                                        // Walk badge if planned
+                                        if (match.scheduledWalk != null) {
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = DogTealContainer
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text("🌳", fontSize = 11.sp)
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Balade ${match.scheduledWalk.dateTime}",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = DogTealDark
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.5.dp)
+                        }
+                    }
+                }
+            }
+
+            1 -> {
+                // ==========================================
+                // 2. ONGLET MATCHS (Liste complète des profils matchés)
+                // ==========================================
+                if (regularMatches.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("🐾", fontSize = 48.sp)
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "Aucun match pour l'instant",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Continuez à swiper des toutous dans l'onglet 'Découvrir' pour démarrer des conversations et organiser des balades !",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        // Quick Carousel at top of Matchs tab
+                        item {
+                            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                Text(
+                                    text = "NOUVEAUX MATCHS RAPIDES 🐾",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogCoralPrimary,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(regularMatches) { match ->
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .clickable { onSelectMatch(match) }
+                                                .padding(2.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(62.dp)
+                                                    .clip(CircleShape)
+                                                    .border(2.dp, DogCoralPrimary, CircleShape)
+                                            ) {
+                                                if (match.profile.dog.imageResId != null) {
+                                                    Image(
+                                                        painter = painterResource(id = match.profile.dog.imageResId),
+                                                        contentDescription = match.profile.dog.name,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .background(DogCoralLight),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(if (match.profile.human.hasPet) match.profile.dog.breed.emoji else "💚", fontSize = 24.sp)
+                                                    }
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = if (match.profile.human.hasPet && match.profile.dog.name.isNotBlank()) match.profile.dog.name else match.profile.human.name,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Detailed Match Cards
+                        item {
+                            Text(
+                                text = "PROFILS MATCHÉS (${regularMatches.size})",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        items(regularMatches) { match ->
+                            val dog = match.profile.dog
+                            val human = match.profile.human
+
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("match_card_${match.id}"),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        // Dog Photo / Avatar
+                                        Box(
+                                            modifier = Modifier
+                                                .size(72.dp)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .border(1.5.dp, DogCoralPrimary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                                        ) {
+                                            if (dog.imageResId != null) {
+                                                Image(
+                                                    painter = painterResource(id = dog.imageResId),
+                                                    contentDescription = dog.name,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .background(DogCoralLight),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(if (match.profile.human.hasPet) dog.breed.emoji else "💚", fontSize = 32.sp)
+                                                    }
+                                                }
+                                            }
+
+                                            Spacer(modifier = Modifier.width(14.dp))
+
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = if (match.profile.human.hasPet && dog.name.isNotBlank()) {
+                                                            "${dog.name}, ${dog.ageMonths / 12} an${if (dog.ageMonths >= 24) "s" else ""}"
+                                                        } else {
+                                                            "${human.name}, ${human.age} ans 💚"
+                                                        },
+                                                        fontWeight = FontWeight.Black,
+                                                        fontSize = 17.sp,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = DogCoralLight
+                                                ) {
+                                                    Text(
+                                                        text = "${match.profile.compatibilityPercentage}% compatible",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = DogCoralDark,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            Spacer(modifier = Modifier.height(2.dp))
+
+                                            Text(
+                                                text = "${dog.breed.displayName} • ${dog.gender}",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+
+                                            Spacer(modifier = Modifier.height(4.dp))
+
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text = "Maître : ${human.name}",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                if (human.isCertifiedMaster) {
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("🛡️", fontSize = 12.sp)
+                                                }
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "• à ${String.format(Locale.FRANCE, "%.1f", human.distanceKm)} km",
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+
+                                            if (human.favoriteSpots.isNotEmpty()) {
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = "🌳 ${human.favoriteSpots.first()}",
+                                                    fontSize = 11.sp,
+                                                    color = DogTealDark,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.5.dp)
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    // Action Buttons: Discuter & Proposer une balade
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { onSelectMatch(match) },
+                                            modifier = Modifier.weight(1f).testTag("match_chat_btn_${match.id}"),
+                                            shape = RoundedCornerShape(12.dp),
+                                            contentPadding = PaddingValues(vertical = 8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.Chat,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Discuter", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+
+                                        Button(
+                                            onClick = { onProposeWalk(match.profile) },
+                                            modifier = Modifier.weight(1f).testTag("match_propose_walk_btn_${match.id}"),
+                                            colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                                            shape = RoundedCornerShape(12.dp),
+                                            contentPadding = PaddingValues(vertical = 8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = Color.White
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Proposer balade", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            2 -> {
+                // ==========================================
+                // 3. ONGLET FAVORIS SECRETS (Envoi secret sans stress)
+                // ==========================================
+                FavoritesSectionView(
+                    favorites = favorites,
+                    onRemoveFavorite = onRemoveFavorite,
+                    onSendFavoriteNow = onSendFavoriteNow
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatDetailView(
+    match: MatchItem,
+    onBack: () -> Unit,
+    onSendMessage: (String) -> Unit,
+    onSendPhotoMessage: (String) -> Unit = {},
+    onSendVoiceMemo: (Int) -> Unit = {},
+    onSendWalkAppointment: (String, String, String) -> Unit = { _, _, _ -> },
+    onShareLocation: (String, Double, Double) -> Unit = { _, _, _ -> },
+    onProposeWalk: () -> Unit,
+    onGenerateAiMessage: (DatingProfile, AiMessageTone, String?, (String) -> Unit) -> Unit = { _, _, _, _ -> },
+    isGeneratingAi: Boolean = false,
+    userPhoneNumber: String = "",
+    trustedSafetyContact: TrustedSafetyContact = TrustedSafetyContact(),
+    safetyWalkSessions: List<SafetyWalkSession> = emptyList(),
+    onStartSafetyWalk: (String, String, String, String, String, Int) -> Unit = { _, _, _, _, _, _ -> },
+    onConfirmReturnedSafely: (String) -> Unit = {},
+    onTriggerDeadManAlert: (String) -> Unit = {},
+    onSendWouldYouRather: (WouldYouRatherQuestion, String) -> Unit = { _, _ -> },
+    onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
+    onReportAndMonitorUser: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    BackHandler { onBack() }
+    val context = LocalContext.current
+    val isAdminChannel = remember(match.id, match.profile.id) {
+        match.id == "match_admin_official" || match.profile.id == "admin_official_support"
+    }
+    var inputText by remember { mutableStateOf("") }
+    var isAiAssistantOpen by remember { mutableStateOf(false) }
+    var isSharePhoneDialogVisible by remember { mutableStateOf(false) }
+    var isScheduleAppointmentOpen by remember { mutableStateOf(false) }
+    var isShareLocationOpen by remember { mutableStateOf(false) }
+    var isSafetyWalkDialogOpen by remember { mutableStateOf(false) }
+    var isMeetupChecklistOpen by remember { mutableStateOf(false) }
+    var isWouldYouRatherOpen by remember { mutableStateOf(false) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onSendPhotoMessage(uri.toString())
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("chat_detail_view")
+    ) {
+        // Chat App Bar
+        TopAppBar(
+            title = {
+                if (isAdminChannel) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(DogAmberLight)
+                                .border(1.5.dp, DogAmberTertiary, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("⚡", fontSize = 19.sp)
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Équipe DogDate ⚡",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                text = "Administration & Support Officiel",
+                                fontSize = 11.sp,
+                                color = DogTealDark,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                        ) {
+                            if (match.profile.dog.imageResId != null) {
+                                Image(
+                                    painter = painterResource(id = match.profile.dog.imageResId),
+                                    contentDescription = match.profile.dog.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Text(if (match.profile.human.hasPet) match.profile.dog.breed.emoji else "💚", fontSize = 20.sp)
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = match.profile.displayTitleWithPet,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (match.profile.human.hasPet) {
+                                    "${match.profile.dog.breed.displayName} • à ${String.format("%.1f", match.profile.human.distanceKm)} km"
+                                } else {
+                                    "Passionné(e) d'animaux • à ${String.format("%.1f", match.profile.human.distanceKm)} km"
+                                },
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
+            navigationIcon = {
+                IconButton(onClick = onBack, modifier = Modifier.testTag("chat_back_button")) {
+                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                }
+            },
+            actions = {
+                if (isAdminChannel) {
+                    FilledTonalButton(
+                        onClick = { onOpenAdminSupportCenter(1, "GENERAL") },
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = DogAmberLight),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .testTag("chat_admin_tickets_button")
+                    ) {
+                        Text("📋 Tickets", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogAmberDark)
+                    }
+                    Button(
+                        onClick = { onOpenAdminSupportCenter(0, "GENERAL") },
+                        colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .testTag("chat_admin_new_ticket_button")
+                    ) {
+                        Text("✉️ Ticket", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    // Button to schedule walk appointment in chat
+                    FilledTonalIconButton(
+                        onClick = { isScheduleAppointmentOpen = true },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = DogTealContainer),
+                        modifier = Modifier.testTag("chat_schedule_rdv_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = "Fixer RDV",
+                            tint = DogTealDark,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    // AI Assistant Magic Wand Button
+                    FilledTonalIconButton(
+                        onClick = { isAiAssistantOpen = true },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = DogCoralLight),
+                        modifier = Modifier.testTag("chat_open_ai_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = "Rédiger avec l'IA",
+                            tint = DogCoralDark,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    // Report & Surveillance button
+                    FilledTonalIconButton(
+                        onClick = onReportAndMonitorUser,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFFFFEBEE)),
+                        modifier = Modifier.testTag("chat_report_surveillance_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Flag,
+                            contentDescription = "Signaler et mettre sous surveillance",
+                            tint = Color(0xFFC62828),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    // Button to propose walk directly from chat
+                    Button(
+                        onClick = onProposeWalk,
+                        colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(end = 8.dp).testTag("chat_propose_walk_button")
+                    ) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Balade", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+        )
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        // Bannière Balade en sécurité active + Dead Man's Switch (#25)
+        val ongoingSafetySession = safetyWalkSessions.firstOrNull { !it.returnedSafely }
+        if (ongoingSafetySession != null) {
+            val deadlineMillis = ongoingSafetySession.expectedReturnMillis ?: 0L
+            val isOverdue = deadlineMillis > 0L && System.currentTimeMillis() > deadlineMillis
+            Surface(
+                color = if (isOverdue || ongoingSafetySession.deadManAlertTriggered) Color(0xFFFFEBEE) else Color(0xFFE8F5E9),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { isSafetyWalkDialogOpen = true }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isOverdue || ongoingSafetySession.deadManAlertTriggered) {
+                            "⏰ Retour prévu dépassé (${ongoingSafetySession.expectedReturnDisplay}) ! Confirmez ou alertez"
+                        } else {
+                            "🛡️ Balade sécurisée (${ongoingSafetySession.location}${if (ongoingSafetySession.expectedReturnDisplay.isNotBlank()) " • Retour ${ongoingSafetySession.expectedReturnDisplay}" else ""})"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isOverdue || ongoingSafetySession.deadManAlertTriggered) Color(0xFFB71C1C) else Color(0xFF1B5E20),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { onConfirmReturnedSafely(ongoingSafetySession.id) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Text("Bien rentré(e) ✅", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20))
+                    }
+                }
+            }
+        }
+
+        // Messages List
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            reverseLayout = false,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 12.dp)
+        ) {
+            // Intro Card (Admin Support vs Match Canin)
+            item {
+                if (isAdminChannel) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = DogAmberLight.copy(alpha = 0.72f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "⚡ Canal Direct Administration DogDate",
+                                fontWeight = FontWeight.Black,
+                                color = DogAmberDark,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "Écrivez directement ci-dessous ou ouvrez un ticket structuré (catégorie, urgence, pièce jointe) avec suivi en temps réel des réponses vers notre support officiel (dogdate@netc.fr).",
+                                fontSize = 11.5.sp,
+                                color = DogAmberDark.copy(alpha = 0.9f),
+                                textAlign = TextAlign.Center
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onOpenAdminSupportCenter(1, "GENERAL") },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 40.dp)
+                                ) {
+                                    Text("📋 Suivi tickets", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Button(
+                                    onClick = { onOpenAdminSupportCenter(0, "GENERAL") },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 40.dp)
+                                ) {
+                                    Text("✉️ Ticket structuré", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = DogCoralLight.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("🐾 Duo canin confirmé !", fontWeight = FontWeight.Bold, color = DogCoralDark, fontSize = 14.sp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Vous et ${match.profile.human.name} avez eu un coup de cœur mutuel. Échangez des photos de vos toutous, un vocal ou fixez un rendez-vous !",
+                                fontSize = 12.sp,
+                                color = DogCoralDark.copy(alpha = 0.9f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+
+            items(match.messages) { message ->
+                MessageBubble(
+                    message = message,
+                    partnerName = if (isAdminChannel) "Administration DogDate ⚡" else match.profile.human.name,
+                    dogName = if (isAdminChannel) "" else match.profile.dog.name
+                )
+            }
+        }
+
+        // Quick Reply & Action Suggestions
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isAdminChannel) {
+                item {
+                    AssistChip(
+                        onClick = { onOpenAdminSupportCenter(0, "GENERAL") },
+                        label = { Text("✉️ Ticket structuré", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                        modifier = Modifier.testTag("admin_chip_compose_ticket")
+                    )
+                }
+                item {
+                    AssistChip(
+                        onClick = { onOpenAdminSupportCenter(1, "GENERAL") },
+                        label = { Text("📋 Suivi réponses", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogAmberDark) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = DogAmberLight),
+                        modifier = Modifier.testTag("admin_chip_track_tickets")
+                    )
+                }
+                item {
+                    AssistChip(
+                        onClick = { onOpenAdminSupportCenter(0, "BUG") },
+                        label = { Text("🐛 Signaler un bug", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralDark) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = DogCoralLight),
+                        modifier = Modifier.testTag("admin_chip_bug")
+                    )
+                }
+                item {
+                    AssistChip(
+                        onClick = { onOpenAdminSupportCenter(0, "COMPTE_PRO") },
+                        label = { Text("💼 Compte Pro / Certif", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                        modifier = Modifier.testTag("admin_chip_pro")
+                    )
+                }
+            } else {
+            // Bouton Fixer RDV de balade
+            item {
+                AssistChip(
+                    onClick = { isScheduleAppointmentOpen = true },
+                    label = {
+                        Text("📅 Fixer un RDV", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            tint = DogTealSecondary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                    modifier = Modifier.testTag("quick_schedule_rdv_chip")
+                )
+            }
+
+            // Bouton Partager point GPS / Itinéraire direct
+            item {
+                AssistChip(
+                    onClick = { isShareLocationOpen = true },
+                    label = {
+                        Text("📍 Point de RDV", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Place,
+                            contentDescription = null,
+                            tint = DogTealSecondary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                    modifier = Modifier.testTag("quick_share_location_chip")
+                )
+            }
+
+            // Bouton Balade en sécurité
+            item {
+                AssistChip(
+                    onClick = { isSafetyWalkDialogOpen = true },
+                    label = {
+                        Text("🛡️ Balade en sécurité", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20))
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFE8F5E9)),
+                    modifier = Modifier.testTag("quick_safety_walk_chip")
+                )
+            }
+
+            // Bouton Guide express 1ère rencontre canine
+            item {
+                AssistChip(
+                    onClick = { isMeetupChecklistOpen = true },
+                    label = {
+                        Text("📋 Guide 1ère rencontre", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogAmberDark)
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogAmberLight),
+                    modifier = Modifier.testTag("quick_first_meetup_guide_chip")
+                )
+            }
+
+            // Mini-jeu « Tu préfères… » (#6)
+            item {
+                AssistChip(
+                    onClick = { isWouldYouRatherOpen = true },
+                    label = {
+                        Text("🎲 Tu préfères…", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralDark)
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogCoralLight),
+                    modifier = Modifier.testTag("quick_would_you_rather_chip")
+                )
+            }
+
+            // Prominent AI suggestion chip
+            item {
+                AssistChip(
+                    onClick = { isAiAssistantOpen = true },
+                    label = {
+                        Text("✨ Rédiger avec l'IA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralDark)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = DogCoralPrimary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogCoralLight.copy(alpha = 0.85f)),
+                    modifier = Modifier.testTag("quick_ai_chip")
+                )
+            }
+
+            // Bouton Partager mon Numéro (Privé par défaut, envoyé sur demande)
+            item {
+                AssistChip(
+                    onClick = { isSharePhoneDialogVisible = true },
+                    label = {
+                        Text("📱 Envoyer mon numéro", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Phone,
+                            contentDescription = null,
+                            tint = DogTealSecondary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                    modifier = Modifier.testTag("quick_share_phone_chip")
+                )
+            }
+            }
+        }
+
+        // Message Input Field with Photo and Mic attachments
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Photo Attachment Button
+                IconButton(
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                        .testTag("chat_pick_photo_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhotoCamera,
+                        contentDescription = "Envoyer une photo",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                // Voice Memo Button
+                IconButton(
+                    onClick = {
+                        Toast.makeText(context, "🎙️ Mémo vocal enregistré (0:14) !", Toast.LENGTH_SHORT).show()
+                        onSendVoiceMemo(14)
+                    },
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(DogCoralLight, CircleShape)
+                        .testTag("chat_voice_memo_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Mic,
+                        contentDescription = "Envoyer un vocal",
+                        tint = DogCoralDark,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    placeholder = { Text("Écrire un message...", fontSize = 13.sp) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("chat_input_field"),
+                    shape = RoundedCornerShape(20.dp),
+                    maxLines = 3
+                )
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                IconButton(
+                    onClick = {
+                        if (inputText.isNotBlank()) {
+                            onSendMessage(inputText)
+                            inputText = ""
+                        }
+                    },
+                    enabled = inputText.isNotBlank(),
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(if (inputText.isNotBlank()) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                        .testTag("send_message_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "Envoyer",
+                        tint = if (inputText.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    if (isAiAssistantOpen) {
+        AiMessageAssistantDialog(
+            targetProfile = match.profile,
+            isGenerating = isGeneratingAi,
+            onGenerate = { tone, instruction, onResultCallback ->
+                onGenerateAiMessage(match.profile, tone, instruction) { draftedText ->
+                    onResultCallback(draftedText)
+                }
+            },
+            onUseMessage = { text ->
+                inputText = text
+            },
+            onDismiss = { isAiAssistantOpen = false }
+        )
+    }
+
+    if (isSafetyWalkDialogOpen) {
+        SafetyWalkDialog(
+            partnerName = match.profile.human.name,
+            defaultLocation = match.profile.human.favoriteSpots.firstOrNull() ?: "Parc du Thabor (Rennes)",
+            defaultDateTime = "Aujourd'hui",
+            savedTrustedContact = trustedSafetyContact,
+            activeSessions = safetyWalkSessions,
+            onStartSession = onStartSafetyWalk,
+            onConfirmReturnedSafely = onConfirmReturnedSafely,
+            onTriggerDeadManAlert = onTriggerDeadManAlert,
+            onDismiss = { isSafetyWalkDialogOpen = false }
+        )
+    }
+
+    if (isMeetupChecklistOpen) {
+        FirstMeetupChecklistDialog(
+            onDismiss = { isMeetupChecklistOpen = false }
+        )
+    }
+
+    if (isWouldYouRatherOpen) {
+        AlertDialog(
+            onDismissRequest = { isWouldYouRatherOpen = false },
+            title = { Text("🎲 Brise-glace « Tu préfères… »", fontWeight = FontWeight.Bold) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(com.example.data.ExtendedDogDateData.WOULD_YOU_RATHER_QUESTIONS) { q ->
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("${q.categoryEmoji} Choisissez votre réponse à envoyer :", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Button(
+                                    onClick = {
+                                        onSendWouldYouRather(q, q.optionA)
+                                        isWouldYouRatherOpen = false
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(q.optionA, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        onSendWouldYouRather(q, q.optionB)
+                                        isWouldYouRatherOpen = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(q.optionB, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { isWouldYouRatherOpen = false }) { Text("Fermer") }
+            }
+        )
+    }
+
+    // Modal Fixer un Rendez-vous de Balade
+    if (isScheduleAppointmentOpen) {
+        val rennesSpots = listOf(
+            "Parc du Thabor (Roseraie)",
+            "Parc des Gayeulles (Zone caniparc)",
+            "Prairies Saint-Martin (Bords du canal)",
+            "Plaine de Baud (Plage & herbe)",
+            "Étangs d'Apigné (Grand tour)",
+            "Parc de Bréquigny"
+        )
+        val timeOptions = listOf(
+            "Aujourd'hui à 17h30",
+            "Demain à 11h00",
+            "Demain à 15h30",
+            "Samedi à 10h30",
+            "Samedi à 14h30",
+            "Dimanche à 15h00"
+        )
+        var selectedSpot by remember { mutableStateOf(rennesSpots.first()) }
+        var selectedTime by remember { mutableStateOf(timeOptions.first()) }
+        var customNote by remember { mutableStateOf("On apporte la balle et les friandises !") }
+
+        AlertDialog(
+            onDismissRequest = { isScheduleAppointmentOpen = false },
+            icon = {
+                Icon(Icons.Default.CalendarToday, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(36.dp))
+            },
+            title = {
+                Text("Fixer un rendez-vous de balade", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Lieu de la balade :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    rennesSpots.take(4).forEach { spot ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedSpot = spot }
+                                .padding(vertical = 2.dp)
+                        ) {
+                            RadioButton(selected = selectedSpot == spot, onClick = { selectedSpot = spot })
+                            Text(spot, fontSize = 13.sp)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Date & Heure :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    timeOptions.take(3).forEach { time ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedTime = time }
+                                .padding(vertical = 2.dp)
+                        ) {
+                            RadioButton(selected = selectedTime == time, onClick = { selectedTime = time })
+                            Text(time, fontSize = 13.sp)
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = customNote,
+                        onValueChange = { customNote = it },
+                        label = { Text("Petite note") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onSendWalkAppointment(selectedSpot, selectedTime, customNote)
+                        isScheduleAppointmentOpen = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Confirmer le RDV 🐾", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isScheduleAppointmentOpen = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
+    }
+
+    // Modal Partager un Point de Rendez-vous GPS
+    if (isShareLocationOpen) {
+        val spots = listOf(
+            Triple("Parc du Thabor (Entrée Est)", 48.1147, -1.6702),
+            Triple("Parc des Gayeulles (Entrée piscine)", 48.1345, -1.6421),
+            Triple("Prairies Saint-Martin (Passerelle)", 48.1250, -1.6765),
+            Triple("Plaine de Baud (Guinguette)", 48.1098, -1.6490)
+        )
+        AlertDialog(
+            onDismissRequest = { isShareLocationOpen = false },
+            icon = { Icon(Icons.Default.Place, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(36.dp)) },
+            title = { Text("Partager un point de rendez-vous", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Choisissez le point GPS à envoyer pour que votre binôme ouvre son itinéraire en direct :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    spots.forEach { (name, lat, lon) ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onShareLocation(name, lat, lon)
+                                    isShareLocationOpen = false
+                                }
+                        ) {
+                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("📍", fontSize = 18.sp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text("Coordonnées GPS directes", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { isShareLocationOpen = false }) { Text("Fermer") }
+            }
+        )
+    }
+
+    if (isSharePhoneDialogVisible) {
+        var tempPhone by remember { mutableStateOf(userPhoneNumber.ifBlank { "" }) }
+        AlertDialog(
+            onDismissRequest = { isSharePhoneDialogVisible = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Phone,
+                    contentDescription = null,
+                    tint = DogTealSecondary,
+                    modifier = Modifier.size(36.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = "Partager votre numéro de téléphone",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "🔒 Votre numéro reste privé par défaut. Ce bouton vous permet de le transmettre en un clic et en toute sécurité à ce maître pour convenir de la balade :",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = tempPhone,
+                        onValueChange = { tempPhone = it },
+                        label = { Text("Votre numéro de mobile") },
+                        placeholder = { Text("06 12 34 56 78") },
+                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = DogTealSecondary) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("dialog_phone_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val numToSend = tempPhone.trim().ifBlank { "06 12 34 56 78" }
+                        onSendMessage("📱 Voici mon numéro pour qu'on s'appelle ou s'écrive pour la balade : $numToSend 🐾")
+                        isSharePhoneDialogVisible = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("confirm_share_phone_button")
+                ) {
+                    Text("Envoyer dans la discussion 🐾", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isSharePhoneDialogVisible = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MessageBubble(
+    message: ChatMessage,
+    partnerName: String = "Partenaire",
+    dogName: String = "Toutou"
+) {
+    val isMe = message.sender == "ME"
+    val context = LocalContext.current
+    var isPlayingAudio by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (isMe) Alignment.End else Alignment.Start
+    ) {
+        when {
+            // 1. Message Image / Photo de chien
+            message.type == ChatMessageType.IMAGE && !message.mediaUri.isNullOrBlank() -> {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = if (isMe) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.widthIn(max = 260.dp)
+                ) {
+                    Column(modifier = Modifier.padding(6.dp)) {
+                        AsyncImage(
+                            model = message.mediaUri,
+                            contentDescription = "Photo envoyée",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "📷 Photo de chien",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isMe) Color.White else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            // 2. Mémo Vocal
+            message.type == ChatMessageType.AUDIO -> {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isMe) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (isMe) Color.White else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.widthIn(max = 240.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                isPlayingAudio = !isPlayingAudio
+                                Toast.makeText(context, if (isPlayingAudio) "Lecture du vocal..." else "Vocal mis en pause", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(if (isMe) Color.White.copy(alpha = 0.25f) else DogCoralLight, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = if (isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = "Écouter",
+                                tint = if (isMe) Color.White else DogCoralDark,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (isPlayingAudio) "▶ En écoute..." else "🎤 Mémo vocal",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(" ▂▃▅", fontSize = 10.sp, color = if (isMe) Color.White.copy(alpha = 0.8f) else DogCoralPrimary)
+                            }
+                            Text(
+                                text = "0:${message.audioDurationSec ?: 12} min",
+                                fontSize = 10.sp,
+                                color = if (isMe) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. Carte Rendez-vous de Balade Convenu
+            message.type == ChatMessageType.WALK_APPOINTMENT && message.walkAppointment != null -> {
+                val appt = message.walkAppointment
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = DogTealContainer),
+                    modifier = Modifier.widthIn(max = 290.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.CalendarToday, contentDescription = null, tint = DogTealDark, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Rendez-vous convenu !", fontWeight = FontWeight.Bold, color = DogTealDark, fontSize = 14.sp)
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text("📍 Lieu : ${appt.locationName}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("⏰ Horaire : ${appt.dateTimeStr}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        if (appt.note.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text("📝 ${appt.note}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            // Bouton Itinéraire Google Maps
+                            Button(
+                                onClick = {
+                                    try {
+                                        val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode("${appt.locationName} Rennes"))
+                                        val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
+                                        context.startActivity(mapIntent)
+                                    } catch (e: Exception) {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode("${appt.locationName} Rennes"))))
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Itinéraire", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            // Bouton Ajouter au Calendrier
+                            OutlinedButton(
+                                onClick = {
+                                    try {
+                                        val calIntent = Intent(Intent.ACTION_INSERT).apply {
+                                            data = CalendarContract.Events.CONTENT_URI
+                                            putExtra(CalendarContract.Events.TITLE, "Balade DogDate avec $partnerName ($dogName)")
+                                            putExtra(CalendarContract.Events.EVENT_LOCATION, appt.locationName)
+                                            putExtra(CalendarContract.Events.DESCRIPTION, "Rendez-vous balade canine.")
+                                        }
+                                        context.startActivity(calIntent)
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Ajouté aux rappels !", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Agenda", fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Partage d'Itinéraire / Localisation Directe
+            message.type == ChatMessageType.LOCATION_SHARE -> {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                    modifier = Modifier.widthIn(max = 280.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("📍", fontSize = 18.sp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Point de rencontre direct", fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32), fontSize = 13.sp)
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(message.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(
+                            onClick = {
+                                try {
+                                    val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode("${message.text} Rennes"))
+                                    val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
+                                    context.startActivity(mapIntent)
+                                } catch (e: Exception) {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode("${message.text} Rennes"))))
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Ouvrir l'itinéraire Google Maps", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // 5. Walk Invitation Legacy Card
+            message.walkInvite != null -> {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = DogTealContainer),
+                    modifier = Modifier.widthIn(max = 280.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null, tint = DogTealSecondary)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Proposition de Balade Duo", fontWeight = FontWeight.Bold, color = DogTealDark, fontSize = 13.sp)
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text("📍 Lieu : ${message.walkInvite.location}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("⏰ Horaire : ${message.walkInvite.dateTime}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        if (message.walkInvite.notes.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("📝 ${message.walkInvite.notes}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = DogTealSecondary,
+                            contentColor = Color.White
+                        ) {
+                            Text(
+                                text = "Balade confirmée 🐾",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Bulle Texte classique
+            else -> {
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = 16.dp,
+                        topEnd = 16.dp,
+                        bottomStart = if (isMe) 16.dp else 4.dp,
+                        bottomEnd = if (isMe) 4.dp else 16.dp
+                    ),
+                    color = if (isMe) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (isMe) Color.White else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.widthIn(max = 280.dp)
+                ) {
+                    Text(
+                        text = message.text,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = message.timestamp,
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun FavoritesSectionView(
+    favorites: List<FavoriteProfileItem>,
+    onRemoveFavorite: (FavoriteProfileItem) -> Unit,
+    onSendFavoriteNow: (FavoriteProfileItem) -> Unit
+) {
+    if (favorites.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("⭐", fontSize = 48.sp)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Aucun profil en favoris",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Vous hésitez à aborder un profil par peur de la réaction ? Mettez-le en favoris avec une question secrète. L'application choisira un moment aléatoire pour l'envoyer sans que vous ne sachiez quand !",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = DogAmberLight.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("🤫", fontSize = 20.sp)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Les messages de vos favoris partent à un moment secret d'ici la fin du délai choisi. Vous ne serez PAS prévenu(e) lors de l'envoi : vous recevrez une alerte UNIQUEMENT si le destinataire vous répond !",
+                            fontSize = 11.sp,
+                            color = DogAmberDark,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            items(favorites) { item ->
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("favorite_card_${item.id}")
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(CircleShape)
+                                    .border(1.5.dp, DogAmberTertiary, CircleShape)
+                            ) {
+                                if (item.profile.dog.photoUris.isNotEmpty()) {
+                                    AsyncImage(
+                                        model = item.profile.dog.photoUris.first(),
+                                        contentDescription = item.profile.dog.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else if (item.profile.dog.imageResId != null) {
+                                    Image(
+                                        painter = painterResource(id = item.profile.dog.imageResId),
+                                        contentDescription = item.profile.dog.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(if (item.profile.human.hasPet) item.profile.dog.breed.emoji else "💚", fontSize = 24.sp)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = item.profile.displayTitleWithPet,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                    if (item.profile.human.isCertifiedMaster) {
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("🛡️", fontSize = 12.sp)
+                                    }
+                                }
+                                Text(
+                                    text = if (item.profile.human.hasPet) {
+                                        "${item.profile.dog.breed.displayName} • ${item.profile.human.city}"
+                                    } else {
+                                        "Aime les animaux • ${item.profile.human.city}"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            IconButton(onClick = { onRemoveFavorite(item) }) {
+                                Icon(imageVector = Icons.Default.Close, contentDescription = "Retirer", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        // Question secrète
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Votre question secrète :", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "« ${item.secretQuestion} »",
+                                    fontSize = 12.sp,
+                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                                )
+                            }
+                        }
+
+                        // Badge délai et statut
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = DogAmberLight
+                            ) {
+                                Text(
+                                    text = "⏳ Délai choisi : ${if (item.selectedDays == 7) "1 semaine" else "${item.selectedDays} jours"}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogAmberDark,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+
+                            Text(
+                                text = if (item.hasReplied) "Réponse reçue ! 🎉" else "En attente de réponse 🤫",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (item.hasReplied) LikeGreen else DogTealDark
+                            )
+                        }
+
+                        if (item.hasReplied && item.replyText != null) {
+                            // Affichage de la réponse du destinataire
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = DogTealContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(
+                                        text = "💬 Réponse de ${item.profile.human.name} :",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DogTealDark
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "« ${item.replyText} »",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            Button(
+                                onClick = { onSendFavoriteNow(item) },
+                                colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("open_favorite_chat_${item.id}")
+                            ) {
+                                Icon(imageVector = Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Ouvrir la discussion dans le Chat 💬", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            // En attente : message explicatif anti-stress
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "🔒 Protection anti-stress : vous ne serez pas prévenu lors de l'envoi. Vous recevrez une alerte UNIQUEMENT lorsque ${item.profile.human.name} vous répondra !",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = { onSendFavoriteNow(item) },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("trigger_partner_reply_${item.id}")
+                            ) {
+                                Icon(imageVector = Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = DogTealDark)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Recevoir la réponse de ${item.profile.human.name} 💬", fontSize = 11.sp, color = DogTealDark)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

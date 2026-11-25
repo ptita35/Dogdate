@@ -1,0 +1,6 @@
+{
+  "name": "DogDate",
+  "description": "Application de DogDating pour faire matcher maîtres et chiens selon la race, l'âge et la distance pour organiser des balades en duo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

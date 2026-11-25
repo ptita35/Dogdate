@@ -1,0 +1,438 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // FONCTIONS D'AUTHENTIFICATION & DE VALIDATION (ZERO-TRUST)
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null && request.auth.uid.size() > 0;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Superviseur vérifié par Google (email + email_verified obligatoire contre l'usurpation)
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'servicesp12345@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isConversationParticipant(conversationId) {
+      let convPath = /databases/$(database)/documents/conversations/$(conversationId);
+      return isSignedIn() && (
+        isAdmin() ||
+        (exists(convPath) && request.auth.uid in get(convPath).data.participantIds) ||
+        (!exists(convPath) && (
+          conversationId.matches('^conv_' + request.auth.uid + '_[A-Za-z0-9_\\-]+$') ||
+          conversationId.matches('^conv_[A-Za-z0-9_\\-]+_' + request.auth.uid + '$')
+        ))
+      );
+    }
+
+    // =========================================================================
+    // 1. PROFILS PRIVÉS UTILISATEURS (/users/{userId})
+    //    Contient email, téléphone, justificatifs d'identité, coordonnées exactes
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && (
+        isAdmin() ||
+        (isOwner(userId)
+          && incoming().get('isAdmin', false) == false
+          && incoming().get('isCertifiedMaster', false) == false
+          && incoming().get('isUnderSurveillance', false) == false)
+      );
+      allow update: if isAdmin() || (
+        isOwner(userId)
+          && incoming().get('isAdmin', false) == existing().get('isAdmin', false)
+          && incoming().get('isCertifiedMaster', false) == existing().get('isCertifiedMaster', false)
+          && incoming().get('isUnderSurveillance', false) == existing().get('isUnderSurveillance', false)
+          && incoming().get('surveillanceReportCount', 0) == existing().get('surveillanceReportCount', 0)
+      );
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // =========================================================================
+    // 2. CATALOGUE PUBLIC RENCONTRES (/dating_profiles/{profileId})
+    //    Strictement sans email, sans justificatifs de certification, GPS arrondi
+    // =========================================================================
+    match /dating_profiles/{profileId} {
+      allow get, list: if isSignedIn();
+      allow create: if isValidId(profileId)
+        && !incoming().keys().hasAny(['email', 'phoneNumber', 'certificationPhotoUri', 'certificationPhotoBase64', 'certificationText'])
+        && (
+          isAdmin() ||
+          (isOwner(profileId)
+            && incoming().get('isAdmin', false) == false
+            && incoming().get('isCertifiedMaster', false) == false
+            && incoming().get('isUnderSurveillance', false) == false)
+        );
+      allow update: if !incoming().keys().hasAny(['email', 'phoneNumber', 'certificationPhotoUri', 'certificationPhotoBase64', 'certificationText'])
+        && (
+          isAdmin() ||
+          (isOwner(profileId)
+            && incoming().get('isAdmin', false) == existing().get('isAdmin', false)
+            && incoming().get('isCertifiedMaster', false) == existing().get('isCertifiedMaster', false)
+            && incoming().get('isUnderSurveillance', false) == existing().get('isUnderSurveillance', false)
+            && incoming().get('surveillanceReportCount', 0) == existing().get('surveillanceReportCount', 0))
+        );
+      allow delete: if isOwner(profileId) || isAdmin();
+    }
+
+    // =========================================================================
+    // 3. MESSAGERIE PRIVÉE (/conversations & /messages)
+    // =========================================================================
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && (isAdmin() || (resource != null && request.auth.uid in existing().participantIds));
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in existing().participantIds);
+      allow create: if isSignedIn() && isValidId(conversationId)
+        && incoming().participantIds is list
+        && incoming().participantIds.size() == 2
+        && request.auth.uid in incoming().participantIds;
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        (request.auth.uid in existing().participantIds
+          && incoming().participantIds == existing().participantIds)
+      );
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid in existing().participantIds);
+
+      match /messages/{messageId} {
+        allow get, list: if isConversationParticipant(conversationId);
+        allow create: if isConversationParticipant(conversationId)
+          && isValidId(messageId)
+          && (isAdmin() || incoming().senderId == request.auth.uid)
+          && isBoundedString(incoming().text, 4000);
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // =========================================================================
+    // 4. SWIPES & LIKES (/swipes/{swipeId})
+    // =========================================================================
+    match /swipes/{swipeId} {
+      allow get: if isSignedIn() && (
+        isAdmin() ||
+        (resource != null && (existing().fromUserId == request.auth.uid || existing().toUserId == request.auth.uid)) ||
+        swipeId.matches('^' + request.auth.uid + '_[A-Za-z0-9_\\-]+$') ||
+        swipeId.matches('^[A-Za-z0-9_\\-]+_' + request.auth.uid + '$')
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().fromUserId == request.auth.uid ||
+        existing().toUserId == request.auth.uid
+      );
+      allow create, update: if isSignedIn() && isValidId(swipeId)
+        && incoming().fromUserId == request.auth.uid
+        && incoming().toUserId is string
+        && incoming().toUserId != request.auth.uid
+        && incoming().type in ['LIKE', 'DISLIKE']
+        && swipeId == (request.auth.uid + '_' + incoming().toUserId);
+      allow delete: if isAdmin() || (
+        isSignedIn() && (
+          swipeId == request.auth.uid ||
+          (resource != null && existing().fromUserId == request.auth.uid)
+        )
+      );
+    }
+
+    // =========================================================================
+    // 5. TICKETS SUPPORT & VÉRIFICATION (/support_requests/{requestId})
+    //    Strictement privés : uniquement l'auteur du ticket ou le superviseur
+    // =========================================================================
+    match /support_requests/{requestId} {
+      allow get: if isAdmin() || (isSignedIn() && resource != null && existing().senderUserId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && existing().senderUserId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(requestId)
+        && incoming().senderUserId == request.auth.uid
+        && isBoundedString(incoming().get('subject', ''), 250)
+        && isBoundedString(incoming().get('message', ''), 5000);
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && existing().senderUserId == request.auth.uid
+        && incoming().senderUserId == existing().senderUserId
+      );
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 6. CARNET DE RDV PET-SITTING PRO (/pro_appointments/{appointmentId})
+    //    Strictement limité au Pro, au Client et au Superviseur
+    // =========================================================================
+    match /pro_appointments/{appointmentId} {
+      allow get, list: if isAdmin() || (
+        isSignedIn() && (existing().proId == request.auth.uid || existing().clientId == request.auth.uid)
+      );
+      allow create: if isSignedIn() && isValidId(appointmentId)
+        && (isAdmin() || incoming().clientId == request.auth.uid || incoming().proId == request.auth.uid)
+        && isBoundedString(incoming().get('notes', ''), 2000);
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && (existing().proId == request.auth.uid || existing().clientId == request.auth.uid)
+        && incoming().proId == existing().proId
+        && incoming().clientId == existing().clientId
+      );
+      allow delete: if isAdmin() || (
+        isSignedIn() && (existing().proId == request.auth.uid || existing().clientId == request.auth.uid)
+      );
+    }
+
+    // =========================================================================
+    // 7. MODÉRATION, BANNISSEMENTS, JOURNAL GMAIL & ANNONCES ADMIN
+    // =========================================================================
+    match /moderation_reports/{reportId} {
+      allow get, list, update, delete: if isAdmin();
+      allow create: if isSignedIn() && isValidId(reportId)
+        && incoming().reporterId == request.auth.uid
+        && isBoundedString(incoming().get('reason', ''), 200)
+        && isBoundedString(incoming().get('details', ''), 2000);
+    }
+
+    match /banned_users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    match /gmail_outbox/{docId} {
+      allow get, list: if isAdmin() || (isSignedIn() && existing().get('userId', '') == request.auth.uid);
+      allow create: if isAdmin() || (isSignedIn() && incoming().get('userId', '') == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    match /admin_announcements/{announcementId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /surveillance_profiles/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(userId)
+        && incoming().keys().hasOnly(['userId', 'isUnderSurveillance', 'surveillanceReason', 'sinceMillis', 'reportCount', 'updatedAt'])
+        && incoming().userId == userId
+        && incoming().isUnderSurveillance is bool
+        && isBoundedString(incoming().surveillanceReason, 600)
+        && incoming().reportCount is int
+        && (isAdmin() || (incoming().isUnderSurveillance == true && incoming().reportCount == 1));
+      allow update: if isSignedIn() && isValidId(userId)
+        && incoming().keys().hasOnly(['userId', 'isUnderSurveillance', 'surveillanceReason', 'sinceMillis', 'reportCount', 'updatedAt'])
+        && incoming().userId == userId
+        && incoming().isUnderSurveillance is bool
+        && isBoundedString(incoming().surveillanceReason, 600)
+        && incoming().reportCount is int
+        && (isAdmin() || (
+          incoming().isUnderSurveillance == true
+          && incoming().reportCount == existing().get('reportCount', 0) + 1
+        ));
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 8. FONCTIONNALITÉS COMMUNAUTAIRES AUTHENTIFIÉES
+    // =========================================================================
+    match /park_checkins/{checkInId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(checkInId)
+        && isOwner(checkInId)
+        && incoming().userId == request.auth.uid
+        && isBoundedString(incoming().get('parkName', ''), 150)
+        && isBoundedString(incoming().get('note', ''), 500);
+      allow delete: if isOwner(checkInId) || isAdmin();
+    }
+
+    match /collective_walks/{walkId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(walkId)
+        && (isAdmin() || incoming().organizerId == request.auth.uid)
+        && isBoundedString(incoming().get('title', ''), 150)
+        && isBoundedString(incoming().get('description', ''), 2000);
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        existing().organizerId == request.auth.uid ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['registeredUserIds', 'registeredDogNames'])
+          && incoming().registeredUserIds is list && incoming().registeredUserIds.size() <= 50
+          && incoming().registeredDogNames is list && incoming().registeredDogNames.size() <= 50)
+      );
+      allow delete: if isAdmin() || (isSignedIn() && existing().organizerId == request.auth.uid);
+    }
+
+    match /collective_chat_messages/{messageId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(messageId)
+        && (isAdmin() || incoming().senderId == request.auth.uid)
+        && isBoundedString(incoming().get('text', ''), 2000);
+      allow update, delete: if isAdmin() || (isSignedIn() && existing().senderId == request.auth.uid);
+    }
+
+    match /pet_sitting_offers/{offerId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(offerId)
+        && (isAdmin() || incoming().providerId == request.auth.uid)
+        && isBoundedString(incoming().get('title', ''), 150)
+        && isBoundedString(incoming().get('description', ''), 2500);
+      allow update, delete: if isAdmin() || (isSignedIn() && existing().providerId == request.auth.uid);
+    }
+
+    match /photo_reactions/{reactionId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(reactionId)
+        && incoming().authorId == request.auth.uid
+        && isBoundedString(incoming().get('comment', ''), 500);
+      allow update, delete: if isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid);
+    }
+
+    match /club_posts/{postId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(postId)
+        && incoming().authorId == request.auth.uid
+        && isBoundedString(incoming().get('text', ''), 2000);
+      allow update, delete: if isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid);
+    }
+
+    match /accessory_swaps/{itemId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(itemId)
+        && (isAdmin() || incoming().sellerId == request.auth.uid)
+        && isBoundedString(incoming().get('title', ''), 150)
+        && isBoundedString(incoming().get('description', ''), 2000);
+      allow update: if isAdmin() || (
+        isSignedIn() && (
+          existing().sellerId == request.auth.uid ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isClaimed', 'claimedByName'])
+        )
+      );
+      allow delete: if isAdmin() || (isSignedIn() && existing().sellerId == request.auth.uid);
+    }
+
+    match /live_sitting_reports/{reportId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(reportId)
+        && (isAdmin() || incoming().sitterId == request.auth.uid)
+        && isBoundedString(incoming().get('moodNote', ''), 1500);
+      allow update, delete: if isAdmin() || (isSignedIn() && existing().sitterId == request.auth.uid);
+    }
+
+    match /neighborhood_cowalks/{requestId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(requestId)
+        && (isAdmin() || incoming().requesterId == request.auth.uid)
+        && isBoundedString(incoming().get('notes', ''), 1500);
+      allow update: if isAdmin() || (
+        isSignedIn() && (
+          existing().requesterId == request.auth.uid ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['helperId', 'helperName', 'isMatched'])
+            && incoming().helperId == request.auth.uid)
+        )
+      );
+      allow delete: if isAdmin() || (isSignedIn() && existing().requesterId == request.auth.uid);
+    }
+
+    match /lost_dog_alerts/{alertId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(alertId)
+        && isBoundedString(incoming().get('description', ''), 2000);
+      allow update: if isSignedIn() && (
+        isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['isFound', 'isUrgent'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /affinity_clubs/{clubId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(clubId);
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          incoming().diff(existing()).affectedKeys().hasOnly(['memberIds'])
+          && incoming().memberIds is list && incoming().memberIds.size() <= 500
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /solidarity_walks/{eventId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(eventId);
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          incoming().diff(existing()).affectedKeys().hasOnly(['participantIds'])
+          && incoming().participantIds is list && incoming().participantIds.size() <= 500
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /walk_polls/{pollId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(pollId)
+        && isBoundedString(incoming().get('question', ''), 300);
+      allow update: if isSignedIn() && (
+        isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['options'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /waze_map_reports/{reportId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(reportId)
+        && isBoundedString(incoming().get('note', ''), 1000);
+      allow update: if isSignedIn() && (
+        isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['confirmations'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /route_reviews/{reviewId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(reviewId)
+        && isBoundedString(incoming().get('comment', ''), 1500);
+      allow update, delete: if isAdmin();
+    }
+
+    match /shared_walk_photos/{photoId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(photoId)
+        && isBoundedString(incoming().get('caption', ''), 500);
+      allow update, delete: if isAdmin();
+    }
+
+    match /local_professionals/{proId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(proId)
+        && isBoundedString(incoming().get('description', ''), 2000);
+      allow update, delete: if isAdmin();
+    }
+
+    match /pro_reviews/{reviewId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(reviewId)
+        && isBoundedString(incoming().get('comment', ''), 1500);
+      allow update, delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // REFUS PAR DÉFAUT POUR TOUT CHEMIN NON EXPLICITEMENT AUTORISÉ
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

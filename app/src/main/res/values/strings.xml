@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">DogDate</string>
+    <string name="action_pass">Passer</string>
+    <string name="action_super_like">Coup de cœur</string>
+    <string name="action_like">Aimer</string>
+    <string name="action_favorite">Favori</string>
+    <string name="action_details">Détails</string>
+    <string name="widget_health_description">Suivi santé canin, rappels et météo coussinets Rennes</string>
+</resources>

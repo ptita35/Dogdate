@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MyApplication">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MyApplication" />
+
+        <activity-alias
+            android:name=".MainActivityCrestDating"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_logo_crest_dating"
+            android:roundIcon="@drawable/ic_logo_crest_dating"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityDuoHeart"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_logo_duo_heart"
+            android:roundIcon="@drawable/ic_logo_duo_heart"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityPlayfulDog"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_logo_playful_dog"
+            android:roundIcon="@drawable/ic_logo_playful_dog"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityWalkSunset"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_logo_walk_sunset"
+            android:roundIcon="@drawable/ic_logo_walk_sunset"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityGeomHeart"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_logo_geom_heart"
+            android:roundIcon="@drawable/ic_logo_geom_heart"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityPawHighfive"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_logo_paw_highfive"
+            android:roundIcon="@drawable/ic_logo_paw_highfive"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityFrenchieHeart"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_logo_frenchie_heart"
+            android:roundIcon="@drawable/ic_logo_frenchie_heart"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <receiver
+            android:name=".notifications.SwipeReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notifications.HealthReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notifications.PostWalkReviewReceiver"
+            android:exported="false" />
+
+        <!-- Widget Écran d'accueil Santé & Météo -->
+        <receiver
+            android:name=".widget.DogHealthWidgetProvider"
+            android:exported="true"
+            android:label="DogDate - Santé et Météo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dog_health_widget_info" />
+        </receiver>
+    </application>
+
+</manifest>

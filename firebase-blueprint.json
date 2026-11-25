@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "Dog": {
+      "title": "Dog",
+      "description": "Dog profile information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "breed": { "type": "string" },
+        "customBreedName": { "type": "string" },
+        "ageYears": { "type": "integer" },
+        "ageMonths": { "type": "integer" },
+        "gender": { "type": "string" },
+        "size": { "type": "string" },
+        "energy": { "type": "string" },
+        "goodWithKids": { "type": "boolean" },
+        "temperament": { "type": "array", "items": { "type": "string" } },
+        "photoUris": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "name", "breed"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile with dog(s), photos and dating preferences for matching",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "authProvider": { "type": "string" },
+        "lastName": { "type": "string" },
+        "firstName": { "type": "string" },
+        "gender": { "type": "string" },
+        "datingIntent": { "type": "string" },
+        "lookingForGender": { "type": "string" },
+        "birthDate": { "type": "string" },
+        "calculatedAge": { "type": "integer" },
+        "locality": { "type": "string" },
+        "bio": { "type": "string" },
+        "selfieDuoPhotoUri": { "type": "string" },
+        "personPhotoUri": { "type": "string" },
+        "dogs": {
+          "type": "array",
+          "items": { "$ref": "#/entities/Dog" }
+        },
+        "dogName": { "type": "string" },
+        "dogBreed": { "type": "string" },
+        "customBreedName": { "type": "string" },
+        "dogAgeYears": { "type": "integer" },
+        "dogSize": { "type": "string" },
+        "dogEnergy": { "type": "string" },
+        "favoriteWalkSpot": { "type": "string" },
+        "isProAccount": { "type": "boolean" },
+        "proBusinessName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "firstName", "locality"]
+    },
+    "DatingProfile": {
+      "title": "DatingProfile",
+      "description": "Public profile catalog document used for matching, swiping, and advanced search",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "humanName": { "type": "string" },
+        "humanAge": { "type": "integer" },
+        "humanGender": { "type": "string" },
+        "humanCity": { "type": "string" },
+        "humanDistanceKm": { "type": "number" },
+        "datingIntent": { "type": "string" },
+        "isProAccount": { "type": "boolean" },
+        "proBusinessName": { "type": "string" },
+        "selfieDuoPhotoUri": { "type": "string" },
+        "personPhotoUri": { "type": "string" },
+        "dogs": {
+          "type": "array",
+          "items": { "$ref": "#/entities/Dog" }
+        },
+        "dogName": { "type": "string" },
+        "dogBreed": { "type": "string" },
+        "customBreedName": { "type": "string" },
+        "compatibility": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "humanName", "dogName", "dogBreed"]
+    },
+    "PetSittingOffer": {
+      "title": "PetSittingOffer",
+      "description": "Pet-sitting service offer published exclusively by Pro accounts and visible to all users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "providerId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "providerEmail": { "type": "string" },
+        "providerPhone": { "type": "string" },
+        "businessName": { "type": "string" },
+        "isCertifiedPro": { "type": "boolean" },
+        "serviceType": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "sector": { "type": "string" },
+        "priceDisplay": { "type": "string" },
+        "availabilityDisplay": { "type": "string" },
+        "acceptedDogSizes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "integer" }
+      },
+      "required": ["id", "providerId", "providerName", "serviceType", "title"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Chat match conversation between two dog parents",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "participantIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "lastMessage": { "type": "string" },
+        "lastMessageTimestamp": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantIds"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Real-time message within a match conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "conversationId", "senderId", "text"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile documents with multi-dog support and duo selfies"
+    },
+    "/dating_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/DatingProfile" },
+      "description": "Public dating and swipe profile documents for matching"
+    },
+    "/pet_sitting_offers/{offerId}": {
+      "schema": { "$ref": "#/entities/PetSittingOffer" },
+      "description": "Pro pet-sitting service offers visible to all community users"
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Match conversations"
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Real-time messages inside a conversation"
+    }
+  }
+}
