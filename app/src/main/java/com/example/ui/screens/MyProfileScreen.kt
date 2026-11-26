@@ -103,6 +103,12 @@ fun MyProfileScreen(
     onToggleProStatus: (Boolean, String) -> Unit = { _, _ -> },
     onOpenProWorkspace: () -> Unit = {},
     onOpenAdminDashboard: () -> Unit = {},
+    adminTotalMembers: Int = 0,
+    adminPendingTickets: Int = 0,
+    adminPendingCertifs: Int = 0,
+    adminOpenAlerts: Int = 0,
+    onOpenAdminTab: (com.example.ui.components.AdminTab) -> Unit = { onOpenAdminDashboard() },
+    onCleanupDemoProfiles: () -> Unit = {},
     lastWalkTracker: LastWalkTracker = LastWalkTracker(),
     parkStamps: Map<String, Int> = emptyMap(),
     onRecordLastWalkNow: () -> Unit = {},
@@ -289,11 +295,11 @@ fun MyProfileScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Surface(
                                 shape = CircleShape,
                                 color = Color(0xFFF59E0B),
-                                modifier = Modifier.size(38.dp)
+                                modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text("⚡", fontSize = 20.sp)
@@ -321,20 +327,90 @@ fun MyProfileScreen(
                             color = Color(0xFFF59E0B).copy(alpha = 0.2f)
                         ) {
                             Text(
-                                text = "Admin",
+                                text = "ACTIF",
                                 color = Color(0xFFF59E0B),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
 
-                    Text(
-                        text = "Accès superviseur complet : modération des profils réels, validation des certifications avec selfie, alertes broadcast et suivi des emails envoyés au support (${com.example.utils.BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL}).",
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 12.sp
-                    )
+                    // Bandeau KPI temps réel
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            Triple("Membres", "$adminTotalMembers", Color(0xFF38BDF8)),
+                            Triple("Tickets", "$adminPendingTickets", if (adminPendingTickets > 0) Color(0xFFFBBF24) else Color(0xFF34D399)),
+                            Triple("Certifs", "$adminPendingCertifs", if (adminPendingCertifs > 0) Color(0xFFFB923C) else Color(0xFF34D399)),
+                            Triple("Alertes", "$adminOpenAlerts", if (adminOpenAlerts > 0) Color(0xFFF87171) else Color(0xFF34D399))
+                        ).forEach { (label, countText, accent) ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF1E293B),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = countText,
+                                        color = accent,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 16.sp
+                                    )
+                                    Text(
+                                        text = label,
+                                        color = Color(0xFFCBD5E1),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Raccourcis directs par onglet
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val shortcuts = listOf(
+                            Triple("📊 Pilotage", com.example.ui.components.AdminTab.OVERVIEW, Color(0xFF38BDF8)),
+                            Triple("📩 Support", com.example.ui.components.AdminTab.INBOX, Color(0xFFFBBF24)),
+                            Triple("🛡️ Certifs", com.example.ui.components.AdminTab.CERTIFICATIONS, Color(0xFFFB923C)),
+                            Triple("🚨 Modér.", com.example.ui.components.AdminTab.REPORTS, Color(0xFFF87171))
+                        )
+                        shortcuts.forEach { (title, tab, accent) ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = accent.copy(alpha = 0.14f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clickable { onOpenAdminTab(tab) }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     Button(
                         onClick = onOpenAdminDashboard,
@@ -345,11 +421,28 @@ fun MyProfileScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("open_admin_dashboard_button")
                     ) {
                         Icon(imageVector = Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Ouvrir la Console Superviseur 🛡️", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+
+                    OutlinedButton(
+                        onClick = onCleanupDemoProfiles,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF475569)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            text = "🧹 Nettoyer les profils test / démo",
+                            color = Color(0xFFE2E8F0),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
                     }
                 }
             }
@@ -3198,7 +3291,7 @@ fun MyProfileScreen(
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Supprimer définitivement mon compte", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Supprimer le compte", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -3264,6 +3357,86 @@ fun MyProfileScreen(
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        // ==========================================
+        // 8. LIEN VERS LE PROJET GITHUB DOGDATE
+        // ==========================================
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("github_project_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Code,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Code source & Projet GitHub",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Text(
+                    text = "Retrouvez le dépôt officiel DogDate sur GitHub :",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "https://github.com/ptita35/Dogdate",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            val intent = android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://github.com/ptita35/Dogdate")
+                            )
+                            context.startActivity(intent)
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                context,
+                                "Lien GitHub : https://github.com/ptita35/Dogdate",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("github_project_link_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInNew,
+                        contentDescription = "Ouvrir le dépôt GitHub DogDate",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ouvrir le projet GitHub",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    )
+                }
             }
         }
     }

@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.widget.Toast
@@ -23,12 +26,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -40,6 +45,8 @@ import com.example.model.DatingProfile
 import com.example.model.DogWalkCheckIn
 import com.example.model.LostDogAlert
 import com.example.model.ModerationReport
+import com.example.model.SurveillanceActivityEntry
+import com.example.model.SurveillanceWindowHelper
 import com.example.ui.theme.DogAmberDark
 import com.example.ui.theme.DogAmberLight
 import com.example.ui.theme.DogCoralPrimary
@@ -63,7 +70,7 @@ enum class AdminTab(val label: String, val emoji: String) {
     PARK_CHECKINS("En Balade", "🌳")
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AdminDashboardDialog(
     adminEmail: String = BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
@@ -71,6 +78,7 @@ fun AdminDashboardDialog(
     liveCheckIns: List<DogWalkCheckIn>,
     reports: List<ModerationReport> = emptyList(),
     lostDogAlerts: List<LostDogAlert> = emptyList(),
+    initialTab: AdminTab = AdminTab.OVERVIEW,
     onApproveCertification: (userId: String) -> Unit,
     onRejectCertification: (userId: String) -> Unit,
     onSendBroadcastMessage: (title: String, message: String, targetUserId: String?) -> Unit,
@@ -80,10 +88,16 @@ fun AdminDashboardDialog(
     onToggleUserProStatus: (userId: String, isPro: Boolean) -> Unit = { _, _ -> },
     onResolveLostDogAlert: (alertId: String) -> Unit = {},
     onToggleSurveillance: (userId: String, underSurveillance: Boolean, reason: String) -> Unit = { _, _, _ -> },
+    surveillanceActivityLogsMap: Map<String, List<SurveillanceActivityEntry>> = emptyMap(),
+    auditingUserId: String? = null,
+    onLoadSurveillanceLogs: (userId: String) -> Unit = {},
+    onRunSurveillanceAiAudit: (userId: String) -> Unit = {},
+    onBanUser: (profile: DatingProfile, reason: String) -> Unit = { _, _ -> },
+    onCleanupDemoProfiles: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    var currentTab by remember { mutableStateOf(AdminTab.OVERVIEW) }
+    var currentTab by remember(initialTab) { mutableStateOf(initialTab) }
     var inboxItems by remember { mutableStateOf(BackgroundEmailHelper.loadInboxItems(context)) }
     var aiAdviceMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var isAnalyzingReportId by remember { mutableStateOf<String?>(null) }
@@ -92,20 +106,39 @@ fun AdminDashboardDialog(
     var inboxSearchQuery by remember { mutableStateOf("") }
     var inboxFilterKey by remember { mutableStateOf("ALL") }
 
-    // Filtres & confirmation suppression Utilisateurs
+    // Filtres, tri, inspecteur & surveillance Utilisateurs
     var userSearchQuery by remember { mutableStateOf("") }
-    var userFilterKey by remember { mutableStateOf("ALL") } // ALL, CERTIFIED, PRO, PETLESS
+    var userFilterKey by remember { mutableStateOf("ALL") } // ALL, CERTIFIED, PRO, PETLESS, SURVEILLANCE
+    var userSortKey by remember { mutableStateOf("DEFAULT") } // DEFAULT, NAME, REPORTS
     var pendingDeleteProfile by remember { mutableStateOf<DatingProfile?>(null) }
+    var pendingBanProfile by remember { mutableStateOf<DatingProfile?>(null) }
+    var pendingBanReason by remember { mutableStateOf("Signalement avéré et violation de la charte DogDate") }
+    var inspectingProfile by remember { mutableStateOf<DatingProfile?>(null) }
+    var surveillancePromptTarget by remember { mutableStateOf<Pair<String, String>?>(null) } // userId to name
+    var zoomedPhotoState by remember { mutableStateOf<Triple<String, String?, String?>?>(null) } // title, uri, base64
 
-    // Historique session des annonces envoyées
+    LaunchedEffect(inspectingProfile?.id) {
+        val id = inspectingProfile?.id
+        if (!id.isNullOrBlank()) {
+            onLoadSurveillanceLogs(id)
+        }
+    }
+
+    // Filtres Modération & Diffusion
+    var reportFilterKey by remember { mutableStateOf("ALL") } // ALL, ACTIVE, PROCESSED, SOS
+    var recipientSearchQuery by remember { mutableStateOf("") }
+
+    // Historique annonces (Firestore + session)
     var sentBroadcastLog by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
+    var cloudAnnouncements by remember { mutableStateOf<List<Triple<String, String, Long>>>(emptyList()) }
 
-    // Synchronisation en temps réel avec la collection Firestore /support_requests (Superviseur uniquement, nettoyage à la fermeture)
+    // Synchronisation en temps réel avec /support_requests et /admin_announcements (Superviseur uniquement)
     DisposableEffect(Unit) {
         var registration: ListenerRegistration? = null
+        var announcementsReg: ListenerRegistration? = null
         try {
             val currentUser = FirebaseAuth.getInstance().currentUser
-            if (currentUser?.email.equals(BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT, ignoreCase = true)) {
+            if (BackgroundEmailHelper.isAuthenticatedSupervisor(currentUser)) {
                 val databaseId = context.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(databaseId)
                 registration = db.collection("support_requests")
@@ -118,7 +151,7 @@ fun AdminDashboardDialog(
                                     AdminInboxItem(
                                         id = doc.getString("id") ?: doc.id,
                                         senderUserId = doc.getString("senderUserId") ?: "",
-                                        senderEmail = doc.getString("senderEmail") ?: BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT,
+                                        senderEmail = doc.getString("senderEmail") ?: BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
                                         recipientEmail = doc.getString("recipientEmail") ?: BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
                                         userName = doc.getString("userName") ?: "Utilisateur",
                                         dogName = doc.getString("dogName") ?: "",
@@ -148,10 +181,25 @@ fun AdminDashboardDialog(
                             inboxItems = combined
                         }
                     }
+
+                announcementsReg = db.collection("admin_announcements")
+                    .limit(20)
+                    .addSnapshotListener { snapshot, _ ->
+                        if (snapshot != null) {
+                            cloudAnnouncements = snapshot.documents.mapNotNull { doc ->
+                                val title = doc.getString("title") ?: return@mapNotNull null
+                                val body = doc.getString("message") ?: doc.getString("content") ?: ""
+                                val created = doc.getLong("createdAt") ?: 0L
+                                val target = doc.getString("targetUserId") ?: "ALL"
+                                Triple(if (target == "ALL") "🌍 Tous · $title" else "🎯 $title", body, created)
+                            }.sortedByDescending { it.third }
+                        }
+                    }
             }
         } catch (_: Exception) {}
         onDispose {
             registration?.remove()
+            announcementsReg?.remove()
         }
     }
 
@@ -183,77 +231,96 @@ fun AdminDashboardDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.background,
             modifier = Modifier
-                .fillMaxWidth(0.96f)
-                .widthIn(max = 680.dp)
-                .fillMaxHeight(0.92f)
+                .fillMaxSize()
                 .testTag("admin_dashboard_dialog")
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
             ) {
-                // Header Admin
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Header Admin Exécutif plein écran
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF0F172A), Color(0xFF1E293B))
+                            )
+                        )
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF1E293B),
-                            modifier = Modifier.size(42.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("⚡", fontSize = 22.sp)
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Console Superviseur",
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 16.sp
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFFE0E7FF)
-                                ) {
-                                    Text(
-                                        text = "MASTER ADMIN",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF3730A3),
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFFF59E0B),
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("⚡", fontSize = 22.sp)
                                 }
                             }
-                            Text(
-                                text = "Connecté : $adminEmail • DogDate Rennes",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Console Superviseur",
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 17.sp,
+                                        color = Color.White
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color(0xFFF59E0B).copy(alpha = 0.2f)
+                                    ) {
+                                        Text(
+                                            text = "ADMIN",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFF59E0B),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$adminEmail • DogDate Rennes",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFCBD5E1),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("admin_close_button")
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Fermer la console", tint = Color.White)
                         }
                     }
-
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("admin_close_button")
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "Fermer la console")
-                    }
                 }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -308,6 +375,12 @@ fun AdminDashboardDialog(
                             onNavigateToInboxFilter = { filterKey ->
                                 inboxFilterKey = filterKey
                                 currentTab = AdminTab.INBOX
+                            },
+                            onCleanupDemoProfiles = onCleanupDemoProfiles,
+                            onCopySummaryReport = { reportText ->
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Rapport Superviseur DogDate", reportText))
+                                Toast.makeText(context, "Rapport copié dans le presse-papiers 📋", Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.weight(1f)
                         )
@@ -377,15 +450,41 @@ fun AdminDashboardDialog(
                                             }
 
                                             if (!profile.human.certificationPhotoBase64.isNullOrBlank() || !profile.human.certificationPhotoUri.isNullOrBlank()) {
-                                                SupportPhotoPreview(
-                                                    photoUri = profile.human.certificationPhotoUri,
-                                                    photoBase64 = profile.human.certificationPhotoBase64,
-                                                    contentDescription = "Selfie de validation",
+                                                Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .height(170.dp)
                                                         .clip(RoundedCornerShape(10.dp))
-                                                )
+                                                        .clickable {
+                                                            zoomedPhotoState = Triple(
+                                                                "Selfie de validation · ${profile.human.name}",
+                                                                profile.human.certificationPhotoUri,
+                                                                profile.human.certificationPhotoBase64
+                                                            )
+                                                        }
+                                                ) {
+                                                    SupportPhotoPreview(
+                                                        photoUri = profile.human.certificationPhotoUri,
+                                                        photoBase64 = profile.human.certificationPhotoBase64,
+                                                        contentDescription = "Selfie de validation (cliquer pour agrandir)",
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = Color.Black.copy(alpha = 0.6f),
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomEnd)
+                                                            .padding(8.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "🔍 Agrandir",
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color.White,
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
 
                                             if (profile.human.certificationText.isNotBlank()) {
@@ -465,15 +564,41 @@ fun AdminDashboardDialog(
                                             }
 
                                             if (!item.photoBase64.isNullOrBlank() || !item.photoUri.isNullOrBlank()) {
-                                                SupportPhotoPreview(
-                                                    photoUri = item.photoUri,
-                                                    photoBase64 = item.photoBase64,
-                                                    contentDescription = "Selfie de certification en PJ",
+                                                Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .height(170.dp)
                                                         .clip(RoundedCornerShape(10.dp))
-                                                )
+                                                        .clickable {
+                                                            zoomedPhotoState = Triple(
+                                                                "Selfie en PJ · ${item.userName}",
+                                                                item.photoUri,
+                                                                item.photoBase64
+                                                            )
+                                                        }
+                                                ) {
+                                                    SupportPhotoPreview(
+                                                        photoUri = item.photoUri,
+                                                        photoBase64 = item.photoBase64,
+                                                        contentDescription = "Selfie de certification en PJ (cliquer pour agrandir)",
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = Color.Black.copy(alpha = 0.6f),
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomEnd)
+                                                            .padding(8.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "🔍 Agrandir",
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color.White,
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
 
                                             Text(item.message, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -539,9 +664,9 @@ fun AdminDashboardDialog(
                     // 2. SUPERVISION DES COMPTES UTILISATEURS
                     // ==========================================
                     AdminTab.USERS -> {
-                        val filteredUsers = remember(profiles, userSearchQuery, userFilterKey) {
+                        val filteredUsers = remember(profiles, userSearchQuery, userFilterKey, userSortKey) {
                             val q = userSearchQuery.trim()
-                            profiles.filter { p ->
+                            val base = profiles.filter { p ->
                                 val matchesFilter = when (userFilterKey) {
                                     "CERTIFIED" -> p.human.isCertifiedMaster
                                     "PRO" -> p.human.isProAccount
@@ -555,6 +680,13 @@ fun AdminDashboardDialog(
                                     p.dog.name.contains(q, ignoreCase = true) ||
                                     p.human.city.contains(q, ignoreCase = true) ||
                                     p.human.email.contains(q, ignoreCase = true)
+                            }
+                            when (userSortKey) {
+                                "NAME" -> base.sortedBy { it.human.name.lowercase(Locale.FRANCE) }
+                                "REPORTS" -> base.sortedByDescending {
+                                    (if (it.human.isUnderSurveillance) 1000 else 0) + it.human.surveillanceReportCount
+                                }
+                                else -> base
                             }
                         }
 
@@ -612,6 +744,32 @@ fun AdminDashboardDialog(
                                         selected = userFilterKey == "SURVEILLANCE",
                                         onClick = { userFilterKey = "SURVEILLANCE" },
                                         label = { Text("👁️ Sous surveillance (${profiles.count { it.human.isUnderSurveillance }})", fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+
+                            // Barre de tri
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Tri :", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                listOf(
+                                    "DEFAULT" to "Défaut",
+                                    "NAME" to "A → Z",
+                                    "REPORTS" to "Vigilance"
+                                ).forEach { (key, label) ->
+                                    AssistChip(
+                                        onClick = { userSortKey = key },
+                                        label = {
+                                            Text(
+                                                label,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = if (userSortKey == key) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (userSortKey == key) DogCoralPrimary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
                                     )
                                 }
                             }
@@ -703,12 +861,21 @@ fun AdminDashboardDialog(
                                                 }
                                             }
 
-                                            Row(
+                                            FlowRow(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
-                                                TextButton(
+                                                OutlinedButton(
+                                                    onClick = { inspectingProfile = profile },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                ) {
+                                                    Text("👁️ Fiche", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                                }
+
+                                                OutlinedButton(
                                                     onClick = {
                                                         val nextPro = !profile.human.isProAccount
                                                         onToggleUserProStatus(profile.id, nextPro)
@@ -718,17 +885,19 @@ fun AdminDashboardDialog(
                                                             Toast.LENGTH_SHORT
                                                         ).show()
                                                     },
-                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isProAccount) "Retirer Pro" else "+ Pro",
-                                                        fontSize = 10.sp,
+                                                        fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = Color(0xFF0F766E)
                                                     )
                                                 }
 
-                                                TextButton(
+                                                OutlinedButton(
                                                     onClick = {
                                                         if (profile.human.isCertifiedMaster) {
                                                             onRejectCertification(profile.id)
@@ -738,42 +907,38 @@ fun AdminDashboardDialog(
                                                             Toast.makeText(context, "Badge 🛡️ accordé à ${profile.human.name}", Toast.LENGTH_SHORT).show()
                                                         }
                                                     },
-                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isCertifiedMaster) "Retirer 🛡️" else "+ Certifier 🛡️",
-                                                        fontSize = 10.sp,
+                                                        fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = Color(0xFF1565C0)
                                                     )
                                                 }
 
-                                                TextButton(
+                                                OutlinedButton(
                                                     onClick = {
-                                                        val nextWatched = !profile.human.isUnderSurveillance
-                                                        onToggleSurveillance(
-                                                            profile.id,
-                                                            nextWatched,
-                                                            if (nextWatched) "Placé sous surveillance par le superviseur" else ""
-                                                        )
-                                                        Toast.makeText(
-                                                            context,
-                                                            if (nextWatched) "👁️ ${profile.human.name} placé(e) sous surveillance"
-                                                            else "Surveillance levée pour ${profile.human.name}",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
+                                                        if (profile.human.isUnderSurveillance) {
+                                                            onToggleSurveillance(profile.id, false, "")
+                                                            Toast.makeText(context, "Surveillance levée pour ${profile.human.name}", Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            surveillancePromptTarget = profile.id to profile.human.name
+                                                        }
                                                     },
-                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isUnderSurveillance) "Lever 👁️" else "👁️ Surveiller",
-                                                        fontSize = 10.sp,
+                                                        fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = if (profile.human.isUnderSurveillance) Color(0xFF2E7D32) else Color(0xFFB71C1C)
                                                     )
                                                 }
-
-                                                Spacer(modifier = Modifier.weight(1f))
 
                                                 IconButton(
                                                     onClick = {
@@ -827,6 +992,24 @@ fun AdminDashboardDialog(
                             }
 
                             Text("Destinataire :", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            OutlinedTextField(
+                                value = recipientSearchQuery,
+                                onValueChange = { recipientSearchQuery = it },
+                                placeholder = { Text("Filtrer un membre destinataire...", fontSize = 11.5.sp) },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            val matchingRecipients = remember(profiles, recipientSearchQuery) {
+                                val rq = recipientSearchQuery.trim()
+                                if (rq.isBlank()) profiles
+                                else profiles.filter {
+                                    it.human.name.contains(rq, ignoreCase = true) ||
+                                        it.dog.name.contains(rq, ignoreCase = true) ||
+                                        it.human.email.contains(rq, ignoreCase = true)
+                                }
+                            }
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 item {
                                     FilterChip(
@@ -835,7 +1018,7 @@ fun AdminDashboardDialog(
                                         label = { Text("🌍 Tous (${profiles.size})", fontSize = 11.sp) }
                                     )
                                 }
-                                items(profiles.take(20), key = { it.id }) { p ->
+                                items(matchingRecipients, key = { it.id }) { p ->
                                     FilterChip(
                                         selected = selectedTargetUserId == p.id || (p.human.email.isNotBlank() && selectedTargetUserId == p.human.email),
                                         onClick = { selectedTargetUserId = p.id },
@@ -933,16 +1116,28 @@ fun AdminDashboardDialog(
                                 Text("Diffuser le message 🚀", fontWeight = FontWeight.Bold)
                             }
 
-                            if (sentBroadcastLog.isNotEmpty()) {
-                                Text("Historique récent (session) :", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (sentBroadcastLog.isNotEmpty() || cloudAnnouncements.isNotEmpty()) {
+                                Text("Historique des annonces officielles :", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 sentBroadcastLog.take(5).forEach { (dest, t, body) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = DogCoralPrimary.copy(alpha = 0.08f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(8.dp)) {
+                                            Text("📤 À $dest · $t", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                            Text(body, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                                cloudAnnouncements.take(8).forEach { (titleLabel, body, _) ->
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
                                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(modifier = Modifier.padding(8.dp)) {
-                                            Text("📤 À $dest · $t", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                            Text(titleLabel, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                             Text(body, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
@@ -981,7 +1176,7 @@ fun AdminDashboardDialog(
                                                 color = Color(0xFF1B5E20)
                                             )
                                             Text(
-                                                text = "Envoi sécurisé via OAuth 2.0 Google Identity (aucune clé API ou mot de passe requis)",
+                                                text = "Expéditeur : ${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT} → Destinataire général : ${BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL} (OAuth 2.0)",
                                                 fontSize = 10.sp,
                                                 color = Color(0xFF374151)
                                             )
@@ -1070,6 +1265,7 @@ fun AdminDashboardDialog(
                             )
 
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val gmailErrorsCount = inboxItems.count { it.deliveryChannel != "GMAIL_API" }
                                 val filterTabs = listOf(
                                     "ALL" to "Tous (${inboxItems.size})",
                                     "UNPROCESSED" to "⏳ À traiter ($unprocessedTicketsCount)",
@@ -1077,6 +1273,7 @@ fun AdminDashboardDialog(
                                     "MESSAGES" to "💬 Messages",
                                     "BETA" to "🧪 Bêta",
                                     "CERTIFS" to "🛡️ Certifs",
+                                    "GMAIL_ERROR" to "⚠️ Non livrés Gmail ($gmailErrorsCount)",
                                     "PROCESSED" to "✅ Traités"
                                 )
                                 items(filterTabs) { (key, label) ->
@@ -1170,15 +1367,26 @@ fun AdminDashboardDialog(
                                                 currentTab = AdminTab.REPORTS
                                             },
                                             photoPreview = { photoUri, photoBase64 ->
-                                                SupportPhotoPreview(
-                                                    photoUri = photoUri,
-                                                    photoBase64 = photoBase64,
-                                                    contentDescription = "Pièce jointe support",
+                                                Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .height(165.dp)
                                                         .clip(RoundedCornerShape(10.dp))
-                                                )
+                                                        .clickable {
+                                                            zoomedPhotoState = Triple(
+                                                                "Pièce jointe · ${item.userName}",
+                                                                photoUri,
+                                                                photoBase64
+                                                            )
+                                                        }
+                                                ) {
+                                                    SupportPhotoPreview(
+                                                        photoUri = photoUri,
+                                                        photoBase64 = photoBase64,
+                                                        contentDescription = "Pièce jointe support",
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                }
                                             }
                                         )
                                     }
@@ -1193,6 +1401,14 @@ fun AdminDashboardDialog(
                     AdminTab.REPORTS -> {
                         val activeLostAlerts = remember(lostDogAlerts) { lostDogAlerts.filter { !it.isFound } }
                         val monitoredProfiles = remember(profiles) { profiles.filter { it.human.isUnderSurveillance } }
+                        val filteredReports = remember(reports, reportFilterKey) {
+                            when (reportFilterKey) {
+                                "ACTIVE" -> reports.filter { it.status == "PENDING" || it.status == "SURVEILLANCE" || it.status.isBlank() }
+                                "PROCESSED" -> reports.filter { it.status != "PENDING" && it.status != "SURVEILLANCE" && it.status.isNotBlank() }
+                                "SOS" -> emptyList()
+                                else -> reports
+                            }
+                        }
 
                         LazyColumn(
                             modifier = Modifier.weight(1f),
@@ -1211,7 +1427,7 @@ fun AdminDashboardDialog(
                                         Column {
                                             Text("Modération, Sécurité & Alertes SOS", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFC62828))
                                             Text(
-                                                text = "Examinez les signalements reçus (avec avis IA Gemini) et supervisez les alertes SOS Chiens Perdus.",
+                                                text = "Examinez les signalements reçus (avec avis IA Gemini) et supervisez les profils sous surveillance et alertes SOS.",
                                                 fontSize = 10.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1220,7 +1436,25 @@ fun AdminDashboardDialog(
                                 }
                             }
 
-                            if (monitoredProfiles.isNotEmpty()) {
+                            item {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    val rFilters = listOf(
+                                        "ALL" to "Tout (${reports.size + monitoredProfiles.size + activeLostAlerts.size})",
+                                        "ACTIVE" to "⏳ Actifs (${reports.count { it.status == "PENDING" || it.status == "SURVEILLANCE" || it.status.isBlank() }})",
+                                        "PROCESSED" to "✅ Traités",
+                                        "SOS" to "🐾 SOS (${activeLostAlerts.size})"
+                                    )
+                                    items(rFilters) { (k, label) ->
+                                        FilterChip(
+                                            selected = reportFilterKey == k,
+                                            onClick = { reportFilterKey = k },
+                                            label = { Text(label, fontSize = 10.5.sp) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (reportFilterKey != "PROCESSED" && reportFilterKey != "SOS" && monitoredProfiles.isNotEmpty()) {
                                 item {
                                     Text(
                                         text = "👁️ PROFILS SOUS SURVEILLANCE (${monitoredProfiles.size})",
@@ -1230,41 +1464,126 @@ fun AdminDashboardDialog(
                                     )
                                 }
                                 items(monitoredProfiles, key = { "watched_${it.id}" }) { watched ->
+                                    val (elapsedDay, remainingDays) = SurveillanceWindowHelper.computeProgress(
+                                        sinceMillis = watched.human.surveillanceSinceMillis,
+                                        untilMillis = watched.human.surveillanceUntilMillis
+                                    )
+                                    val isAuditing = auditingUserId == watched.id
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = Color(0xFFFFF3E0),
                                         border = BorderStroke(1.dp, Color(0xFFE65100).copy(alpha = 0.45f)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Row(
+                                        Column(
                                             modifier = Modifier.padding(12.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = "👁️ ${watched.human.name} (${watched.human.city})",
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 13.sp,
-                                                    color = Color(0xFFB71C1C)
-                                                )
-                                                if (watched.human.surveillanceReason.isNotBlank()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
                                                     Text(
-                                                        text = "Motif : ${watched.human.surveillanceReason}",
-                                                        fontSize = 11.sp,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        text = "👁️ ${watched.human.name} (${watched.human.city})",
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 13.sp,
+                                                        color = Color(0xFFB71C1C)
+                                                    )
+                                                    if (watched.human.surveillanceReason.isNotBlank()) {
+                                                        Text(
+                                                            text = "Motif : ${watched.human.surveillanceReason}",
+                                                            fontSize = 11.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = "Signalements : ${maxOf(1, watched.human.surveillanceReportCount)} • Jour $elapsedDay/14 ($remainingDays j restants)",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = Color(0xFFE65100)
+                                                    )
+                                                }
+                                                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFE65100)) {
+                                                    Text(
+                                                        text = "J$elapsedDay/14",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                                     )
                                                 }
                                             }
-                                            OutlinedButton(
-                                                onClick = {
-                                                    onToggleSurveillance(watched.id, false, "")
-                                                    Toast.makeText(context, "Surveillance levée pour ${watched.human.name}", Toast.LENGTH_SHORT).show()
-                                                },
-                                                shape = RoundedCornerShape(8.dp),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                            if (watched.human.surveillanceAiAuditSummary.isNotBlank()) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = Color.White.copy(alpha = 0.85f),
+                                                    border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.4f)),
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    Column(modifier = Modifier.padding(8.dp)) {
+                                                        Text(
+                                                            text = "🤖 Vérif IA Gemini (Risque : ${watched.human.surveillanceAiAuditRiskLevel.ifBlank { "MODERE" }})",
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 10.5.sp,
+                                                            color = DogTealDark
+                                                        )
+                                                        Text(
+                                                            text = watched.human.surveillanceAiAuditSummary,
+                                                            fontSize = 10.sp,
+                                                            color = Color(0xFF1F2937)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                Text("Lever 👁️", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                                                OutlinedButton(
+                                                    onClick = { inspectingProfile = watched },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text("Fiche + Logs", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { onRunSurveillanceAiAudit(watched.id) },
+                                                    enabled = !isAuditing,
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (isAuditing) "Audit IA..." else "🤖 Audit IA 14j",
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = DogTealDark
+                                                    )
+                                                }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        onToggleSurveillance(watched.id, false, "")
+                                                        Toast.makeText(context, "Surveillance levée pour ${watched.human.name}", Toast.LENGTH_SHORT).show()
+                                                    },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text("Lever 👁️", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                                                }
+                                                Button(
+                                                    onClick = {
+                                                        pendingBanReason = watched.human.surveillanceReason.ifBlank {
+                                                            "Signalement confirmé après surveillance 14 jours"
+                                                        }
+                                                        pendingBanProfile = watched
+                                                    },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text("Bannir 🔴", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                                }
                                             }
                                         }
                                     }
@@ -1312,38 +1631,39 @@ fun AdminDashboardDialog(
                                 }
                             }
 
-                            if (reports.isEmpty()) {
-                                item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(16.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                            if (reportFilterKey != "SOS") {
+                                if (filteredReports.isEmpty()) {
+                                    item {
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text("✅", fontSize = 26.sp)
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
-                                                Text(
-                                                    text = "Aucun signalement en attente",
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                                Text(
-                                                    text = "Tous les duos et rencontres canines se déroulent sereinement.",
-                                                    fontSize = 11.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
+                                            Row(
+                                                modifier = Modifier.padding(16.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("✅", fontSize = 26.sp)
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(
+                                                        text = "Aucun signalement correspondant",
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "Tous les duos et rencontres canines se déroulent sereinement.",
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
 
-                            items(reports, key = { it.id }) { report ->
+                                items(filteredReports, key = { it.id }) { report ->
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1480,15 +1800,15 @@ fun AdminDashboardDialog(
 
                                             Button(
                                                 onClick = {
-                                                    onTakeModerationAction(report.id, "BANNED", "Bannissement définitif du compte et interdiction de réinscription.")
-                                                    Toast.makeText(context, "Compte supprimé et banni définitivement 🔴", Toast.LENGTH_SHORT).show()
+                                                    onTakeModerationAction(report.id, "BANNED", "Bannissement définitif (compte, e-mail et téléphone) suite au signalement : ${report.reason}.")
+                                                    Toast.makeText(context, "Compte, e-mail et téléphone bannis définitivement 🔴", Toast.LENGTH_LONG).show()
                                                 },
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
                                                 shape = RoundedCornerShape(8.dp),
-                                                modifier = Modifier.weight(1.1f),
+                                                modifier = Modifier.weight(1.25f),
                                                 contentPadding = PaddingValues(2.dp)
                                             ) {
-                                                Text("Bannir 🔴", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                                Text("Bannir + Mail/Tél 🔴", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                             }
                                         }
 
@@ -1496,17 +1816,12 @@ fun AdminDashboardDialog(
                                             val isAlreadyWatched = profiles.any { it.id == report.reportedUserId && it.human.isUnderSurveillance }
                                             OutlinedButton(
                                                 onClick = {
-                                                    onToggleSurveillance(
-                                                        report.reportedUserId,
-                                                        !isAlreadyWatched,
-                                                        if (!isAlreadyWatched) report.reason else ""
-                                                    )
-                                                    Toast.makeText(
-                                                        context,
-                                                        if (!isAlreadyWatched) "👁️ ${report.reportedUserName} placé(e) sous surveillance"
-                                                        else "Surveillance levée pour ${report.reportedUserName}",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
+                                                    if (isAlreadyWatched) {
+                                                        onToggleSurveillance(report.reportedUserId, false, "")
+                                                        Toast.makeText(context, "Surveillance levée pour ${report.reportedUserName}", Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        surveillancePromptTarget = report.reportedUserId to report.reportedUserName
+                                                    }
                                                 },
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.fillMaxWidth()
@@ -1521,6 +1836,7 @@ fun AdminDashboardDialog(
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -1584,8 +1900,111 @@ fun AdminDashboardDialog(
                         }
                     }
                 }
+                }
             }
         }
+    }
+
+    // Inspecteur complet d'un membre
+    inspectingProfile?.let { target ->
+        val freshProfile = profiles.find { it.id == target.id } ?: target
+        AdminMemberInspectorDialog(
+            profile = freshProfile,
+            activityLogs = surveillanceActivityLogsMap[freshProfile.id].orEmpty(),
+            isRunningAudit = auditingUserId == freshProfile.id,
+            onDismiss = { inspectingProfile = null },
+            onTogglePro = { nextPro -> onToggleUserProStatus(freshProfile.id, nextPro) },
+            onToggleCertif = { grant ->
+                if (grant) onApproveCertification(freshProfile.id) else onRejectCertification(freshProfile.id)
+            },
+            onRequestSurveillance = {
+                surveillancePromptTarget = freshProfile.id to freshProfile.human.name
+            },
+            onClearSurveillance = {
+                onToggleSurveillance(freshProfile.id, false, "")
+            },
+            onRunFullAiAudit = {
+                onRunSurveillanceAiAudit(freshProfile.id)
+            },
+            onSendMessage = {
+                selectedTargetUserId = freshProfile.id
+                currentTab = AdminTab.ANNOUNCEMENTS
+            },
+            onRequestBan = {
+                pendingBanReason = freshProfile.human.surveillanceReason.ifBlank {
+                    "Signalement avéré et violation de la charte DogDate"
+                }
+                pendingBanProfile = freshProfile
+            },
+            onRequestDelete = {
+                pendingDeleteProfile = freshProfile
+            },
+            onZoomPhoto = { title, uri, b64 ->
+                zoomedPhotoState = Triple(title, uri, b64)
+            }
+        )
+    }
+
+    // Saisie de motif personnalisé de surveillance
+    surveillancePromptTarget?.let { (userId, name) ->
+        AdminSurveillanceReasonDialog(
+            targetName = name,
+            onConfirm = { reason ->
+                onToggleSurveillance(userId, true, reason)
+                Toast.makeText(context, "👁️ $name placé(e) sous surveillance (14 jours)", Toast.LENGTH_SHORT).show()
+                surveillancePromptTarget = null
+            },
+            onDismiss = { surveillancePromptTarget = null }
+        )
+    }
+
+    // Visionneuse plein écran pour selfie / pièce jointe
+    zoomedPhotoState?.let { (title, uri, b64) ->
+        AdminPhotoZoomDialog(
+            photoUri = uri,
+            photoBase64 = b64,
+            title = title,
+            onDismiss = { zoomedPhotoState = null }
+        )
+    }
+
+    // Confirmation de bannissement définitif (UID + Email + Téléphone)
+    pendingBanProfile?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingBanProfile = null },
+            title = { Text("Bannir définitivement ${target.human.name} ?", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Le compte sera supprimé et son identifiant, son adresse e-mail ainsi que son numéro de téléphone seront bloqués contre toute réinscription.",
+                        fontSize = 12.5.sp
+                    )
+                    OutlinedTextField(
+                        value = pendingBanReason,
+                        onValueChange = { pendingBanReason = it },
+                        label = { Text("Motif du bannissement") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onBanUser(target, pendingBanReason)
+                        pendingBanProfile = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
+                ) {
+                    Text("Bannir (UID+Mail+Tél)", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBanProfile = null }) {
+                    Text("Annuler")
+                }
+            }
+        )
     }
 
     // Confirmation de suppression de compte utilisateur par le Superviseur

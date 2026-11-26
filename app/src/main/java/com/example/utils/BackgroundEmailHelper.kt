@@ -295,7 +295,7 @@ object BackgroundEmailHelper {
     }
 
     /**
-     * Envoie un e-mail de diagnostic via l'API officielle Gmail pour vérifier la bonne livraison sur servicesp12345@gmail.com.
+     * Envoie un e-mail de diagnostic via l'API officielle Gmail (expéditeur : servicesp12345@gmail.com -> destinataire : dogdate@netc.fr).
      */
     fun testGmailApiDelivery(
         context: Context,
@@ -308,9 +308,9 @@ object BackgroundEmailHelper {
                 supportRequestId = null,
                 fromEmail = ADMIN_GMAIL_ACCOUNT,
                 toEmail = DOGDATE_SUPPORT_EMAIL,
-                replyToEmail = ADMIN_GMAIL_ACCOUNT,
+                replyToEmail = DOGDATE_SUPPORT_EMAIL,
                 subject = "[DogDate Test Gmail API] Vérification boîte $DOGDATE_SUPPORT_EMAIL",
-                bodyText = "Bonjour,\n\nCeci est un test de diagnostic envoyé via l'API officielle Gmail (OAuth 2.0) depuis DogDate Rennes le $nowStr.\nSi vous lisez ce message dans votre boîte Gmail, l'envoi sécurisé fonctionne parfaitement !\n\nÉquipe DogDate",
+                bodyText = "Bonjour,\n\nCeci est un test de diagnostic envoyé via l'API officielle Gmail (OAuth 2.0) depuis DogDate Rennes le $nowStr.\nExpéditeur : $ADMIN_GMAIL_ACCOUNT\nDestinataire : $DOGDATE_SUPPORT_EMAIL\n\nSi vous lisez ce message dans votre boîte DogDate, l'envoi sécurisé fonctionne parfaitement !\n\nÉquipe DogDate",
                 attachmentBytes = null,
                 attachmentFilename = ""
             )
@@ -609,7 +609,7 @@ object BackgroundEmailHelper {
         val sb = StringBuilder()
         sb.append("Date: $rfcDate\r\n")
         sb.append("Message-ID: $messageId\r\n")
-        sb.append("From: DogDate Support <$fromEmail>\r\n")
+        sb.append("From: DogDate (API Gmail) <$fromEmail>\r\n")
         sb.append("To: <$toEmail>\r\n")
         if (!replyToEmail.isNullOrBlank() && replyToEmail.contains("@")) {
             sb.append("Reply-To: <$replyToEmail>\r\n")
@@ -746,6 +746,7 @@ object BackgroundEmailHelper {
             val docData = hashMapOf(
                 "id" to item.id,
                 "senderUserId" to item.senderUserId,
+                "fromEmail" to ADMIN_GMAIL_ACCOUNT,
                 "senderEmail" to item.senderEmail,
                 "recipientEmail" to item.recipientEmail,
                 "userName" to item.userName,

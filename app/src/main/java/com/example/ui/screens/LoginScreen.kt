@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -7,6 +10,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -49,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.DogDatingData
+import com.example.data.GitHubSignInResult
 import com.example.data.GoogleAuthHelper
 import com.example.model.*
 import com.example.ui.DogDatingViewModel
@@ -58,9 +64,16 @@ import com.example.ui.components.ProOnboardingFieldsSection
 import com.example.ui.theme.*
 import com.example.utils.GmailEmailService
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.tasks.await
 import android.util.Log
 import kotlinx.coroutines.launch
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 enum class LoginScreenStep {
     AUTHENTICATION, // Choix de la méthode : Google, Facebook ou Email/MDP
@@ -81,6 +94,9 @@ fun LoginScreen(
     onOpenDogReadinessQuiz: () -> Unit = {},
     isDarkMode: Boolean = false,
     onToggleDarkMode: () -> Unit = {},
+    externalErrorMessage: String? = null,
+    onDismissExternalError: () -> Unit = {},
+    onCheckBanned: (suspend (email: String, phone: String) -> BannedAccountStatus?)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -242,7 +258,91 @@ fun LoginScreen(
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isGoogleLoading by remember { mutableStateOf(false) }
+    var isGitHubLoading by remember { mutableStateOf(false) }
     var isEmailLoading by remember { mutableStateOf(false) }
+
+    suspend fun handleExternalOAuthSuccess(
+        user: FirebaseUser,
+        providerName: String,
+        fallbackDisplayName: String? = null
+    ) {
+        val email = user.email ?: ""
+        authenticatedProvider = providerName
+        if (email.isNotBlank()) inputEmail = email
+
+        val prefs = context.getSharedPreferences("dog_dating_prefs", android.content.Context.MODE_PRIVATE)
+        val savedEmail = prefs.getString("prof_email", "") ?: ""
+        val savedFirst = prefs.getString("prof_first_name", "") ?: ""
+        val savedDog = prefs.getString("prof_dog_name", "") ?: ""
+        val savedPhone = prefs.getString("prof_phone", "") ?: ""
+        val isAdmin = BackgroundEmailHelper.isAuthenticatedSupervisor(user)
+        if (!isAdmin) {
+            val banStatus = onCheckBanned?.invoke(email, phoneNumber.ifBlank { savedPhone })
+            if (banStatus != null && banStatus.isBanned) {
+                GoogleAuthHelper.signOut()
+                errorMessage = "Accès refusé : votre compte, adresse e-mail ou numéro est banni définitivement (${banStatus.reason})."
+                return
+            }
+        }
+
+        if ((email.isNotBlank() && savedEmail.equals(email, ignoreCase = true) && savedFirst.isNotBlank()) ||
+            (email.isNotBlank() && currentData.email.equals(email, ignoreCase = true) && currentData.firstName.isNotBlank()) ||
+            isAdmin
+        ) {
+            Toast.makeText(context, "Ravi de vous revoir ! Connexion réussie via $providerName ✨", Toast.LENGTH_SHORT).show()
+            val existingAccount = if (isAdmin) {
+                UserProfileData(
+                    email = email,
+                    firstName = "Superviseur",
+                    lastName = "DogDate",
+                    dogName = "",
+                    hasPet = false,
+                    isProAccount = false,
+                    locality = "Rennes Métropole",
+                    authProvider = providerName,
+                    isAdmin = true,
+                    isAccountCreated = true
+                )
+            } else if (currentData.email.equals(email, ignoreCase = true) && currentData.firstName.isNotBlank()) {
+                currentData.copy(authProvider = providerName, isAdmin = false)
+            } else {
+                UserProfileData(
+                    email = email,
+                    firstName = if (savedFirst.isNotBlank()) savedFirst else (user.displayName?.split(" ")?.firstOrNull() ?: fallbackDisplayName ?: "Maître"),
+                    lastName = prefs.getString("prof_last_name", "") ?: (user.displayName?.split(" ")?.drop(1)?.joinToString(" ") ?: ""),
+                    dogName = if (savedDog.isNotBlank()) savedDog else "Mon Chien",
+                    locality = prefs.getString("prof_locality", "Rennes Métropole") ?: "Rennes Métropole",
+                    authProvider = providerName,
+                    isAdmin = false,
+                    isAccountCreated = true
+                )
+            }
+            onLogin(existingAccount)
+            return
+        }
+
+        val displayName = user.displayName?.takeIf { it.isNotBlank() } ?: fallbackDisplayName.orEmpty()
+        if (displayName.isNotBlank()) {
+            val parts = displayName.trim().split(" ")
+            if (firstName.isBlank()) firstName = parts.firstOrNull() ?: ""
+            if (lastName.isBlank() && parts.size > 1) lastName = parts.drop(1).joinToString(" ")
+        }
+        val label = email.ifBlank { fallbackDisplayName ?: providerName }
+        Toast.makeText(context, "Connecté avec $providerName ($label)", Toast.LENGTH_SHORT).show()
+        currentStep = LoginScreenStep.PROFILE_SETUP
+    }
+
+    LaunchedEffect(Unit) {
+        when (val pending = GoogleAuthHelper.checkPendingGitHubSignIn()) {
+            is GitHubSignInResult.Success -> handleExternalOAuthSuccess(
+                user = pending.user,
+                providerName = "GitHub",
+                fallbackDisplayName = pending.githubUsername
+            )
+            is GitHubSignInResult.Error -> errorMessage = pending.message
+            else -> Unit
+        }
+    }
 
     val rennesSectors = listOf(
         "🌸 Rennes (Centre / Thabor)",
@@ -360,7 +460,7 @@ fun LoginScreen(
                 )
                 Text(
                     text = if (currentStep == LoginScreenStep.AUTHENTICATION) {
-                        "Connectez-vous par Google ou par Email"
+                        "Connectez-vous avec Google, GitHub ou votre e-mail"
                     } else {
                         "Ces informations seront visibles par les maîtres à Rennes"
                     },
@@ -377,13 +477,14 @@ fun LoginScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Affichage d'erreur éventuelle
-            if (errorMessage != null) {
+            // Affichage d'erreur éventuelle (locale ou bannissement serveur)
+            val displayedError = errorMessage ?: externalErrorMessage
+            if (displayedError != null) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = PassRed.copy(alpha = 0.12f),
                     border = BorderStroke(1.dp, PassRed.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("login_error_banner")
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -391,7 +492,22 @@ fun LoginScreen(
                     ) {
                         Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = PassRed)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = errorMessage ?: "", color = PassRed, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = displayedError,
+                            color = PassRed,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                errorMessage = null
+                                onDismissExternalError()
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Close, contentDescription = "Fermer l'alerte", tint = PassRed, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
@@ -438,7 +554,16 @@ fun LoginScreen(
                                         val savedEmail = prefs.getString("prof_email", "") ?: ""
                                         val savedFirst = prefs.getString("prof_first_name", "") ?: ""
                                         val savedDog = prefs.getString("prof_dog_name", "") ?: ""
+                                        val savedPhone = prefs.getString("prof_phone", "") ?: ""
                                         val isAdmin = BackgroundEmailHelper.isAuthenticatedSupervisor(user)
+                                        if (!isAdmin) {
+                                            val banStatus = onCheckBanned?.invoke(email, phoneNumber.ifBlank { savedPhone })
+                                            if (banStatus != null && banStatus.isBanned) {
+                                                GoogleAuthHelper.signOut()
+                                                errorMessage = "Accès refusé : votre compte, adresse e-mail ou numéro est banni définitivement (${banStatus.reason})."
+                                                return@launch
+                                            }
+                                        }
 
                                         if ((savedEmail.equals(email, ignoreCase = true) && savedFirst.isNotBlank()) ||
                                             (currentData.email.equals(email, ignoreCase = true) && currentData.firstName.isNotBlank()) ||
@@ -524,6 +649,60 @@ fun LoginScreen(
                                  )
                              }
                          }
+
+                        // Bouton GitHub OAuth (Firebase Auth)
+                        Button(
+                            onClick = {
+                                val activity = context.findActivity()
+                                if (activity == null) {
+                                    errorMessage = "Impossible d'ouvrir la fenêtre de connexion GitHub depuis cet écran."
+                                    return@Button
+                                }
+                                isGitHubLoading = true
+                                errorMessage = null
+                                coroutineScope.launch {
+                                    val result = GoogleAuthHelper.signInWithGitHub(activity)
+                                    isGitHubLoading = false
+                                    when (result) {
+                                        is GitHubSignInResult.Success -> {
+                                            handleExternalOAuthSuccess(
+                                                user = result.user,
+                                                providerName = "GitHub",
+                                                fallbackDisplayName = result.githubUsername
+                                            )
+                                        }
+                                        is GitHubSignInResult.Error -> {
+                                            errorMessage = result.message
+                                        }
+                                        GitHubSignInResult.Cancelled -> Unit
+                                    }
+                                }
+                            },
+                            enabled = !isGoogleLoading && !isGitHubLoading,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF24292E),
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("github_signin_button")
+                        ) {
+                            if (isGitHubLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Connexion GitHub...")
+                            } else {
+                                GitHubLogoBadge(modifier = Modifier.size(24.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Continuer avec GitHub",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -701,7 +880,7 @@ fun LoginScreen(
                             }
                         }
 
-                        // Indicateur de service officiel Gmail / Firebase Auth
+                        // Indicateur simple de confirmation par e-mail
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -711,11 +890,11 @@ fun LoginScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("🔐", fontSize = 12.sp)
+                                Text("✉️", fontSize = 12.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Confirmations & codes sécurisés via l'API officielle Gmail & Firebase Auth (support : dogdate@netc.fr)",
-                                    fontSize = 10.sp,
+                                    text = "Confirmations et codes envoyés depuis dogdate@netc.fr",
+                                    fontSize = 10.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -767,7 +946,7 @@ fun LoginScreen(
                                                     authResult.user?.sendEmailVerification()?.await()
                                                     Toast.makeText(
                                                         context,
-                                                        "Compte créé ! E-mail de confirmation et vérification envoyé via Gmail / Firebase Auth ✉️",
+                                                        "Compte créé ! Un e-mail de confirmation vient de vous être envoyé (dogdate@netc.fr) ✉️",
                                                         Toast.LENGTH_LONG
                                                     ).show()
                                                 } catch (eAuthMail: Exception) {
@@ -781,6 +960,12 @@ fun LoginScreen(
                                                         auth.signOut()
                                                         errorMessage = "L'accès Superviseur requiert une adresse vérifiée. Veuillez valider l'email reçu ou utiliser Google Sign-In."
                                                     }
+                                                    return@launch
+                                                }
+                                                val banStatus = onCheckBanned?.invoke(inputEmail, phoneNumber)
+                                                if (banStatus != null && banStatus.isBanned) {
+                                                    auth.signOut()
+                                                    errorMessage = "Accès refusé : cette adresse e-mail ou ce compte est banni définitivement (${banStatus.reason})."
                                                     return@launch
                                                 }
                                                 currentStep = LoginScreenStep.PROFILE_SETUP
@@ -799,6 +984,12 @@ fun LoginScreen(
                                                         }
                                                         return@launch
                                                     }
+                                                    val banStatus = onCheckBanned?.invoke(inputEmail, phoneNumber)
+                                                    if (banStatus != null && banStatus.isBanned) {
+                                                        auth.signOut()
+                                                        errorMessage = "Accès refusé : ce compte ou cette adresse e-mail est banni définitivement (${banStatus.reason})."
+                                                        return@launch
+                                                    }
                                                     Toast.makeText(context, "Compte reconnu ! Connexion réussie.", Toast.LENGTH_SHORT).show()
                                                     currentStep = LoginScreenStep.PROFILE_SETUP
                                                 } else {
@@ -815,6 +1006,12 @@ fun LoginScreen(
                                                     auth.signOut()
                                                     errorMessage = "L'accès Superviseur requiert un email vérifié. Utilisez Google Sign-In."
                                                 }
+                                                return@launch
+                                            }
+                                            val banStatus = onCheckBanned?.invoke(inputEmail, phoneNumber)
+                                            if (banStatus != null && banStatus.isBanned) {
+                                                auth.signOut()
+                                                errorMessage = "Accès refusé : ce compte ou cette adresse e-mail est banni définitivement (${banStatus.reason})."
                                                 return@launch
                                             }
                                             Toast.makeText(context, "Connexion réussie !", Toast.LENGTH_SHORT).show()
@@ -2404,12 +2601,24 @@ fun LoginScreen(
                             proAcceptedDogSizes = proAcceptedDogSizes.toList(),
                             isAccountCreated = true
                         )
-                        Toast.makeText(
-                            context,
-                            if (isProAccount) "Compte Pro validé ! Bienvenue dans votre Carnet de RDV 💼" else "Informations validées ! Bienvenue sur DogDate Rennes ❤️🐾",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        onLogin(account)
+                        coroutineScope.launch {
+                            val isSupervisor = BackgroundEmailHelper.isAuthenticatedSupervisor()
+                            if (!isSupervisor) {
+                                val banStatus = onCheckBanned?.invoke(account.email, account.phoneNumber)
+                                if (banStatus != null && banStatus.isBanned) {
+                                    GoogleAuthHelper.signOut()
+                                    errorMessage = "Accès refusé : compte, adresse e-mail ou numéro de téléphone banni définitivement (${banStatus.reason})."
+                                    currentStep = LoginScreenStep.AUTHENTICATION
+                                    return@launch
+                                }
+                            }
+                            Toast.makeText(
+                                context,
+                                if (isProAccount) "Compte Pro validé ! Bienvenue dans votre Carnet de RDV 💼" else "Informations validées ! Bienvenue sur DogDate Rennes ❤️🐾",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            onLogin(account)
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isProAccount) Color(0xFF0F766E) else DogCoralPrimary
@@ -2542,3 +2751,38 @@ fun LoginScreen(
         )
     }
 }
+
+@Composable
+private fun GitHubLogoBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color.White),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+            val w = size.width
+            val h = size.height
+            val silhouette = Path().apply {
+                // Silhouette stylisée du badge GitHub (tête avec oreilles + épaules)
+                moveTo(w * 0.50f, h * 0.12f)
+                cubicTo(w * 0.36f, h * 0.12f, w * 0.25f, h * 0.17f, w * 0.23f, h * 0.24f)
+                lineTo(w * 0.16f, h * 0.12f)
+                lineTo(w * 0.12f, h * 0.30f)
+                cubicTo(w * 0.08f, h * 0.38f, w * 0.08f, h * 0.52f, w * 0.16f, h * 0.62f)
+                cubicTo(w * 0.21f, h * 0.68f, w * 0.29f, h * 0.72f, w * 0.37f, h * 0.74f)
+                lineTo(w * 0.37f, h * 0.94f)
+                lineTo(w * 0.63f, h * 0.94f)
+                lineTo(w * 0.63f, h * 0.74f)
+                cubicTo(w * 0.71f, h * 0.72f, w * 0.79f, h * 0.68f, w * 0.84f, h * 0.62f)
+                cubicTo(w * 0.92f, h * 0.52f, w * 0.92f, h * 0.38f, w * 0.88f, h * 0.30f)
+                lineTo(w * 0.84f, h * 0.12f)
+                lineTo(w * 0.77f, h * 0.24f)
+                cubicTo(w * 0.75f, h * 0.17f, w * 0.64f, h * 0.12f, w * 0.50f, h * 0.12f)
+                close()
+            }
+            drawPath(path = silhouette, color = Color(0xFF24292E))
+        }
+    }
+}
+

@@ -25,7 +25,11 @@ data class ProfileSurveillanceStatus(
     val isUnderSurveillance: Boolean = false,
     val reason: String = "",
     val sinceMillis: Long = 0L,
-    val reportCount: Int = 0
+    val untilMillis: Long = 0L,
+    val reportCount: Int = 0,
+    val aiAuditSummary: String = "",
+    val aiAuditRiskLevel: String = "",
+    val aiAuditAtMillis: Long = 0L
 )
 
 class FirestoreDogDatingRepository(
@@ -251,7 +255,7 @@ class FirestoreDogDatingRepository(
             } catch (e: Exception) {
                 Log.w(TAG, "Swipes deletion ignored: ${e.message}")
             }
-            // 4. Déconnexion ou suppression Firebase Auth
+            // 4. Déconnexion / suppression Firebase Auth uniquement si l'utilisateur supprime son propre compte
             val currentUser = auth.currentUser
             if (currentUser != null && currentUser.uid == userId) {
                 try {
@@ -260,8 +264,6 @@ class FirestoreDogDatingRepository(
                     Log.w(TAG, "Firebase Auth account delete deferred, signing out: ${e.message}")
                     auth.signOut()
                 }
-            } else {
-                auth.signOut()
             }
             Log.d(TAG, "User profile deleted from Firestore: $userId")
             true
@@ -938,7 +940,11 @@ class FirestoreDogDatingRepository(
                     isUnderSurveillance = doc.getBoolean("isUnderSurveillance") ?: false,
                     surveillanceReason = doc.getString("surveillanceReason") ?: "",
                     surveillanceSinceMillis = doc.getLong("surveillanceSinceMillis") ?: 0L,
-                    surveillanceReportCount = (doc.getLong("surveillanceReportCount") ?: 0L).toInt()
+                    surveillanceUntilMillis = doc.getLong("surveillanceUntilMillis") ?: 0L,
+                    surveillanceReportCount = (doc.getLong("surveillanceReportCount") ?: 0L).toInt(),
+                    surveillanceAiAuditSummary = doc.getString("surveillanceAiAuditSummary") ?: "",
+                    surveillanceAiAuditRiskLevel = doc.getString("surveillanceAiAuditRiskLevel") ?: "",
+                    surveillanceAiAuditAtMillis = doc.getLong("surveillanceAiAuditAtMillis") ?: 0L
                 ),
                 dog = parsedDogs.firstOrNull() ?: firstDog,
                 dogs = if (hasPetVal) parsedDogs else emptyList(),
@@ -1525,20 +1531,147 @@ class FirestoreDogDatingRepository(
         awaitClose { listener.remove() }
     }
 
-    suspend fun banUser(userId: String, reason: String): Boolean {
+    suspend fun banUser(
+        userId: String,
+        reason: String,
+        knownEmail: String = "",
+        knownPhone: String = ""
+    ): Boolean {
         return try {
-            db.collection("banned_users").document(userId).set(
-                mapOf(
-                    "userId" to userId,
-                    "reason" to reason,
-                    "bannedAt" to System.currentTimeMillis()
-                )
-            ).await()
-            deleteUserProfile(userId)
+            var resolvedEmail = knownEmail
+            var resolvedPhone = knownPhone
+            if (userId.isNotBlank() && (resolvedEmail.isBlank() || resolvedPhone.isBlank())) {
+                try {
+                    val userSnap = db.collection("users").document(userId).get().await()
+                    if (userSnap.exists()) {
+                        if (resolvedEmail.isBlank()) resolvedEmail = userSnap.getString("email").orEmpty()
+                        if (resolvedPhone.isBlank()) resolvedPhone = userSnap.getString("phoneNumber").orEmpty()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Impossible de lire /users/$userId avant bannissement: ${e.message}")
+                }
+            }
+
+            val normEmail = BanIdentifierHelper.normalizeEmail(resolvedEmail)
+            val normPhone = BanIdentifierHelper.normalizePhoneNumber(resolvedPhone)
+            val bannedAt = System.currentTimeMillis()
+            val cleanReason = reason.trim().ifBlank { "Bannissement définitif suite à un signalement confirmé." }
+
+            if (userId.isNotBlank()) {
+                db.collection("banned_users").document(userId).set(
+                    mapOf(
+                        "userId" to userId,
+                        "email" to normEmail,
+                        "phoneNumber" to normPhone,
+                        "reason" to cleanReason,
+                        "bannedAt" to bannedAt
+                    )
+                ).await()
+            }
+
+            if (normEmail.isNotBlank()) {
+                val emailHash = BanIdentifierHelper.hashIdentifier("email", normEmail)
+                if (emailHash.isNotBlank()) {
+                    db.collection("banned_identifiers").document(emailHash).set(
+                        mapOf(
+                            "idHash" to emailHash,
+                            "type" to "EMAIL",
+                            "userId" to userId,
+                            "reason" to cleanReason,
+                            "bannedAt" to bannedAt
+                        )
+                    ).await()
+                }
+            }
+
+            if (normPhone.isNotBlank()) {
+                val phoneHash = BanIdentifierHelper.hashIdentifier("phone", normPhone)
+                if (phoneHash.isNotBlank()) {
+                    db.collection("banned_identifiers").document(phoneHash).set(
+                        mapOf(
+                            "idHash" to phoneHash,
+                            "type" to "PHONE",
+                            "userId" to userId,
+                            "reason" to cleanReason,
+                            "bannedAt" to bannedAt
+                        )
+                    ).await()
+                }
+            }
+
+            if (userId.isNotBlank()) {
+                try {
+                    db.collection("surveillance_profiles").document(userId).delete().await()
+                } catch (_: Exception) {}
+                deleteUserProfile(userId)
+            }
             true
         } catch (e: Exception) {
             Log.e(TAG, "Error banning user", e)
             false
+        }
+    }
+
+    suspend fun checkIfBanned(
+        userId: String? = null,
+        email: String? = null,
+        phoneNumber: String? = null
+    ): BannedAccountStatus? {
+        return try {
+            val cleanUid = userId?.trim().orEmpty()
+            if (cleanUid.isNotBlank() && auth.currentUser?.uid == cleanUid) {
+                try {
+                    val uidDoc = db.collection("banned_users").document(cleanUid).get().await()
+                    if (uidDoc.exists()) {
+                        return BannedAccountStatus(
+                            isBanned = true,
+                            reason = uidDoc.getString("reason") ?: "Compte banni définitivement",
+                            bannedAtMillis = uidDoc.getLong("bannedAt") ?: 0L,
+                            matchedBy = "UID"
+                        )
+                    }
+                } catch (_: Exception) {}
+            }
+
+            val normEmail = BanIdentifierHelper.normalizeEmail(email.orEmpty())
+            if (normEmail.isNotBlank() && auth.currentUser != null) {
+                val emailHash = BanIdentifierHelper.hashIdentifier("email", normEmail)
+                if (emailHash.isNotBlank()) {
+                    try {
+                        val doc = db.collection("banned_identifiers").document(emailHash).get().await()
+                        if (doc.exists()) {
+                            return BannedAccountStatus(
+                                isBanned = true,
+                                reason = doc.getString("reason") ?: "Adresse e-mail bannie définitivement",
+                                bannedAtMillis = doc.getLong("bannedAt") ?: 0L,
+                                matchedBy = "EMAIL"
+                            )
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+
+            val normPhone = BanIdentifierHelper.normalizePhoneNumber(phoneNumber.orEmpty())
+            if (normPhone.isNotBlank() && auth.currentUser != null) {
+                val phoneHash = BanIdentifierHelper.hashIdentifier("phone", normPhone)
+                if (phoneHash.isNotBlank()) {
+                    try {
+                        val doc = db.collection("banned_identifiers").document(phoneHash).get().await()
+                        if (doc.exists()) {
+                            return BannedAccountStatus(
+                                isBanned = true,
+                                reason = doc.getString("reason") ?: "Numéro de téléphone banni définitivement",
+                                bannedAtMillis = doc.getLong("bannedAt") ?: 0L,
+                                matchedBy = "PHONE"
+                            )
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "Error checking ban status", e)
+            null
         }
     }
 
@@ -2461,23 +2594,38 @@ class FirestoreDogDatingRepository(
             val since = if (underSurveillance) {
                 (existingSnap.getLong("sinceMillis") ?: 0L).takeIf { it > 0L } ?: now
             } else 0L
+            val until = if (underSurveillance) {
+                SurveillanceWindowHelper.computeUntilMillis(since)
+            } else 0L
 
             val payload = hashMapOf(
                 "userId" to userId,
                 "isUnderSurveillance" to underSurveillance,
                 "surveillanceReason" to cleanReason,
                 "sinceMillis" to since,
+                "untilMillis" to until,
                 "reportCount" to nextCount,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (!underSurveillance) {
+                payload["aiAuditSummary"] = ""
+                payload["aiAuditRiskLevel"] = ""
+                payload["aiAuditAtMillis"] = 0L
+            }
             survRef.set(payload, SetOptions.merge()).await()
 
-            val userFields = mapOf(
+            val userFields = mutableMapOf<String, Any>(
                 "isUnderSurveillance" to underSurveillance,
                 "surveillanceReason" to cleanReason,
                 "surveillanceSinceMillis" to since,
+                "surveillanceUntilMillis" to until,
                 "surveillanceReportCount" to nextCount
             )
+            if (!underSurveillance) {
+                userFields["surveillanceAiAuditSummary"] = ""
+                userFields["surveillanceAiAuditRiskLevel"] = ""
+                userFields["surveillanceAiAuditAtMillis"] = 0L
+            }
             try { db.collection("users").document(userId).set(userFields, SetOptions.merge()).await() } catch (_: Exception) {}
             try { db.collection("dating_profiles").document(userId).set(userFields, SetOptions.merge()).await() } catch (_: Exception) {}
             true
@@ -2487,6 +2635,116 @@ class FirestoreDogDatingRepository(
         }
     }
 
+    suspend fun saveSurveillanceAiAudit(
+        userId: String,
+        riskLevel: String,
+        summary: String
+    ): Boolean {
+        return try {
+            val now = System.currentTimeMillis()
+            val survPayload = mapOf(
+                "userId" to userId,
+                "aiAuditRiskLevel" to riskLevel,
+                "aiAuditSummary" to summary,
+                "aiAuditAtMillis" to now,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("surveillance_profiles").document(userId).set(survPayload, SetOptions.merge()).await()
+            val profileFields = mapOf(
+                "surveillanceAiAuditRiskLevel" to riskLevel,
+                "surveillanceAiAuditSummary" to summary,
+                "surveillanceAiAuditAtMillis" to now
+            )
+            try { db.collection("users").document(userId).set(profileFields, SetOptions.merge()).await() } catch (_: Exception) {}
+            try { db.collection("dating_profiles").document(userId).set(profileFields, SetOptions.merge()).await() } catch (_: Exception) {}
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Error saving surveillance AI audit", e)
+            false
+        }
+    }
+
+    suspend fun logSurveillanceActivity(
+        userId: String,
+        actionType: String,
+        summary: String
+    ): Boolean {
+        return try {
+            if (userId.isBlank()) return false
+            val now = System.currentTimeMillis()
+            val logId = "act_${now}_${UUID.randomUUID().toString().take(6)}"
+            val payload = mapOf(
+                "id" to logId,
+                "userId" to userId,
+                "actionType" to actionType.take(60),
+                "summary" to summary.take(400),
+                "timestampMillis" to now
+            )
+            db.collection("surveillance_profiles")
+                .document(userId)
+                .collection("activity_logs")
+                .document(logId)
+                .set(payload)
+                .await()
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not log surveillance activity: ${e.message}")
+            false
+        }
+    }
+
+    suspend fun getSurveillanceActivityLogs(
+        userId: String,
+        sinceMillis: Long = 0L
+    ): List<SurveillanceActivityEntry> {
+        return try {
+            val snap = db.collection("surveillance_profiles")
+                .document(userId)
+                .collection("activity_logs")
+                .orderBy("timestampMillis", Query.Direction.DESCENDING)
+                .limit(100)
+                .get()
+                .await()
+            val cutoff = if (sinceMillis > 0L) sinceMillis else (System.currentTimeMillis() - SurveillanceWindowHelper.SURVEILLANCE_DURATION_MILLIS)
+            snap.documents.mapNotNull { doc ->
+                val ts = doc.getLong("timestampMillis") ?: 0L
+                if (ts < cutoff) return@mapNotNull null
+                SurveillanceActivityEntry(
+                    id = doc.getString("id") ?: doc.id,
+                    userId = doc.getString("userId") ?: userId,
+                    actionType = doc.getString("actionType") ?: "",
+                    summary = doc.getString("summary") ?: "",
+                    timestampMillis = ts
+                )
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Error fetching surveillance activity logs: ${e.message}")
+            emptyList()
+        }
+    }
+
+    fun observeSurveillanceActivityLogs(userId: String): Flow<List<SurveillanceActivityEntry>> = callbackFlow {
+        val listener = db.collection("surveillance_profiles")
+            .document(userId)
+            .collection("activity_logs")
+            .orderBy("timestampMillis", Query.Direction.DESCENDING)
+            .limit(100)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) return@addSnapshotListener
+                val list = snapshot?.documents?.mapNotNull { doc ->
+                    SurveillanceActivityEntry(
+                        id = doc.getString("id") ?: doc.id,
+                        userId = doc.getString("userId") ?: userId,
+                        actionType = doc.getString("actionType") ?: "",
+                        summary = doc.getString("summary") ?: "",
+                        timestampMillis = doc.getLong("timestampMillis") ?: 0L
+                    )
+                } ?: emptyList()
+                trySend(list)
+            }
+        awaitClose { listener.remove() }
+    }
+
     fun observeSurveillanceMap(): Flow<Map<String, ProfileSurveillanceStatus>> = callbackFlow {
         val listener = db.collection("surveillance_profiles")
             .addSnapshotListener { snapshot, error ->
@@ -2494,12 +2752,18 @@ class FirestoreDogDatingRepository(
                 val map = mutableMapOf<String, ProfileSurveillanceStatus>()
                 snapshot?.documents?.forEach { doc ->
                     val uid = doc.getString("userId")?.takeIf { it.isNotBlank() } ?: doc.id
+                    val since = doc.getLong("sinceMillis") ?: 0L
+                    val storedUntil = doc.getLong("untilMillis") ?: 0L
                     map[uid] = ProfileSurveillanceStatus(
                         userId = uid,
                         isUnderSurveillance = doc.getBoolean("isUnderSurveillance") ?: false,
                         reason = doc.getString("surveillanceReason") ?: "",
-                        sinceMillis = doc.getLong("sinceMillis") ?: 0L,
-                        reportCount = (doc.getLong("reportCount") ?: 0L).toInt()
+                        sinceMillis = since,
+                        untilMillis = if (storedUntil > 0L) storedUntil else SurveillanceWindowHelper.computeUntilMillis(since),
+                        reportCount = (doc.getLong("reportCount") ?: 0L).toInt(),
+                        aiAuditSummary = doc.getString("aiAuditSummary") ?: "",
+                        aiAuditRiskLevel = doc.getString("aiAuditRiskLevel") ?: "",
+                        aiAuditAtMillis = doc.getLong("aiAuditAtMillis") ?: 0L
                     )
                 }
                 trySend(map)

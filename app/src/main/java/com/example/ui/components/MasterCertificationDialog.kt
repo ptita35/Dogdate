@@ -262,7 +262,7 @@ fun MasterCertificationDialog(
                                 return@Button
                             }
 
-                            // Envoi du mail de vérification humaine via l'API Gmail vers servicesp12345@gmail.com avec la photo en PJ
+                            // Envoi du mail de vérification humaine via l'API Gmail (servicesp12345@gmail.com -> dogdate@netc.fr) avec la photo en PJ
                             BackgroundEmailHelper.sendHumanVerificationRequest(
                                 context = context,
                                 userName = userName,

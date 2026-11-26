@@ -81,6 +81,7 @@ object AdminConsoleAnalytics {
                 "MESSAGES" -> item.requestType == "MESSAGE_SUPPORT" || item.requestType == "SUPPORT" || item.requestType == "ASSISTANCE_HUMAINE"
                 "BETA" -> item.requestType == "QUESTIONNAIRE_BETA" || item.category == "BETA"
                 "CERTIFS" -> item.requestType.contains("CERTIF", ignoreCase = true)
+                "GMAIL_ERROR" -> item.deliveryChannel != "GMAIL_API"
                 "PROCESSED" -> item.isProcessed
                 else -> true
             }
@@ -104,6 +105,8 @@ fun AdminOverviewTabContent(
     lostDogAlerts: List<LostDogAlert>,
     onNavigateToTab: (AdminTab) -> Unit,
     onNavigateToInboxFilter: (String) -> Unit,
+    onCleanupDemoProfiles: () -> Unit = {},
+    onCopySummaryReport: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val pendingCertifs = remember(profiles, inboxItems) {
@@ -122,6 +125,12 @@ fun AdminOverviewTabContent(
     val proCount = remember(profiles) { profiles.count { it.human.isProAccount } }
     val certifiedCount = remember(profiles) { profiles.count { it.human.isCertifiedMaster } }
     val surveillanceCount = remember(profiles) { profiles.count { it.human.isUnderSurveillance } }
+    val petlessCount = remember(profiles) { profiles.count { !it.human.hasPet } }
+    val processedTickets = remember(inboxItems) { inboxItems.count { it.isProcessed } }
+    val gmailDeliveredCount = remember(inboxItems) { inboxItems.count { it.deliveryChannel == "GMAIL_API" } }
+    val gmailErrorCount = remember(inboxItems) { inboxItems.count { it.deliveryChannel != "GMAIL_API" } }
+    val resolutionRate = if (inboxItems.isNotEmpty()) (processedTickets.toFloat() / inboxItems.size.toFloat()).coerceIn(0f, 1f) else 1f
+    val gmailRate = if (inboxItems.isNotEmpty()) (gmailDeliveredCount.toFloat() / inboxItems.size.toFloat()).coerceIn(0f, 1f) else 1f
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -139,7 +148,7 @@ fun AdminOverviewTabContent(
                         .fillMaxWidth()
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF1E293B), Color(0xFF0F766E))
+                                listOf(Color(0xFF0F172A), Color(0xFF0F766E))
                             )
                         )
                         .padding(16.dp)
@@ -148,14 +157,14 @@ fun AdminOverviewTabContent(
                         Text(
                             text = "📊 Centre de Pilotage DogDate",
                             fontWeight = FontWeight.Black,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             color = Color.White
                         )
                         Text(
                             text = "Supervisez en temps réel les messages utilisateurs, certifications, signalements, alertes SOS et retours de la période Bêta.",
-                            fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.85f),
-                            lineHeight = 15.sp
+                            fontSize = 11.5.sp,
+                            color = Color.White.copy(alpha = 0.88f),
+                            lineHeight = 16.sp
                         )
                     }
                 }
@@ -192,7 +201,7 @@ fun AdminOverviewTabContent(
                     emoji = "👥",
                     value = profiles.size.toString(),
                     label = "Membres inscrits",
-                    subtitle = "$proCount Compte(s) Pro",
+                    subtitle = "$proCount Pros · $petlessCount sans animal",
                     accentColor = DogTealSecondary,
                     onClick = { onNavigateToTab(AdminTab.USERS) },
                     modifier = Modifier.weight(1f)
@@ -206,6 +215,115 @@ fun AdminOverviewTabContent(
                     onClick = { onNavigateToTab(AdminTab.REPORTS) },
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+
+        // Santé Support & Répartition Communauté
+        item {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "📈 Santé Plateforme & Support",
+                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Résolution Support ($processedTickets/${inboxItems.size})", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${(resolutionRate * 100).toInt()}%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                        }
+                        LinearProgressIndicator(
+                            progress = { resolutionRate },
+                            color = DogTealSecondary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Livraison Gmail API ($gmailDeliveredCount/${inboxItems.size})", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${(gmailRate * 100).toInt()}%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                        }
+                        LinearProgressIndicator(
+                            progress = { gmailRate },
+                            color = Color(0xFF1565C0),
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                        )
+                    }
+                    if (gmailErrorCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFFFEBEE),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onNavigateToInboxFilter("GMAIL_ERROR") }
+                        ) {
+                            Text(
+                                text = "⚠️ $gmailErrorCount ticket(s) en attente d'envoi Gmail API — Voir maintenant →",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFC62828),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // File d'actions prioritaires (uniquement s'il y a des éléments à traiter)
+        if (urgentTickets > 0 || pendingCertifs > 0 || openReports > 0 || activeLostDogs > 0) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFFF8E1),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "⚡ FILE D'ACTIONS PRIORITAIRES",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFFB45309)
+                        )
+                        if (urgentTickets > 0) {
+                            PriorityActionRow(
+                                emoji = "🔴",
+                                text = "$urgentTickets ticket(s) support urgent(s) non traité(s)",
+                                onClick = { onNavigateToInboxFilter("URGENT") }
+                            )
+                        }
+                        if (pendingCertifs > 0) {
+                            PriorityActionRow(
+                                emoji = "🛡️",
+                                text = "$pendingCertifs demande(s) de certification à valider",
+                                onClick = { onNavigateToTab(AdminTab.CERTIFICATIONS) }
+                            )
+                        }
+                        if (openReports > 0 || activeLostDogs > 0) {
+                            PriorityActionRow(
+                                emoji = "🚨",
+                                text = "$openReports signalement(s) & $activeLostDogs alerte(s) SOS active(s)",
+                                onClick = { onNavigateToTab(AdminTab.REPORTS) }
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -271,10 +389,10 @@ fun AdminOverviewTabContent(
             }
         }
 
-        // Actions rapides superviseur
+        // Actions rapides superviseur & maintenance
         item {
             Text(
-                text = "RACCOURCIS SUPERVISEUR",
+                text = "OUTILS & RACCOURCIS SUPERVISEUR",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -282,26 +400,93 @@ fun AdminOverviewTabContent(
         }
 
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { onNavigateToTab(AdminTab.ANNOUNCEMENTS) },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text("📢 Diffuser annonce", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { onNavigateToTab(AdminTab.ANNOUNCEMENTS) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("📢 Diffuser annonce", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { onNavigateToTab(AdminTab.PARK_CHECKINS) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("🌳 Live (${liveCheckIns.size})", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                OutlinedButton(
-                    onClick = { onNavigateToTab(AdminTab.PARK_CHECKINS) },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text("🌳 Live (${liveCheckIns.size})", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onCleanupDemoProfiles,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("admin_cleanup_demo_button")
+                    ) {
+                        Text("🧹 Nettoyer profils test", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val summary = buildString {
+                                appendLine("=== Rapport Superviseur DogDate Rennes ===")
+                                appendLine("Membres inscrits : ${profiles.size} (Certifiés : $certifiedCount, Pros : $proCount, Sans animal : $petlessCount, Surveillés : $surveillanceCount)")
+                                appendLine("Support : $openTickets à traiter / ${inboxItems.size} total (Urgents : $urgentTickets, Gmail OK : $gmailDeliveredCount)")
+                                appendLine("Modération : $openReports signalement(s) en attente · $activeLostDogs alerte(s) SOS active(s)")
+                                appendLine("En balade en direct : ${liveCheckIns.size}")
+                                if (betaStats.totalCount > 0) {
+                                    appendLine("Bêta : ${betaStats.totalCount} retours · Note moy. ${String.format(Locale.FRANCE, "%.1f", betaStats.averageRating)}/5 · NPS moy. ${String.format(Locale.FRANCE, "%.1f", betaStats.averageNps)}/10")
+                                }
+                            }
+                            onCopySummaryReport(summary)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("admin_copy_summary_button")
+                    ) {
+                        Text("📋 Copier rapport", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PriorityActionRow(
+    emoji: String,
+    text: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Text(emoji, fontSize = 14.sp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Text("Ouvrir →", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralPrimary)
         }
     }
 }

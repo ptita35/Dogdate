@@ -179,6 +179,7 @@ data class DogDatingUiState(
     val userLatitude: Double? = null,
     val userLongitude: Double? = null,
     val isLocationPermissionGranted: Boolean = false,
+    val isFirstUsePersonalizationOpen: Boolean = false,
     val isTutorialOpen: Boolean = false,
     val shouldRequestPermissionsAfterRegistration: Boolean = false,
     val isDarkMode: Boolean? = null,
@@ -216,6 +217,7 @@ data class DogDatingUiState(
     val isCheckInDialogOpen: Boolean = false,
     val liveParkCheckIns: List<DogWalkCheckIn> = emptyList(),
     val isAdminDialogOpen: Boolean = false,
+    val initialAdminTab: com.example.ui.components.AdminTab = com.example.ui.components.AdminTab.OVERVIEW,
     // 🩺 Rappels de santé (Vaccins, Vermifuges, Antiparasitaires)
     val healthReminders: List<HealthReminderItem> = emptyList(),
     // 🚨 Affiche officielle SOS Chien Perdu
@@ -251,7 +253,10 @@ data class DogDatingUiState(
     val monthlyChallenges: List<MonthlyChallenge> = ExtendedDogDateData.INITIAL_MONTHLY_CHALLENGES,
     val proReviews: List<ProClientReview> = emptyList(),
     val completedTrainingSteps: Set<String> = emptySet(),
-    val travelChecklistIdsChecked: Set<String> = emptySet()
+    val travelChecklistIdsChecked: Set<String> = emptySet(),
+    val loginBanErrorMessage: String? = null,
+    val surveillanceActivityLogsMap: Map<String, List<SurveillanceActivityEntry>> = emptyMap(),
+    val auditingUserId: String? = null
 )
 
 class DogDatingViewModel(
@@ -463,7 +468,10 @@ class DogDatingViewModel(
                 areSwipeRemindersEnabled = if (isSavedSupervisor) false else it.areSwipeRemindersEnabled
             )
         }
-        if (!hasSeenTutorial && !savedIsLoggedIn) {
+        val hasPersonalizedInitialUi = prefs.getBoolean("has_personalized_initial_ui", false)
+        if (!hasPersonalizedInitialUi) {
+            _uiState.update { it.copy(isFirstUsePersonalizationOpen = true) }
+        } else if (!hasSeenTutorial && !savedIsLoggedIn) {
             _uiState.update { it.copy(isTutorialOpen = true) }
         }
         checkExistingFirebaseSession()
@@ -840,7 +848,11 @@ class DogDatingViewModel(
                     isUnderSurveillance = status.isUnderSurveillance,
                     surveillanceReason = status.reason,
                     surveillanceSinceMillis = status.sinceMillis,
-                    surveillanceReportCount = maxOf(p.human.surveillanceReportCount, status.reportCount)
+                    surveillanceUntilMillis = status.untilMillis,
+                    surveillanceReportCount = maxOf(p.human.surveillanceReportCount, status.reportCount),
+                    surveillanceAiAuditSummary = status.aiAuditSummary,
+                    surveillanceAiAuditRiskLevel = status.aiAuditRiskLevel,
+                    surveillanceAiAuditAtMillis = status.aiAuditAtMillis
                 )
             )
         } else p
@@ -853,6 +865,50 @@ class DogDatingViewModel(
             repo.observeSurveillanceMap().collect { survMap ->
                 latestSurveillanceMap.clear()
                 latestSurveillanceMap.putAll(survMap)
+
+                val myStatus = survMap[getEffectiveUserId()]
+                if (!isCurrentUserAdmin() && myStatus != null && myStatus.isUnderSurveillance) {
+                    val now = System.currentTimeMillis()
+                    val effectiveUntil = if (myStatus.untilMillis > 0L) {
+                        myStatus.untilMillis
+                    } else {
+                        SurveillanceWindowHelper.computeUntilMillis(myStatus.sinceMillis)
+                    }
+                    if (effectiveUntil == 0L || now <= effectiveUntil) {
+                        val (_, remainingDays) = SurveillanceWindowHelper.computeProgress(
+                            sinceMillis = myStatus.sinceMillis,
+                            untilMillis = effectiveUntil,
+                            nowMillis = now
+                        )
+                        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+                        val lastNotifiedSince = prefs.getLong("last_notified_surveillance_since", -1L)
+                        if (myStatus.sinceMillis > 0L && lastNotifiedSince != myStatus.sinceMillis) {
+                            prefs.edit().putLong("last_notified_surveillance_since", myStatus.sinceMillis).apply()
+                            DogDatingNotificationHelper.showAccountSurveillanceNotification(
+                                context = getApplication(),
+                                reason = myStatus.reason,
+                                daysRemaining = remainingDays
+                            )
+                            val noticeMsg = ChatMessage(
+                                id = "surv_notice_${myStatus.sinceMillis}",
+                                sender = "THEM",
+                                text = "👁️ Avis de modération : Votre compte a été placé sous surveillance pendant 14 jours ($remainingDays jour(s) restant(s)).\nMotif : ${myStatus.reason.ifBlank { "Vérification de conformité" }}\nUne vérification complète de votre profil et de vos actions est assurée par notre IA Gemini et l'équipe DogDate.",
+                                timestamp = getCurrentTimeString()
+                            )
+                            _uiState.update { state ->
+                                val updatedMatches = state.matches.map { m ->
+                                    if (m.id == "match_admin_official") {
+                                        val merged = (m.messages + noticeMsg).distinctBy { it.id }
+                                        saveAdminMessages(prefs, merged)
+                                        m.copy(messages = merged, hasUnread = true)
+                                    } else m
+                                }
+                                state.copy(matches = updatedMatches)
+                            }
+                        }
+                    }
+                }
+
                 _uiState.update { state ->
                     state.copy(
                         profiles = state.profiles.map { applySurveillanceToProfile(it) },
@@ -860,6 +916,19 @@ class DogDatingViewModel(
                     )
                 }
             }
+        }
+    }
+
+    private fun logSelfSurveillanceActivity(actionType: String, summary: String) {
+        if (isCurrentUserAdmin()) return
+        val myUid = getEffectiveUserId()
+        val status = latestSurveillanceMap[myUid] ?: return
+        if (!status.isUnderSurveillance) return
+        val now = System.currentTimeMillis()
+        val effectiveUntil = if (status.untilMillis > 0L) status.untilMillis else SurveillanceWindowHelper.computeUntilMillis(status.sinceMillis)
+        if (effectiveUntil > 0L && now > effectiveUntil) return
+        viewModelScope.launch {
+            repository?.logSurveillanceActivity(myUid, actionType, summary)
         }
     }
 
@@ -1411,16 +1480,61 @@ class DogDatingViewModel(
     private fun checkExistingFirebaseSession() {
         val currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser != null) {
-            _uiState.update {
-                it.copy(
-                    firebaseUserId = currentUser.uid,
-                    firebaseAuthEmail = currentUser.email,
-                    firebaseStatusMessage = "Connecté à Firebase (Rennes)"
-                )
-            }
             viewModelScope.launch {
+                val isAdminUser = BackgroundEmailHelper.isAuthenticatedSupervisor(currentUser)
+                val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+                val savedPhone = prefs.getString("prof_phone", "") ?: ""
+                if (!isAdminUser) {
+                    val banStatus = repository?.checkIfBanned(
+                        userId = currentUser.uid,
+                        email = currentUser.email,
+                        phoneNumber = savedPhone
+                    )
+                    if (banStatus != null && banStatus.isBanned) {
+                        cancelAllRealtimeObservers()
+                        GoogleAuthHelper.signOut()
+                        prefs.edit().putBoolean("is_logged_in", false).apply()
+                        _uiState.update {
+                            it.copy(
+                                isLoggedIn = false,
+                                firebaseUserId = null,
+                                firebaseAuthEmail = null,
+                                loginBanErrorMessage = "Accès refusé : compte, e-mail ou numéro banni définitivement (${banStatus.reason}).",
+                                firebaseStatusMessage = "Compte banni"
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
+                _uiState.update {
+                    it.copy(
+                        firebaseUserId = currentUser.uid,
+                        firebaseAuthEmail = currentUser.email,
+                        firebaseStatusMessage = "Connecté à Firebase (Rennes)",
+                        loginBanErrorMessage = null
+                    )
+                }
+
                 repository?.getUserProfile(currentUser.uid)?.let { remoteProfile ->
-                    val isAdminUser = BackgroundEmailHelper.isAuthenticatedSupervisor(currentUser)
+                    if (!isAdminUser && remoteProfile.phoneNumber.isNotBlank()) {
+                        val phoneBan = repository?.checkIfBanned(phoneNumber = remoteProfile.phoneNumber)
+                        if (phoneBan != null && phoneBan.isBanned) {
+                            cancelAllRealtimeObservers()
+                            GoogleAuthHelper.signOut()
+                            prefs.edit().putBoolean("is_logged_in", false).apply()
+                            _uiState.update {
+                                it.copy(
+                                    isLoggedIn = false,
+                                    firebaseUserId = null,
+                                    firebaseAuthEmail = null,
+                                    loginBanErrorMessage = "Accès refusé : ce numéro de téléphone est banni (${phoneBan.reason}).",
+                                    firebaseStatusMessage = "Compte banni"
+                                )
+                            }
+                            return@launch
+                        }
+                    }
                     if (isAdminUser) {
                         DogDatingNotificationHelper.cancelSwipeReminder(getApplication())
                     }
@@ -1444,6 +1558,18 @@ class DogDatingViewModel(
                 startObservingUserConversations()
             }
         }
+    }
+
+    fun clearLoginBanError() {
+        _uiState.update { it.copy(loginBanErrorMessage = null) }
+    }
+
+    suspend fun isIdentifierBanned(email: String?, phoneNumber: String?): BannedAccountStatus? {
+        return repository?.checkIfBanned(
+            userId = FirebaseAuth.getInstance().currentUser?.uid,
+            email = email,
+            phoneNumber = phoneNumber
+        )
     }
 
     // Calculated filtered list of profiles (sorted by energy, kids, proximity, etc.)
@@ -1579,6 +1705,7 @@ class DogDatingViewModel(
         _uiState.update { current ->
             current.copy(currentIndex = current.currentIndex + 1)
         }
+        logSelfSurveillanceActivity("SWIPE_LIKE", "Like envoyé à ${profile.human.name}")
 
         // Enregistrement dans Firestore : le match ne se déclenche QUE si l'autre utilisateur a réellement liké aussi
         viewModelScope.launch {
@@ -1632,6 +1759,7 @@ class DogDatingViewModel(
     fun onSwipeLeft(profile: DatingProfile) {
         val currentUserId = getEffectiveUserId()
         _uiState.update { it.copy(currentIndex = it.currentIndex + 1) }
+        logSelfSurveillanceActivity("SWIPE_PASS", "Profil passé : ${profile.human.name}")
 
         // Enregistre le dislike dans Firebase Firestore
         viewModelScope.launch {
@@ -1655,6 +1783,7 @@ class DogDatingViewModel(
         } else {
             "⚡ Super Woof envoyé par $currentUserName (amoureux des animaux) ! Envie d'une balade ou d'un café bientôt ?"
         }
+        logSelfSurveillanceActivity("SUPER_WOOF", "Super Woof envoyé à ${profile.human.name}")
 
         _uiState.update { current ->
             val nextIdx = current.currentIndex + 1
@@ -1854,6 +1983,7 @@ class DogDatingViewModel(
         viewModelScope.launch {
             repository?.saveCollectiveWalk(newWalk)
         }
+        logSelfSurveillanceActivity("BALADE_COLLECTIVE", "Création balade collective : $title ($locationName)")
     }
 
     fun joinCollectiveWalk(walkId: String) {
@@ -1874,6 +2004,7 @@ class DogDatingViewModel(
                 activeGroupChatWalk = updatedWalks.find { it.id == walkId } ?: state.activeGroupChatWalk
             )
         }
+        logSelfSurveillanceActivity("REJOINDRE_BALADE", "Inscription balade collective $walkId")
         viewModelScope.launch {
             repository?.joinCollectiveWalk(walkId, userId, dogLabel)
             val targetWalk = _uiState.value.collectiveWalks.find { it.id == walkId }
@@ -1984,6 +2115,7 @@ class DogDatingViewModel(
                 isReportDangerOpen = false
             )
         }
+        logSelfSurveillanceActivity("ALERTE_DANGER", "Signalement danger : $title ($sector)")
     }
 
     fun confirmDanger(alertId: String) {
@@ -2050,6 +2182,7 @@ class DogDatingViewModel(
             sector = "$sector (Rayon ${radiusKm.toInt()} km)",
             phone = effectivePhone
         )
+        logSelfSurveillanceActivity("ALERTE_SOS", "Publication SOS chien ($dogName - $sector)")
 
         viewModelScope.launch {
             repository?.saveLostDogAlert(newLost)
@@ -2258,6 +2391,7 @@ class DogDatingViewModel(
                 text = textToPersist
             )
         }
+        logSelfSurveillanceActivity("MESSAGE_CHAT", "Message (${type.name}) vers ${activeMatch.profile.human.name} : ${text.take(80)}")
     }
 
     fun logUserAdminTicketToChat(subject: String, body: String) {
@@ -2406,6 +2540,7 @@ class DogDatingViewModel(
         viewModelScope.launch {
             repository?.saveParkCheckIn(checkIn)
         }
+        logSelfSurveillanceActivity("CHECK_IN_PARC", "Check-in parc : $parkName ($durationMinutes min)")
     }
 
     fun stopParkCheckIn() {
@@ -2627,6 +2762,7 @@ class DogDatingViewModel(
                 walkInvite = walk
             )
         }
+        logSelfSurveillanceActivity("INVITATION_DUO", "Invitation balade duo à ${profile.human.name} ($location)")
     }
 
     fun openCreateAccountDialog() {
@@ -2664,27 +2800,56 @@ class DogDatingViewModel(
         }
 
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
-        prefs.edit()
-            .putBoolean("is_logged_in", true)
-            .putString("user_id", userId)
-            .putString("user_email", completedAccount.email)
-            .apply()
-        saveUserProfileToPrefs(prefs, completedAccount)
+        _uiState.update { it.copy(isFirebaseSyncing = true, loginBanErrorMessage = null) }
 
-        _uiState.update {
-            it.copy(
-                userProfile = completedAccount,
-                isLoggedIn = true,
-                firebaseUserId = userId,
-                currentIndex = 0,
-                isFirebaseSyncing = true,
-                isTutorialOpen = !isAdminUser,
-                shouldRequestPermissionsAfterRegistration = !isAdminUser,
-                areSwipeRemindersEnabled = if (isAdminUser) false else it.areSwipeRemindersEnabled,
-                firebaseStatusMessage = if (isAdminUser) "Session Superviseur activée" else "Enregistrement direct dans Firestore..."
-            )
-        }
         viewModelScope.launch {
+            if (!isAdminUser) {
+                val banStatus = repository?.checkIfBanned(
+                    userId = userId,
+                    email = completedAccount.email,
+                    phoneNumber = completedAccount.phoneNumber
+                )
+                if (banStatus != null && banStatus.isBanned) {
+                    cancelAllRealtimeObservers()
+                    GoogleAuthHelper.signOut()
+                    prefs.edit().putBoolean("is_logged_in", false).apply()
+                    _uiState.update {
+                        it.copy(
+                            isLoggedIn = false,
+                            isFirebaseSyncing = false,
+                            firebaseUserId = null,
+                            firebaseAuthEmail = null,
+                            loginBanErrorMessage = "Accès refusé : votre compte, adresse e-mail ou numéro de téléphone est banni définitivement (${banStatus.reason}).",
+                            firebaseStatusMessage = "Compte banni"
+                        )
+                    }
+                    return@launch
+                }
+            }
+
+            prefs.edit()
+                .putBoolean("is_logged_in", true)
+                .putString("user_id", userId)
+                .putString("user_email", completedAccount.email)
+                .apply()
+            saveUserProfileToPrefs(prefs, completedAccount)
+
+            val alreadySeenTutorial = prefs.getBoolean("has_seen_tutorial", false)
+            _uiState.update {
+                it.copy(
+                    userProfile = completedAccount,
+                    isLoggedIn = true,
+                    firebaseUserId = userId,
+                    currentIndex = 0,
+                    isFirebaseSyncing = true,
+                    isTutorialOpen = !isAdminUser && !alreadySeenTutorial,
+                    shouldRequestPermissionsAfterRegistration = !isAdminUser,
+                    areSwipeRemindersEnabled = if (isAdminUser) false else it.areSwipeRemindersEnabled,
+                    loginBanErrorMessage = null,
+                    firebaseStatusMessage = if (isAdminUser) "Session Superviseur activée" else "Enregistrement direct dans Firestore..."
+                )
+            }
+
             val success = repository?.saveUserProfile(userId, completedAccount) ?: false
             _uiState.update {
                 it.copy(
@@ -2697,6 +2862,8 @@ class DogDatingViewModel(
     }
 
     fun onPermissionsRequestedAfterRegistration() {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("has_requested_permissions_post_tutorial", true).apply()
         _uiState.update { it.copy(shouldRequestPermissionsAfterRegistration = false) }
     }
 
@@ -2784,27 +2951,57 @@ class DogDatingViewModel(
         }
 
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
-        prefs.edit()
-            .putBoolean("is_logged_in", true)
-            .putString("user_id", userId)
-            .putString("user_email", completedAccount.email)
-            .apply()
-        saveUserProfileToPrefs(prefs, completedAccount)
+        _uiState.update { it.copy(isFirebaseSyncing = true, loginBanErrorMessage = null) }
 
-        _uiState.update {
-            it.copy(
-                userProfile = completedAccount,
-                isCreateAccountOpen = false,
-                isLoggedIn = true,
-                firebaseUserId = userId,
-                currentIndex = 0,
-                isTutorialOpen = !isAdminUser,
-                shouldRequestPermissionsAfterRegistration = !isAdminUser,
-                areSwipeRemindersEnabled = if (isAdminUser) false else it.areSwipeRemindersEnabled,
-                firebaseStatusMessage = "Compte synchronisé avec Firestore"
-            )
-        }
         viewModelScope.launch {
+            if (!isAdminUser) {
+                val banStatus = repository?.checkIfBanned(
+                    userId = userId,
+                    email = completedAccount.email,
+                    phoneNumber = completedAccount.phoneNumber
+                )
+                if (banStatus != null && banStatus.isBanned) {
+                    cancelAllRealtimeObservers()
+                    GoogleAuthHelper.signOut()
+                    prefs.edit().putBoolean("is_logged_in", false).apply()
+                    _uiState.update {
+                        it.copy(
+                            isLoggedIn = false,
+                            isFirebaseSyncing = false,
+                            isCreateAccountOpen = false,
+                            firebaseUserId = null,
+                            firebaseAuthEmail = null,
+                            loginBanErrorMessage = "Accès refusé : votre compte, adresse e-mail ou numéro de téléphone est banni définitivement (${banStatus.reason}).",
+                            firebaseStatusMessage = "Compte banni"
+                        )
+                    }
+                    return@launch
+                }
+            }
+
+            prefs.edit()
+                .putBoolean("is_logged_in", true)
+                .putString("user_id", userId)
+                .putString("user_email", completedAccount.email)
+                .apply()
+            saveUserProfileToPrefs(prefs, completedAccount)
+
+            val alreadySeenTutorial = prefs.getBoolean("has_seen_tutorial", false)
+            _uiState.update {
+                it.copy(
+                    userProfile = completedAccount,
+                    isCreateAccountOpen = false,
+                    isLoggedIn = true,
+                    isFirebaseSyncing = false,
+                    firebaseUserId = userId,
+                    currentIndex = 0,
+                    isTutorialOpen = !isAdminUser && !alreadySeenTutorial,
+                    shouldRequestPermissionsAfterRegistration = !isAdminUser,
+                    areSwipeRemindersEnabled = if (isAdminUser) false else it.areSwipeRemindersEnabled,
+                    loginBanErrorMessage = null,
+                    firebaseStatusMessage = "Compte synchronisé avec Firestore"
+                )
+            }
             repository?.saveUserProfile(userId, completedAccount)
             startAllRealtimeObservers()
         }
@@ -2824,6 +3021,7 @@ class DogDatingViewModel(
         val stableUpdated = updated.copy(id = userId)
         saveUserProfileToPrefs(prefs, stableUpdated)
         _uiState.update { it.copy(userProfile = stableUpdated, firebaseUserId = userId, isEditProfileOpen = false) }
+        logSelfSurveillanceActivity("MODIF_PROFIL", "Mise à jour du profil (${stableUpdated.firstName}, ${stableUpdated.locality})")
         viewModelScope.launch {
             repository?.saveUserProfile(userId, stableUpdated)
         }
@@ -2864,6 +3062,38 @@ class DogDatingViewModel(
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
         prefs.edit().putString("menu_layout_style", style.name).apply()
         _uiState.update { it.copy(menuLayoutStyle = style) }
+    }
+
+    fun completeFirstUsePersonalization(
+        logoId: String,
+        style: com.example.ui.components.MenuLayoutStyle
+    ) {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean("has_personalized_initial_ui", true)
+            .putString("selected_app_logo", logoId)
+            .putString("menu_layout_style", style.name)
+            .apply()
+        LauncherIconHelper.applyLauncherIcon(getApplication(), logoId)
+        val hasSeenTutorial = prefs.getBoolean("has_seen_tutorial", false)
+        val shouldAskPermsNow = !isCurrentUserAdmin() &&
+            hasSeenTutorial &&
+            !prefs.getBoolean("has_requested_permissions_post_tutorial", false)
+        _uiState.update { state ->
+            state.copy(
+                selectedLogoId = logoId,
+                menuLayoutStyle = style,
+                isFirstUsePersonalizationOpen = false,
+                isTutorialOpen = state.isTutorialOpen || (!hasSeenTutorial && !isCurrentUserAdmin()),
+                shouldRequestPermissionsAfterRegistration = state.shouldRequestPermissionsAfterRegistration ||
+                    (shouldAskPermsNow && state.isLoggedIn && state.userProfile.isAccountCreated)
+            )
+        }
+    }
+
+    fun dismissFirstUsePersonalization() {
+        val current = _uiState.value
+        completeFirstUsePersonalization(current.selectedLogoId, current.menuLayoutStyle)
     }
 
     private fun getCurrentTimeString(): String {
@@ -2979,12 +3209,26 @@ class DogDatingViewModel(
     // ==========================================
     // CONSOLE SUPERVISEUR / ADMIN (servicesp12345@gmail.com)
     // ==========================================
-    fun openAdminDialog() {
-        _uiState.update { it.copy(isAdminDialogOpen = true) }
+    fun openAdminDialog(tab: com.example.ui.components.AdminTab = com.example.ui.components.AdminTab.OVERVIEW) {
+        _uiState.update { it.copy(isAdminDialogOpen = true, initialAdminTab = tab) }
     }
 
     fun closeAdminDialog() {
         _uiState.update { it.copy(isAdminDialogOpen = false) }
+    }
+
+    fun cleanupDemoProfilesAdmin() {
+        if (!_uiState.value.userProfile.isAdmin || !BackgroundEmailHelper.isAuthenticatedSupervisor()) return
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.cleanupDemoAndTestProfiles()
+            loadProfilesFromFirestore()
+            android.widget.Toast.makeText(
+                getApplication(),
+                "Nettoyage des profils de test / démo effectué 🧹",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     fun approveCertification(userId: String) {
@@ -3109,13 +3353,46 @@ class DogDatingViewModel(
                 aiAdvice = report?.aiRecommendation
             )
             if (decision == "BANNED" && report != null) {
-                repository?.banUser(report.reportedUserId, details)
+                val targetProfile = _uiState.value.profiles.find {
+                    it.id == report.reportedUserId || it.human.id == report.reportedUserId
+                }
+                repository?.banUser(
+                    userId = report.reportedUserId,
+                    reason = details,
+                    knownEmail = targetProfile?.human?.email.orEmpty(),
+                    knownPhone = ""
+                )
                 _uiState.update { state ->
                     state.copy(
-                        profiles = state.profiles.filterNot { it.id == report.reportedUserId || it.human.id == report.reportedUserId }
+                        profiles = state.profiles.filterNot { it.id == report.reportedUserId || it.human.id == report.reportedUserId },
+                        nearbyProfiles = state.nearbyProfiles.filterNot { it.id == report.reportedUserId || it.human.id == report.reportedUserId }
                     )
                 }
             }
+        }
+    }
+
+    fun banUserAdmin(profile: DatingProfile, reason: String) {
+        val targetId = profile.id.removePrefix("human_")
+        val cleanReason = reason.trim().ifBlank { "Bannissement définitif suite à signalement confirmé." }
+        viewModelScope.launch {
+            repository?.banUser(
+                userId = targetId,
+                reason = cleanReason,
+                knownEmail = profile.human.email,
+                knownPhone = ""
+            )
+            _uiState.update { state ->
+                state.copy(
+                    profiles = state.profiles.filterNot { it.id == targetId || it.id == profile.id },
+                    nearbyProfiles = state.nearbyProfiles.filterNot { it.id == targetId || it.id == profile.id }
+                )
+            }
+            android.widget.Toast.makeText(
+                getApplication(),
+                "${profile.human.name} banni définitivement (UID + Email + Tél) 🔴",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -3144,11 +3421,13 @@ class DogDatingViewModel(
         val nextSince = currentStatus?.sinceMillis?.takeIf { it > 0L }
             ?: targetProfile.human.surveillanceSinceMillis.takeIf { it > 0L }
             ?: now
+        val nextUntil = SurveillanceWindowHelper.computeUntilMillis(nextSince)
         latestSurveillanceMap[targetId] = com.example.data.ProfileSurveillanceStatus(
             userId = targetId,
             isUnderSurveillance = true,
             reason = fullReason,
             sinceMillis = nextSince,
+            untilMillis = nextUntil,
             reportCount = nextCount
         )
 
@@ -3168,6 +3447,7 @@ class DogDatingViewModel(
                 reason = fullReason,
                 incrementReportCount = true
             )
+            runFullSurveillanceAiAudit(targetId)
         }
 
         BackgroundEmailHelper.sendHumanVerificationRequest(
@@ -3179,7 +3459,7 @@ class DogDatingViewModel(
             requestType = "SIGNALEMENT_SURVEILLANCE",
             subject = "Signalement & surveillance : ${targetProfile.human.name}",
             messageDetails = buildString {
-                append("Profil signalé et placé sous surveillance : ${targetProfile.human.name} (ID: $targetId)\n")
+                append("Profil signalé et placé sous surveillance (14 jours) : ${targetProfile.human.name} (ID: $targetId)\n")
                 if (targetProfile.dog.name.isNotBlank()) append("Chien : ${targetProfile.dog.name}\n")
                 append("Motif : $reason\n")
                 if (details.isNotBlank()) append("Précisions : $details\n")
@@ -3192,7 +3472,7 @@ class DogDatingViewModel(
 
         android.widget.Toast.makeText(
             getApplication(),
-            "Profil de ${targetProfile.human.name} signalé et placé sous surveillance.",
+            "Profil de ${targetProfile.human.name} signalé, notifié et placé sous surveillance IA (14 jours).",
             android.widget.Toast.LENGTH_LONG
         ).show()
     }
@@ -3206,6 +3486,7 @@ class DogDatingViewModel(
         val nextSince = if (underSurveillance) {
             prev?.sinceMillis?.takeIf { it > 0L } ?: System.currentTimeMillis()
         } else 0L
+        val nextUntil = if (underSurveillance) SurveillanceWindowHelper.computeUntilMillis(nextSince) else 0L
         val nextCount = if (underSurveillance) maxOf(1, prev?.reportCount ?: 0) else (prev?.reportCount ?: 0)
 
         latestSurveillanceMap[cleanId] = com.example.data.ProfileSurveillanceStatus(
@@ -3213,6 +3494,7 @@ class DogDatingViewModel(
             isUnderSurveillance = underSurveillance,
             reason = nextReason,
             sinceMillis = nextSince,
+            untilMillis = nextUntil,
             reportCount = nextCount
         )
 
@@ -3230,6 +3512,85 @@ class DogDatingViewModel(
                 reason = nextReason,
                 incrementReportCount = false
             )
+            if (underSurveillance) {
+                runFullSurveillanceAiAudit(cleanId)
+            }
+        }
+    }
+
+    fun loadSurveillanceActivityLogs(userId: String) {
+        val cleanId = userId.removePrefix("human_")
+        val since = latestSurveillanceMap[cleanId]?.sinceMillis ?: 0L
+        viewModelScope.launch {
+            val logs = repository?.getSurveillanceActivityLogs(cleanId, since) ?: emptyList()
+            _uiState.update { state ->
+                state.copy(surveillanceActivityLogsMap = state.surveillanceActivityLogsMap + (cleanId to logs))
+            }
+        }
+    }
+
+    fun runFullSurveillanceAiAudit(
+        userId: String,
+        onComplete: ((Result<String>) -> Unit)? = null
+    ) {
+        val cleanId = userId.removePrefix("human_")
+        val targetProfile = _uiState.value.profiles.find {
+            it.id == cleanId || it.human.id.removePrefix("human_") == cleanId
+        } ?: run {
+            onComplete?.invoke(Result.failure(IllegalStateException("Profil introuvable")))
+            return
+        }
+        val status = latestSurveillanceMap[cleanId] ?: com.example.data.ProfileSurveillanceStatus(
+            userId = cleanId,
+            isUnderSurveillance = targetProfile.human.isUnderSurveillance,
+            reason = targetProfile.human.surveillanceReason,
+            sinceMillis = targetProfile.human.surveillanceSinceMillis,
+            untilMillis = targetProfile.human.surveillanceUntilMillis,
+            reportCount = targetProfile.human.surveillanceReportCount
+        )
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(auditingUserId = cleanId) }
+            val activityLogs = repository?.getSurveillanceActivityLogs(cleanId, status.sinceMillis) ?: emptyList()
+            _uiState.update { state ->
+                state.copy(surveillanceActivityLogsMap = state.surveillanceActivityLogsMap + (cleanId to activityLogs))
+            }
+            val relatedReports = _uiState.value.moderationReports.filter {
+                it.reportedUserId == cleanId || it.reportedUserName.equals(targetProfile.human.name, ignoreCase = true)
+            }
+            val auditResult = geminiService.auditMonitoredAccount14Days(
+                profile = targetProfile,
+                status = status,
+                activityLogs = activityLogs,
+                reports = relatedReports
+            )
+            auditResult.onSuccess { res ->
+                val formatted = buildString {
+                    append("${res.summary}\n")
+                    if (res.behavioralFindings.isNotBlank()) {
+                        append("• Actions 14j : ${res.behavioralFindings}\n")
+                    }
+                    append("⚖️ Décision IA recommandée : ${res.recommendedAction}")
+                }.trim()
+                val auditTime = System.currentTimeMillis()
+                repository?.saveSurveillanceAiAudit(cleanId, res.riskLevel, formatted)
+                latestSurveillanceMap[cleanId] = status.copy(
+                    aiAuditSummary = formatted,
+                    aiAuditRiskLevel = res.riskLevel,
+                    aiAuditAtMillis = auditTime
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        auditingUserId = null,
+                        profiles = state.profiles.map { applySurveillanceToProfile(it) },
+                        nearbyProfiles = state.nearbyProfiles.map { applySurveillanceToProfile(it) }
+                    )
+                }
+                onComplete?.invoke(Result.success(formatted))
+            }.onFailure { err ->
+                _uiState.update { it.copy(auditingUserId = null) }
+                onComplete?.invoke(Result.failure(err))
+            }
         }
     }
 
@@ -3871,7 +4232,15 @@ class DogDatingViewModel(
     fun closeTutorial() {
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("has_seen_tutorial", true).apply()
-        _uiState.update { it.copy(isTutorialOpen = false) }
+        val shouldAskPermsNow = !isCurrentUserAdmin() &&
+            !prefs.getBoolean("has_requested_permissions_post_tutorial", false)
+        _uiState.update { state ->
+            state.copy(
+                isTutorialOpen = false,
+                shouldRequestPermissionsAfterRegistration = state.shouldRequestPermissionsAfterRegistration ||
+                    (shouldAskPermsNow && state.isLoggedIn && state.userProfile.isAccountCreated)
+            )
+        }
     }
 
     fun openDogReadinessQuiz() {

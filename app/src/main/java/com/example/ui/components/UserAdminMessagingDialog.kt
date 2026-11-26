@@ -482,7 +482,7 @@ fun UserAdminMessagingDialog(
                                     .trim()
                                     .ifBlank { "Utilisateur DogDate" }
                                 val effectiveEmail = userProfile.email.takeIf { it.contains("@") }
-                                    ?: BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT
+                                    ?: BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL
                                 val resolvedSubject = subject.trim().ifBlank { "Message Support DogDate" }
                                 val cleanBody = messageBody.trim()
 

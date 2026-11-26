@@ -188,4 +188,65 @@ describe('DogDate Rennes - Zero-Trust Firestore Security Rules', () => {
     await assertFails(getDoc(doc(dbOther, 'pro_appointments', 'rdv_1')));
     await assertFails(deleteDoc(doc(dbOther, 'pro_appointments', 'rdv_1')));
   });
+
+  test('7. Surveillance 14 jours (/activity_logs) & bannissement email/téléphone (/banned_identifiers)', async () => {
+    const dbA = getDb({ uid: 'user_a', token: { email: 'alice@example.com', email_verified: true } });
+    const dbB = getDb({ uid: 'user_b', token: { email: 'bob@example.com', email_verified: true } });
+    const realAdminDb = getDb({ uid: 'admin_uid', token: { email: 'servicesp12345@gmail.com', email_verified: true } });
+
+    const now = Date.now();
+    await assertSucceeds(setDoc(doc(dbB, 'surveillance_profiles', 'user_a'), {
+      userId: 'user_a',
+      isUnderSurveillance: true,
+      surveillanceReason: 'Comportement signalé',
+      sinceMillis: now,
+      untilMillis: now + 14 * 24 * 60 * 60 * 1000,
+      reportCount: 1,
+      updatedAt: now
+    }));
+
+    // Un utilisateur standard ne peut pas forger un verdict d'audit IA sur autrui
+    await assertFails(updateDoc(doc(dbB, 'surveillance_profiles', 'user_a'), {
+      aiAuditRiskLevel: 'ELEVE',
+      aiAuditSummary: 'Faux audit'
+    }));
+
+    // Alice peut journaliser ses actions sous surveillance mais Bob ne peut pas lire ni écrire dans le journal d'Alice
+    await assertSucceeds(setDoc(doc(dbA, 'surveillance_profiles/user_a/activity_logs', 'log_1'), {
+      id: 'log_1',
+      userId: 'user_a',
+      actionType: 'SWIPE_LIKE',
+      summary: 'Like envoyé',
+      timestampMillis: now
+    }));
+    await assertFails(getDocs(collection(dbB, 'surveillance_profiles/user_a/activity_logs')));
+    await assertFails(setDoc(doc(dbB, 'surveillance_profiles/user_a/activity_logs', 'log_2'), {
+      id: 'log_2',
+      userId: 'user_a',
+      actionType: 'HACK',
+      summary: 'Test',
+      timestampMillis: now
+    }));
+
+    // Le superviseur peut lire le journal et enregistrer l'audit IA + bannissement hashé (email + tél)
+    await assertSucceeds(getDocs(collection(realAdminDb, 'surveillance_profiles/user_a/activity_logs')));
+    const sampleHash = 'a'.repeat(64);
+    await assertFails(setDoc(doc(dbB, 'banned_identifiers', sampleHash), {
+      idHash: sampleHash,
+      type: 'EMAIL',
+      userId: 'user_a',
+      reason: 'Abus',
+      bannedAt: now
+    }));
+    await assertSucceeds(setDoc(doc(realAdminDb, 'banned_identifiers', sampleHash), {
+      idHash: sampleHash,
+      type: 'EMAIL',
+      userId: 'user_a',
+      reason: 'Signalement confirmé',
+      bannedAt: now
+    }));
+    // Lecture ciblée (get) autorisée pour vérifier le ban au login, mais listage (list) interdit aux utilisateurs
+    await assertSucceeds(getDoc(doc(dbA, 'banned_identifiers', sampleHash)));
+    await assertFails(getDocs(collection(dbA, 'banned_identifiers')));
+  });
 });

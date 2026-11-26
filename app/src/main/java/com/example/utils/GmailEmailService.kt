@@ -89,8 +89,9 @@ object GmailEmailService {
                             append("Votre inscription avec $dogName pour la balade \"$walkTitle\" est confirmée 🐾\n\n")
                             append("📍 Lieu : $locationName\n")
                             append("📅 Date & heure : $dateTimeDisplay\n\n")
-                            append("À très vite dans les parcs de Rennes !\nL'équipe DogDate ($SUPPORT_GMAIL_SENDER • Support : ${BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL})")
+                            append("À très vite dans les parcs de Rennes !\nL'équipe DogDate (Expéditeur API Gmail : $SUPPORT_GMAIL_SENDER • Support général : ${BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL})")
                         },
+                        replyToEmail = BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
                         context = context
                     )
                 } else {
@@ -104,7 +105,10 @@ object GmailEmailService {
                         val confirmationDoc = hashMapOf(
                             "userId" to currentUser.uid,
                             "type" to "WALK_REGISTRATION_CONFIRMATION",
+                            "fromEmail" to SUPPORT_GMAIL_SENDER,
+                            "toEmail" to userEmail,
                             "recipientEmail" to userEmail,
+                            "replyToEmail" to BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
                             "senderGmail" to SUPPORT_GMAIL_SENDER,
                             "userName" to userName,
                             "dogName" to dogName,
@@ -122,7 +126,7 @@ object GmailEmailService {
                 }
             }
 
-            val feedback = "Confirmation d'inscription à '$walkTitle' traitée via Gmail API !"
+            val feedback = "Confirmation d'inscription à '$walkTitle' envoyée par e-mail !"
             Log.i(TAG, feedback)
             Result.success(feedback)
         } catch (e: Exception) {

@@ -141,6 +141,62 @@
         "timestamp": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "conversationId", "senderId", "text"]
+    },
+    "SurveillanceProfile": {
+      "title": "SurveillanceProfile",
+      "description": "14-day account surveillance status and Gemini AI verification audit",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "isUnderSurveillance": { "type": "boolean" },
+        "surveillanceReason": { "type": "string" },
+        "sinceMillis": { "type": "integer" },
+        "untilMillis": { "type": "integer" },
+        "reportCount": { "type": "integer" },
+        "aiAuditSummary": { "type": "string" },
+        "aiAuditRiskLevel": { "type": "string" },
+        "aiAuditAtMillis": { "type": "integer" }
+      },
+      "required": ["userId", "isUnderSurveillance"]
+    },
+    "SurveillanceActivityLog": {
+      "title": "SurveillanceActivityLog",
+      "description": "User action logged during the 14-day surveillance audit window",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "actionType": { "type": "string" },
+        "summary": { "type": "string" },
+        "timestampMillis": { "type": "integer" }
+      },
+      "required": ["id", "userId", "actionType", "timestampMillis"]
+    },
+    "BannedUser": {
+      "title": "BannedUser",
+      "description": "Permanent ban record linked to UID, email, and phone number",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "reason": { "type": "string" },
+        "bannedAt": { "type": "integer" }
+      },
+      "required": ["userId", "reason", "bannedAt"]
+    },
+    "BannedIdentifier": {
+      "title": "BannedIdentifier",
+      "description": "SHA-256 hashed banned email or phone identifier for zero-trust login verification",
+      "type": "object",
+      "properties": {
+        "idHash": { "type": "string" },
+        "type": { "type": "string" },
+        "userId": { "type": "string" },
+        "reason": { "type": "string" },
+        "bannedAt": { "type": "integer" }
+      },
+      "required": ["idHash", "type", "reason", "bannedAt"]
     }
   },
   "firestore": {
@@ -163,6 +219,22 @@
     "/conversations/{conversationId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/Message" },
       "description": "Real-time messages inside a conversation"
+    },
+    "/surveillance_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/SurveillanceProfile" },
+      "description": "14-day moderation surveillance dossier and Gemini AI full audit"
+    },
+    "/surveillance_profiles/{userId}/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SurveillanceActivityLog" },
+      "description": "Action journal recorded over 14 days for monitored users"
+    },
+    "/banned_users/{userId}": {
+      "schema": { "$ref": "#/entities/BannedUser" },
+      "description": "Permanent user ban records"
+    },
+    "/banned_identifiers/{idHash}": {
+      "schema": { "$ref": "#/entities/BannedIdentifier" },
+      "description": "Hashed email/phone ban registry checked at login"
     }
   }
 }

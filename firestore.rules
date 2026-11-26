@@ -213,6 +213,11 @@ service cloud.firestore {
       allow list, create, update, delete: if isAdmin();
     }
 
+    match /banned_identifiers/{idHash} {
+      allow get: if isSignedIn() && isValidId(idHash);
+      allow list, create, update, delete: if isAdmin();
+    }
+
     match /gmail_outbox/{docId} {
       allow get, list: if isAdmin() || (isSignedIn() && existing().get('userId', '') == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && incoming().get('userId', '') == request.auth.uid);
@@ -227,23 +232,53 @@ service cloud.firestore {
     match /surveillance_profiles/{userId} {
       allow get, list: if isSignedIn();
       allow create: if isSignedIn() && isValidId(userId)
-        && incoming().keys().hasOnly(['userId', 'isUnderSurveillance', 'surveillanceReason', 'sinceMillis', 'reportCount', 'updatedAt'])
         && incoming().userId == userId
-        && incoming().isUnderSurveillance is bool
-        && isBoundedString(incoming().surveillanceReason, 600)
-        && incoming().reportCount is int
-        && (isAdmin() || (incoming().isUnderSurveillance == true && incoming().reportCount == 1));
+        && (
+          (isAdmin()
+            && incoming().keys().hasOnly([
+              'userId', 'isUnderSurveillance', 'surveillanceReason', 'sinceMillis',
+              'untilMillis', 'reportCount', 'aiAuditSummary', 'aiAuditRiskLevel',
+              'aiAuditAtMillis', 'updatedAt'
+            ])) ||
+          (incoming().keys().hasOnly([
+              'userId', 'isUnderSurveillance', 'surveillanceReason',
+              'sinceMillis', 'untilMillis', 'reportCount', 'updatedAt'
+            ])
+            && incoming().isUnderSurveillance == true
+            && isBoundedString(incoming().surveillanceReason, 600)
+            && incoming().reportCount == 1)
+        );
       allow update: if isSignedIn() && isValidId(userId)
-        && incoming().keys().hasOnly(['userId', 'isUnderSurveillance', 'surveillanceReason', 'sinceMillis', 'reportCount', 'updatedAt'])
         && incoming().userId == userId
-        && incoming().isUnderSurveillance is bool
-        && isBoundedString(incoming().surveillanceReason, 600)
-        && incoming().reportCount is int
-        && (isAdmin() || (
-          incoming().isUnderSurveillance == true
-          && incoming().reportCount == existing().get('reportCount', 0) + 1
-        ));
+        && (
+          (isAdmin()
+            && incoming().keys().hasOnly([
+              'userId', 'isUnderSurveillance', 'surveillanceReason', 'sinceMillis',
+              'untilMillis', 'reportCount', 'aiAuditSummary', 'aiAuditRiskLevel',
+              'aiAuditAtMillis', 'updatedAt'
+            ])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+              'isUnderSurveillance', 'surveillanceReason', 'sinceMillis',
+              'untilMillis', 'reportCount', 'updatedAt'
+            ])
+            && incoming().isUnderSurveillance == true
+            && isBoundedString(incoming().surveillanceReason, 600)
+            && incoming().reportCount is int
+            && incoming().reportCount == existing().get('reportCount', 0) + 1)
+        );
       allow delete: if isAdmin();
+
+      match /activity_logs/{logId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create: if isSignedIn()
+          && isOwner(userId)
+          && isValidId(logId)
+          && incoming().keys().hasOnly(['id', 'userId', 'actionType', 'summary', 'timestampMillis'])
+          && incoming().userId == request.auth.uid
+          && isBoundedString(incoming().actionType, 60)
+          && isBoundedString(incoming().summary, 400);
+        allow update, delete: if isAdmin();
+      }
     }
 
     // =========================================================================

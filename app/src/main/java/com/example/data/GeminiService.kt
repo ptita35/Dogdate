@@ -5,15 +5,32 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import com.example.model.DatingProfile
+import com.example.model.ModerationReport
+import com.example.model.SurveillanceActivityEntry
+import com.example.model.SurveillanceWindowHelper
 import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.FirebaseAI
 import com.google.firebase.ai.GenerativeModel
+import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.CancellationException
+
+data class SurveillanceAiAuditResult(
+    val riskLevel: String,
+    val summary: String,
+    val behavioralFindings: String,
+    val recommendedAction: String
+)
 
 enum class AiMessageTone(val label: String, val emoji: String, val description: String) {
     COMPLIMENT("Compliment Canin", "🐕", "Chaleureux, flatte le toutou et son maître"),
@@ -63,6 +80,34 @@ class GeminiService {
     private val model: GenerativeModel by lazy {
         val app = FirebaseApp.getInstance()
         FirebaseAI.getInstance(app).generativeModel(MODEL_NAME)
+    }
+
+    private val surveillanceAuditModel: GenerativeModel by lazy {
+        val app = FirebaseApp.getInstance()
+        val auditSchema = Schema.obj(
+            mapOf(
+                "riskLevel" to Schema.enumeration(listOf("FAIBLE", "MODERE", "ELEVE", "CRITIQUE")),
+                "summary" to Schema.string("Synthèse claire en français de l'audit complet du compte et des actions sur 14 jours."),
+                "behavioralFindings" to Schema.string("Analyse détaillée du profil, des signalements et des actions récentes observées."),
+                "recommendedAction" to Schema.enumeration(
+                    listOf(
+                        "LEVER_SURVEILLANCE",
+                        "MAINTENIR_SURVEILLANCE_14J",
+                        "AVERTISSEMENT",
+                        "SUSPENSION",
+                        "BANNISSEMENT_DEFINITIF"
+                    )
+                )
+            )
+        )
+        FirebaseAI.getInstance(app).generativeModel(
+            modelName = MODEL_NAME,
+            generationConfig = generationConfig {
+                temperature = 0.2f
+                responseMimeType = "application/json"
+                responseSchema = auditSchema
+            }
+        )
     }
 
     suspend fun generateIcebreaker(
@@ -477,6 +522,80 @@ class GeminiService {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error in analyzeCalmingSignals", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun auditMonitoredAccount14Days(
+        profile: DatingProfile,
+        status: ProfileSurveillanceStatus,
+        activityLogs: List<SurveillanceActivityEntry>,
+        reports: List<ModerationReport>
+    ): Result<SurveillanceAiAuditResult> = withContext(Dispatchers.IO) {
+        val sdf = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE)
+        val (elapsedDay, remainingDays) = SurveillanceWindowHelper.computeProgress(
+            sinceMillis = status.sinceMillis,
+            untilMillis = status.untilMillis
+        )
+        val promptText = buildString {
+            append("Tu es l'auditeur sécurité et modération IA de DogDate Rennes.\n")
+            append("Effectue une vérification TOTALE de ce compte sous surveillance de 14 jours (Jour $elapsedDay/14, $remainingDays jour(s) restant(s)).\n\n")
+            append("=== PROFIL UTILISATEUR ===\n")
+            append("- ID : ${profile.id}\n")
+            append("- Prénom / Nom affiché : ${profile.human.name}, ${profile.human.age} ans, ${profile.human.city}\n")
+            append("- Profession : ${profile.human.profession.ifBlank { "Non renseignée" }}\n")
+            append("- Bio : \"${profile.human.bio.ifBlank { "(vide)" }}\"\n")
+            append("- Habitudes : ${profile.human.walkHabits.ifBlank { "Non renseignées" }}\n")
+            append("- Compte Pro : ${profile.human.isProAccount} (${profile.human.proBusinessName}) | Maître Certifié : ${profile.human.isCertifiedMaster}\n")
+            if (profile.human.hasPet) {
+                append("- Chien : ${profile.dog.name} (${profile.dog.displayBreed}, ${profile.dog.ageYears} ans, ${profile.dog.gender}, tempérament: ${profile.dog.temperament.joinToString()})\n")
+            } else {
+                append("- Statut animal : Sans animal\n")
+            }
+            append("\n=== DOSSIER SURVEILLANCE ===\n")
+            append("- Motif initial : ${status.reason.ifBlank { "Non précisé" }}\n")
+            append("- Nombre de signalements cumulés : ${status.reportCount}\n")
+            if (status.sinceMillis > 0L) append("- Début surveillance : ${sdf.format(Date(status.sinceMillis))}\n")
+            append("\n=== SIGNALEMENTS RECENSÉS (${reports.size}) ===\n")
+            if (reports.isEmpty()) {
+                append("Aucun ticket de signalement détaillé associé.\n")
+            } else {
+                reports.take(15).forEach { r ->
+                    append("• [${sdf.format(Date(r.timestampMillis))}] Motif: ${r.reason} | Statut: ${r.status} | Détails: \"${r.details}\"\n")
+                }
+            }
+            append("\n=== ACTIONS EFFECTUÉES DURANT LA FENÊTRE DE 14 JOURS (${activityLogs.size}) ===\n")
+            if (activityLogs.isEmpty()) {
+                append("Aucune action enregistrée depuis la mise sous surveillance pour le moment.\n")
+            } else {
+                activityLogs.take(40).forEach { log ->
+                    append("• [${sdf.format(Date(log.timestampMillis))}] ${log.actionType} : ${log.summary}\n")
+                }
+            }
+            append("\nÉvalue objectivement la cohérence du profil, la gravité des signalements et le comportement observé sur les 14 jours.")
+        }
+
+        try {
+            val response = withTimeout(60_000L) {
+                surveillanceAuditModel.generateContent(promptText)
+            }
+            val rawJson = response.text?.trim()
+                ?: return@withContext Result.failure(IllegalStateException("Réponse vide lors de l'audit IA."))
+            val json = JSONObject(rawJson)
+            val parsed = SurveillanceAiAuditResult(
+                riskLevel = json.optString("riskLevel", "MODERE"),
+                summary = json.optString("summary", rawJson),
+                behavioralFindings = json.optString("behavioralFindings", ""),
+                recommendedAction = json.optString("recommendedAction", "MAINTENIR_SURVEILLANCE_14J")
+            )
+            Result.success(parsed)
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Timeout in auditMonitoredAccount14Days", e)
+            Result.failure(IllegalStateException("Délai dépassé pour l'audit IA complet."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in auditMonitoredAccount14Days", e)
             Result.failure(e)
         }
     }

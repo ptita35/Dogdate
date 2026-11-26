@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,13 +36,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.model.DogPlayStyle
 import com.example.ui.theme.*
 
@@ -51,15 +55,16 @@ enum class TutorialStep(
     val emoji: String,
     val themeColor: Color
 ) {
-    WELCOME_MODES("Profils, Adoption & Mode Pause", "1. Profils", "🐾", DogCoralPrimary),
+    WELCOME_MODES("Démarrage, Profils & Menu rapide", "1. Bienvenue", "🐾", DogCoralPrimary),
     MATCHING_FLASH("Rencontres, Affinités, Chat & Radar", "2. Rencontres", "⚡", Color(0xFFD81B60)),
     PLAY_STYLES("Styles de jeu, Ruban Jaune & Duo", "3. Entente", "🎮", Color(0xFFE65100)),
     PRO_PETSITTING("Pet-Sitting Pro, RDV & Revenus", "4. Espace Pro", "💼", Color(0xFF0F766E)),
-    MAP_COMMUNITY("Carte, GPS, Waze, Clubs & Entraide", "5. Carte & Vie", "🗺️", DogTealSecondary),
-    HEALTH_EDUCATION("Santé, Toxicité IA, Éduc & Valise", "6. Santé & IA", "🩺", Color(0xFF00897B)),
-    SAFETY_TRUST("Sécurité, Dead Man's Switch & SOS", "7. Sécurité", "🛡️", Color(0xFF6A1B9A))
+    MAP_COMMUNITY("Carte, GPS, Entraide & Clubs", "5. Carte & Vie", "🗺️", DogTealSecondary),
+    HEALTH_EDUCATION("Routine, Calculateurs, Santé & Éduc", "6. Santé & Outils", "🩺", Color(0xFF00897B)),
+    SAFETY_TRUST("Sécurité, SOS & Autorisations", "7. Sécurité", "🛡️", Color(0xFF6A1B9A))
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingTutorialDialog(
     onDismiss: () -> Unit,
@@ -111,7 +116,7 @@ fun OnboardingTutorialDialog(
                         .background(
                             Brush.horizontalGradient(
                                 colors = listOf(
-                                    currentStep.themeColor.copy(alpha = 0.14f),
+                                    currentStep.themeColor.copy(alpha = 0.16f),
                                     MaterialTheme.colorScheme.surface
                                 )
                             )
@@ -146,7 +151,7 @@ fun OnboardingTutorialDialog(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = "Guide Complet DogDate",
+                                            text = "Guide DogDate",
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -162,7 +167,7 @@ fun OnboardingTutorialDialog(
                                     }
                                     Text(
                                         text = if (isAllInOneView) {
-                                            "Vue complète des ${steps.size} chapitres · Toutes les fonctionnalités"
+                                            "Vue complète · ${steps.size} chapitres essentiels"
                                         } else {
                                             "Étape ${currentStepIndex + 1}/${steps.size} · ${currentStep.title}"
                                         },
@@ -187,6 +192,19 @@ fun OnboardingTutorialDialog(
                                         contentDescription = if (isAllInOneView) "Passer en mode étape par étape" else "Afficher tout le guide",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(22.dp)
+                                    )
+                                }
+
+                                TextButton(
+                                    onClick = onDismiss,
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(
+                                        text = "Passer",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
@@ -458,21 +476,78 @@ fun OnboardingTutorialDialog(
 }
 
 // =========================================================================
-// CHAPITRE 1 : PROFILS, ADOPTION RESPONSABLE & MODE PAUSE
+// CHAPITRE 1 : DÉMARRAGE, PROFILS & NAVIGATION RAPIDE
 // =========================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Step1WelcomeModesContent(
     onJumpToProStep: (() -> Unit)?
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TutorialHeroBanner(
-            emoji = "🐾",
-            title = "Bienvenue sur DogDate : 3 façons d'y participer",
-            description = "Que vous ayez un chien, que vous aimiez les animaux sans en avoir, ou que vous soyez pet-sitter professionnel, DogDate adapte vos onglets et vos rencontres.",
-            accentColor = DogCoralPrimary
-        )
+        // Visuel immersif de bienvenue
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(152.dp)
+                .clip(RoundedCornerShape(20.dp))
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_dog_walk_hero),
+                contentDescription = "Balades et rencontres DogDate à Rennes",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.25f),
+                                Color.Black.copy(alpha = 0.85f)
+                            )
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(14.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = DogCoralPrimary
+                ) {
+                    Text(
+                        text = "🐾 BIENVENUE SUR DOGDATE RENNES",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Des balades complices pour votre toutou et de vraies rencontres",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    lineHeight = 19.sp
+                )
+            }
+        }
 
-        TutorialSectionLabel(text = "CHOIX DU COMPTE À L'INSCRIPTION", color = DogCoralPrimary)
+        // Résumé en 3 gestes simples
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            QuickStartMiniPill("1️⃣", "Créez votre duo", DogCoralPrimary, Modifier.weight(1f))
+            QuickStartMiniPill("2️⃣", "Explorez & matchez", Color(0xFFD81B60), Modifier.weight(1f))
+            QuickStartMiniPill("3️⃣", "Baladez en sécurité", DogTealSecondary, Modifier.weight(1f))
+        }
+
+        TutorialSectionLabel(text = "3 FAÇONS D'UTILISER DOGDATE", color = DogCoralPrimary)
 
         TutorialActionCard(
             icon = Icons.Default.Pets,
@@ -480,7 +555,7 @@ private fun Step1WelcomeModesContent(
             iconBg = DogCoralPrimary.copy(alpha = 0.14f),
             badge = "AVEC CHIEN",
             title = "🐕 Maître avec animal",
-            description = "Précisez si vous recherchez une personne qui a elle aussi un animal ou simplement quelqu'un qui aime les animaux. Gérez plusieurs chiens dans le même foyer."
+            description = "Présentez votre compagnon (ou plusieurs chiens dans le même foyer), son style de jeu et trouvez des duos compatibles près de chez vous."
         )
 
         TutorialActionCard(
@@ -489,7 +564,7 @@ private fun Step1WelcomeModesContent(
             iconBg = Color(0xFFD81B60).copy(alpha = 0.14f),
             badge = "SANS ANIMAL",
             title = "🤝 Sans animal & Co-balades « Découverte »",
-            description = "Pas de chien mais passionné(e) d'animaux ? Choisissez votre préférence dès l'inscription et proposez des « Co-balades Découverte » pour accompagner un maître lors d'une promenade."
+            description = "Pas de chien mais passionné(e) d'animaux ? Accompagnez un maître lors d'une promenade ou faites des rencontres autour de cette passion."
         )
 
         TutorialActionCard(
@@ -498,7 +573,7 @@ private fun Step1WelcomeModesContent(
             iconBg = Color(0xFF0F766E).copy(alpha = 0.14f),
             badge = "SANS SWIPE",
             title = "💼 Compte Pro Pet-Sitter",
-            description = "Un espace 100 % professionnel : les onglets de rencontre sont remplacés par votre Carnet de RDV, votre grille de créneaux et vos clients. Renseignez SIRET, ACACED, RC Pro et secteur."
+            description = "Un espace 100 % pro avec Carnet de RDV, grille horaire, tarifs et clients (SIRET, ACACED, RC Pro)."
         )
 
         if (onJumpToProStep != null) {
@@ -526,14 +601,15 @@ private fun Step1WelcomeModesContent(
             }
         }
 
-        TutorialSectionLabel(text = "PROFIL ENRICHI, MULTI-CHIENS & MODE PAUSE", color = DogCoralPrimary)
+        TutorialSectionLabel(text = "NAVIGATION RAPIDE & ASTUCES", color = DogCoralPrimary)
 
         TutorialActionCard(
-            icon = Icons.Default.QuestionAnswer,
-            iconColor = DogAmberDark,
-            iconBg = DogAmberTertiary.copy(alpha = 0.15f),
-            title = "💬 Prompts brise-glace, Horaires & Réseaux",
-            description = "Complétez vos phrases d'accroche (« Notre balade parfaite », « Le défaut adorable de mon chien »), indiquez vos créneaux habituels (7h, midi, 19h, week-end) et liez vos comptes Instagram / TikTok / Petfluencer."
+            icon = Icons.Default.Apps,
+            iconColor = MaterialTheme.colorScheme.primary,
+            iconBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+            badge = "RACCOURCIS",
+            title = "⊞ Menu plein écran (9 carrés) & Menu sur le logo",
+            description = "Touchez l'icône centrale à 9 carrés en bas pour ouvrir toutes les rubriques en plein écran, ou touchez le logo DogDate en haut pour ouvrir les sous-menus rapides et choisir votre style de barre."
         )
 
         TutorialActionCard(
@@ -541,36 +617,17 @@ private fun Step1WelcomeModesContent(
             iconColor = DogTealSecondary,
             iconBg = DogTealSecondary.copy(alpha = 0.14f),
             badge = "FLEXIBLE",
-            title = "🌴 Mode Pause / Vacances & Sélecteur Multi-chiens",
-            description = "Masquez temporairement votre carte (vacances, chaleurs, convalescence) sans perdre vos matchs, et sélectionnez « Avec quel chien je sors aujourd'hui ? » pour vos check-ins, RDV et suivi GPS."
+            title = "🌴 Mode Pause / Vacances & Multi-chiens",
+            description = "Mettez votre profil en pause en un geste sans perdre vos matchs, et sélectionnez avec quel chien vous sortez aujourd'hui."
         )
-
-        TutorialSectionLabel(text = "ADOPTION RESPONSABLE & REFUGES 35", color = PassRed)
 
         TutorialActionCard(
             icon = Icons.AutoMirrored.Filled.FactCheck,
             iconColor = PassRed,
             iconBg = PassRed.copy(alpha = 0.14f),
             badge = "ANTI-SPA",
-            title = "🐶 Test « Suis-je fait pour avoir un chien ? »",
-            description = "Avant d'adopter, évaluez en 10 questions (temps, budget véto, vacances, patience) si votre quotidien est prêt afin d'éviter un abandon. Accessible dès la connexion, dans Mon Profil et dans Clubs & Troc."
-        )
-
-        TutorialActionCard(
-            icon = Icons.Default.Pets,
-            iconColor = Color(0xFF0F766E),
-            iconBg = Color(0xFF0F766E).copy(alpha = 0.14f),
-            badge = "QUIZ & REFUGES",
-            title = "🎯 Quiz « Chien Idéal » & Vitrine Refuges SPA 35",
-            description = "Identifiez le gabarit, l'âge et le tempérament compatibles avec votre logement/sport (avec alertes sur les races inadaptées) et consultez les fiches de chiens à adopter en Ille-et-Vilaine."
-        )
-
-        TutorialActionCard(
-            icon = Icons.Default.Palette,
-            iconColor = MaterialTheme.colorScheme.primary,
-            iconBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-            title = "🎨 Logos, Mode Sombre, Questionnaire Bêta & Support",
-            description = "Personnalisez votre logo DogDate (7 styles), activez le mode sombre, partagez vos idées via le Questionnaire Bêta (période de test), consultez les CGU ou contactez le support (dogdate@netc.fr)."
+            title = "🐶 Test « Suis-je fait pour avoir un chien ? » & Refuges 35",
+            description = "Évaluez votre quotidien en 10 questions avant d'adopter et découvrez les toutous des refuges d'Ille-et-Vilaine."
         )
     }
 }
@@ -578,6 +635,7 @@ private fun Step1WelcomeModesContent(
 // =========================================================================
 // CHAPITRE 2 : RENCONTRES, AFFINITÉS, CHAT & RADAR
 // =========================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Step2MatchingAndFlashContent() {
     val pinkAccent = Color(0xFFD81B60)
@@ -585,9 +643,18 @@ private fun Step2MatchingAndFlashContent() {
         TutorialHeroBanner(
             emoji = "⚡",
             title = "Rencontres spontanées, Affinités & Messagerie",
-            description = "Comprenez vos affinités, réagissez directement sur une photo, activez le mode Balade Éclair et brisez la glace sans gêne.",
+            description = "Repérez vos affinités en un coup d'œil, réagissez directement sur une photo et lancez la conversation sans gêne.",
             accentColor = pinkAccent
         )
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            TutorialHighlightChip("❤️ Score d'affinité", pinkAccent)
+            TutorialHighlightChip("⚡ Balade Éclair 1h/2h", Color(0xFFE65100))
+            TutorialHighlightChip("🕰️ Favori secret", MatchGold)
+        }
 
         TutorialSectionLabel(text = "DÉCOUVERTE, CARTES & AFFINITÉS", color = pinkAccent)
 
@@ -596,7 +663,7 @@ private fun Step2MatchingAndFlashContent() {
             iconColor = DogCoralPrimary,
             iconBg = DogCoralPrimary.copy(alpha = 0.14f),
             title = "✕ Passer · ⭐ Coup de cœur · ❤️ Aimer · ℹ️ Fiche & Filtres",
-            description = "Faites défiler les cartes ou utilisez les boutons, filtrez par gabarit, caractère, âge, rayon ou horaires, et consultez sur chaque fiche l'indice d'affinité détaillé (%)."
+            description = "Faites défiler les cartes, filtrez par gabarit, caractère, âge, distance ou créneaux horaires, et consultez l'indice d'affinité détaillé (%)."
         )
 
         TutorialActionCard(
@@ -605,7 +672,7 @@ private fun Step2MatchingAndFlashContent() {
             iconBg = MatchGold.copy(alpha = 0.16f),
             badge = "ANTI-STRESS",
             title = "🕰️ Favori Secret Différé (Bouton or)",
-            description = "Hésitant(e) ? Programmez un envoi discret entre 2 jours et 1 semaine : l'autre personne ne reçoit votre message que si vous le souhaitez, et vous n'êtes notifié(e) qu'en cas d'intérêt mutuel."
+            description = "Hésitant(e) ? Programmez un envoi discret entre 2 jours et 1 semaine : l'autre personne n'est prévenue que si l'intérêt est réciproque."
         )
 
         TutorialActionCard(
@@ -614,7 +681,7 @@ private fun Step2MatchingAndFlashContent() {
             iconBg = Color(0xFFFF9800).copy(alpha = 0.16f),
             badge = "ÉCLAIR 1H / 2H",
             title = "⚡ Mode « Dispo pour une balade maintenant »",
-            description = "Activez votre statut Balade Éclair pour 1h ou 2h avec une courte note : votre profil remonte en priorité auprès des membres compatibles à moins de 2 km."
+            description = "Activez votre statut Balade Éclair pour 1h ou 2h : votre profil remonte en priorité auprès des membres compatibles à moins de 2 km."
         )
 
         TutorialActionCard(
@@ -623,15 +690,15 @@ private fun Step2MatchingAndFlashContent() {
             iconBg = pinkAccent.copy(alpha = 0.14f),
             badge = "DIRECT PHOTO",
             title = "📸 Réaction directe sur une photo",
-            description = "Un détail sur une photo duo ou un portrait du chien vous fait sourire ? Aimez ou commentez cette photo précise avant même d'ouvrir la discussion."
+            description = "Un clin d'œil sur une photo duo ou un portrait du chien ? Aimez ou commentez cette photo précise avant même le match."
         )
 
         TutorialActionCard(
             icon = Icons.Default.NearMe,
             iconColor = DogTealSecondary,
             iconBg = DogTealSecondary.copy(alpha = 0.14f),
-            title = "📍 Onglet « À proximité » (Autour de vous)",
-            description = "Repérez les profils près de chez vous et affinez la liste par rayon (km), gabarit ou tranche d'âge."
+            title = "📍 Onglet « À proximité »",
+            description = "Visualisez les membres autour de vous classés par distance et affinez selon vos envies du moment."
         )
 
         TutorialSectionLabel(text = "MESSAGERIE ENRICHIE & BRISE-GLACES", color = pinkAccent)
@@ -640,9 +707,9 @@ private fun Step2MatchingAndFlashContent() {
             icon = Icons.AutoMirrored.Filled.Chat,
             iconColor = Color(0xFF5E35B1),
             iconBg = Color(0xFF5E35B1).copy(alpha = 0.14f),
-            badge = "IA & JEU",
-            title = "🎲 « Tu préfères… », Brise-glace IA, Vocaux & GPS",
-            description = "Dans le chat : lancez une carte mini-jeu « Tu préfères… », demandez à l'IA Gemini un premier message personnalisé, envoyez photos, vocaux, position GPS en direct ou invitations de balade."
+            badge = "JEU & VOCAUX",
+            title = "🎲 « Tu préfères… », Idées de messages, Vocaux & GPS",
+            description = "Dans le chat : lancez une carte mini-jeu « Tu préfères… », obtenez une idée de premier message, envoyez photos, vocaux, position ou invitations de balade."
         )
     }
 }
@@ -657,7 +724,7 @@ private fun Step3PlayStylesContent() {
         TutorialHeroBanner(
             emoji = "🎮",
             title = "Entente canine, Ruban Jaune & Balades Duo",
-            description = "Précisez le style de jeu et le besoin d'espace de votre compagnon pour des présentations sereines dès la première minute.",
+            description = "Indiquez le style de jeu et le besoin d'espace de votre compagnon pour des présentations sereines dès la première minute.",
             accentColor = amberAccent
         )
 
@@ -707,7 +774,7 @@ private fun Step3PlayStylesContent() {
             iconColor = MatchGold,
             iconBg = MatchGold.copy(alpha = 0.16f),
             title = "💛 Code du Ruban Jaune & Compatibilité",
-            description = "Signalez si votre chien est très sociable, en éducation, sensible/senior ou a besoin d'espace. Chaque profil compare aussi automatiquement vos styles de jeu et ententes (enfants, congénères)."
+            description = "Signalez si votre chien est très sociable, sensible ou a besoin d'espace. Chaque fiche compare aussi automatiquement vos styles de jeu et ententes."
         )
 
         TutorialActionCard(
@@ -715,8 +782,8 @@ private fun Step3PlayStylesContent() {
             iconColor = DogTealSecondary,
             iconBg = DogTealSecondary.copy(alpha = 0.14f),
             badge = "DANS LE CHAT",
-            title = "📋 Guide express de première rencontre",
-            description = "Avant un premier rendez-vous, cochez dans le chat nos réflexes clés : marcher côte à côte en laisse détendue plutôt que face à face, sans jouets au début, avec friandises."
+            title = "📋 Mémo de première rencontre",
+            description = "Avant un premier rendez-vous, retrouvez dans le chat les bons réflexes : marcher côte à côte en laisse détendue plutôt que face à face."
         )
 
         TutorialActionCard(
@@ -724,8 +791,8 @@ private fun Step3PlayStylesContent() {
             iconColor = amberAccent,
             iconBg = amberAccent.copy(alpha = 0.14f),
             badge = "POST-BALADE",
-            title = "⭐ Balades Duo, Calendrier & Avis détaillés IA",
-            description = "Planifiez vos sorties dans « Balades Duo » (calendrier + météo) puis notez séparément l'entente entre chiens et l'expérience humaine avec photo souvenir et synthèse IA."
+            title = "⭐ Balades Duo, Calendrier & Avis souvenir",
+            description = "Planifiez vos sorties dans « Balades Duo » (avec météo) puis laissez un avis bienveillant avec photo souvenir."
         )
     }
 }
@@ -740,7 +807,7 @@ private fun Step4ProPetSittingContent() {
         TutorialHeroBanner(
             emoji = "💼",
             title = "Espace Pro Pet-Sitting & Carnet de RDV",
-            description = "Un mode dédié aux professionnels du secteur canin (sans swipe ni rencontres) pour gérer votre planning, vos contrats, vos rapports et votre chiffre d'affaires.",
+            description = "Un mode dédié aux professionnels du secteur canin (sans swipe ni rencontres) pour gérer planning, contrats, rapports et revenus.",
             accentColor = proTeal
         )
 
@@ -752,7 +819,7 @@ private fun Step4ProPetSittingContent() {
             iconBg = proTeal.copy(alpha = 0.14f),
             badge = "SANS SWIPE",
             title = "📅 Carnet RDV & Grille interactive Semaine / Mois",
-            description = "Bloquez ou libérez vos créneaux horaires sur la grille visuelle, suivez chaque prestation (Demandé → Confirmé → En cours → Terminé), créez un RDV manuel et discutez avec vos clients."
+            description = "Bloquez ou libérez vos créneaux horaires, suivez chaque prestation (Demandé → Confirmé → En cours → Terminé) et échangez avec vos clients."
         )
 
         TutorialActionCard(
@@ -760,8 +827,8 @@ private fun Step4ProPetSittingContent() {
             iconColor = proTeal,
             iconBg = proTeal.copy(alpha = 0.14f),
             badge = "CONTRAT & PASSEPORT",
-            title = "🏅 Offres tarifées, Passeport de garde & Devis numérique",
-            description = "Publiez vos tarifs (Balade 30 min, Visite, Garde, Pension) et gabarits acceptés. À chaque réservation confirmée, recevez le Passeport de garde (véto, ICAD, ration, allergies, peurs) et l'autorisation de soins d'urgence."
+            title = "🏅 Tarifs, Passeport de garde & Devis numérique",
+            description = "Publiez vos formules et recevez pour chaque garde le Passeport du chien (vétérinaire, puce ICAD, ration, allergies, peurs) et l'autorisation de soins."
         )
 
         TutorialActionCard(
@@ -770,16 +837,16 @@ private fun Step4ProPetSittingContent() {
             iconBg = Color(0xFF0284C7).copy(alpha = 0.14f),
             badge = "EN DIRECT",
             title = "📸 Rapports de garde en direct",
-            description = "Pendant la prestation, cochez en un geste : repas pris, balade effectuée, besoins OK, humeur du chien, et joignez une photo pour rassurer le propriétaire instantanément."
+            description = "Cochez repas, balade, besoins et humeur du chien pendant la garde, avec photo envoyée instantanément au propriétaire."
         )
 
         TutorialActionCard(
             icon = Icons.Default.Assessment,
             iconColor = proTeal,
             iconBg = proTeal.copy(alpha = 0.14f),
-            badge = "EXPORT CSV",
-            title = "📊 Tableau de bord Revenus & Export Micro-entreprise",
-            description = "Suivez en temps réel votre chiffre d'affaires, le nombre de gardes terminées et vos heures travaillées, puis exportez l'historique en CSV pour votre comptabilité."
+            badge = "EXPORT TABLEUR",
+            title = "📊 Tableau de bord Revenus",
+            description = "Suivez votre chiffre d'affaires, vos gardes terminées et vos heures travaillées, avec export pratique pour votre comptabilité."
         )
 
         TutorialSectionLabel(text = "POUR LES PROPRIÉTAIRES", color = proTeal)
@@ -789,8 +856,8 @@ private fun Step4ProPetSittingContent() {
             iconColor = DogCoralPrimary,
             iconBg = DogCoralPrimary.copy(alpha = 0.14f),
             badge = "AVIS VÉRIFIÉS",
-            title = "📲 Réserver un Pro (📅 RDV) & Avis après garde terminée",
-            description = "Dans « Services > Pet-Sitting & Pros », filtrez par prestation, signez le contrat numérique avec transmission auto du Passeport et publiez un avis vérifié uniquement une fois le RDV terminé."
+            title = "📲 Réserver un Pro & Avis après garde terminée",
+            description = "Trouvez un professionnel certifié, réservez un créneau avec transmission du Passeport et publiez un avis vérifié après la prestation."
         )
     }
 }
@@ -803,8 +870,8 @@ private fun Step5MapCommunityContent() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TutorialHeroBanner(
             emoji = "🗺️",
-            title = "Carte de Rennes, GPS, Waze canin & Entraide",
-            description = "Explorez les parcs, enregistrez vos parcours GPS, signalez les aléas terrain et partagez des sorties solidaires ou des clubs de quartier.",
+            title = "Carte de Rennes, GPS, Entraide & Clubs",
+            description = "Explorez les parcs, enregistrez vos parcours GPS, signalez les aléas terrain et partagez des sorties de quartier.",
             accentColor = DogTealSecondary
         )
 
@@ -816,7 +883,7 @@ private fun Step5MapCommunityContent() {
             iconBg = SuperWoofBlue.copy(alpha = 0.14f),
             badge = "CHECK-IN LIVE",
             title = "🌳 Parcs, Check-in & Passeport des Parcs",
-            description = "Repérez fontaines, sacs et zones sans laisse à Rennes (Thabor, Gayeulles, Prairies Saint-Martin…) ou via Google Maps. Validez un Check-in au parc pour collectionner les badges du Passeport !"
+            description = "Repérez points d'eau, distributeurs et zones sans laisse (Thabor, Gayeulles, Prairies Saint-Martin…). Validez vos Check-ins pour débloquer des badges !"
         )
 
         TutorialActionCard(
@@ -824,8 +891,8 @@ private fun Step5MapCommunityContent() {
             iconColor = DogTealSecondary,
             iconBg = DogTealSecondary.copy(alpha = 0.14f),
             badge = "GPS & BOUCLE",
-            title = "🛰️ Traceur GPS en direct & Générateur de boucle",
-            description = "Enregistrez vos balades (durée, distance km, kcal) dans votre Journal, ou générez un parcours sur mesure selon l'âge et l'énergie du chien (Chiot, Senior, Équilibré, Sportif)."
+            title = "🛰️ Traceur GPS & Générateur de boucle",
+            description = "Enregistrez vos promenades (durée, distance km) dans votre Journal, ou créez un circuit adapté à l'âge et l'énergie de votre chien."
         )
 
         TutorialActionCard(
@@ -833,8 +900,8 @@ private fun Step5MapCommunityContent() {
             iconColor = Color(0xFFE65100),
             iconBg = Color(0xFFFF9800).copy(alpha = 0.15f),
             badge = "WAZE & SAISONS",
-            title = "🚨 Waze des maîtres, Couches saisonnières & Lieux pluie",
-            description = "Signalez en 1 clic fontaine fermée, distributeur vide, boue ou portail cassé ; consultez les zones de chasse/tiques/nidification, les itinéraires notés et les cafés couverts dog-friendly en cas de pluie."
+            title = "🚨 Alertes terrain, Saisons & Lieux abrités",
+            description = "Signalez en 1 clic fontaine fermée, boue ou portail cassé ; consultez les zones tiques/chasse et les adresses abritées dog-friendly les jours de pluie."
         )
 
         TutorialActionCard(
@@ -842,8 +909,8 @@ private fun Step5MapCommunityContent() {
             iconColor = DogAmberDark,
             iconBg = DogAmberTertiary.copy(alpha = 0.15f),
             badge = "DÉFIS & MEUTES",
-            title = "🏆 Défis mensuels, Balades de Meute, Sondages & Album",
-            description = "Relevez les défis de quartier sans compétition toxique. Dans les Balades de Meute, votez en 1 clic aux sondages horaires/lieux et partagez vos photos dans l'album commun."
+            title = "🏆 Défis du mois, Balades de Meute & Album commun",
+            description = "Participez aux défis bienveillants et organisez des sorties groupées avec sondages horaires et album photo."
         )
 
         TutorialSectionLabel(text = "CLUBS, TROC, BANQUE DE TEMPS & PROS LOCAUX", color = DogTealSecondary)
@@ -852,9 +919,9 @@ private fun Step5MapCommunityContent() {
             icon = Icons.Default.VolunteerActivism,
             iconColor = Color(0xFF7B1FA2),
             iconBg = Color(0xFF7B1FA2).copy(alpha = 0.14f),
-            badge = "CRÉDITS ENTRAIDE",
+            badge = "ENTRAIDE",
             title = "🤝 Clubs, Troc, Co-promenades & Banque de temps",
-            description = "Rejoignez les mini-clubs (Chiots, Seniors, Canicross, Petits gabarits), troquez/donnez vos accessoires, participez aux sorties refuges et gagnez des Crédits Entraide en promenant le chien d'un voisin."
+            description = "Rejoignez les mini-clubs (Chiots, Seniors, Canicross…), troquez vos accessoires et gagnez des Crédits Entraide en promenant le chien d'un voisin."
         )
 
         TutorialActionCard(
@@ -862,26 +929,56 @@ private fun Step5MapCommunityContent() {
             iconColor = DogCoralPrimary,
             iconBg = DogCoralPrimary.copy(alpha = 0.14f),
             title = "🏥 Annuaire collaboratif des Pros locaux",
-            description = "Consultez et enrichissez la liste des vétérinaires, ostéopathes, toiletteurs et éducateurs bienveillants recommandés par les membres rennais."
+            description = "Consultez et recommandez vétérinaires, ostéopathes, toiletteurs et éducateurs bienveillants autour de Rennes."
         )
     }
 }
 
 // =========================================================================
-// CHAPITRE 6 : SANTÉ, TOXICITÉ IA, ÉDUCATION POSITIVE & VALISE
+// CHAPITRE 6 : ROUTINE, CALCULATEURS, SANTÉ & ÉDUCATION
 // =========================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Step6HealthEducationAiContent() {
     val healthTeal = Color(0xFF00897B)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TutorialHeroBanner(
             emoji = "🩺",
-            title = "Bien-être, Alimentation sûre & Éducation",
-            description = "Protégez votre compagnon au quotidien depuis le menu central (Alimentation & Bien-être) ou votre Profil.",
+            title = "Routine quotidienne, Calculateurs & Bien-être",
+            description = "Des outils pratiques pensés pour le quotidien de votre chien, accessibles à tout moment depuis le menu central.",
             accentColor = healthTeal
         )
 
-        TutorialSectionLabel(text = "ALIMENTATION SÛRE & LANGAGE DU CHIEN", color = healthTeal)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            TutorialHighlightChip("⏱️ Chrono Flair", healthTeal)
+            TutorialHighlightChip("🥣 Calculateurs ration & âge", DogCoralPrimary)
+            TutorialHighlightChip("🥗 Aliments sûrs", PassRed)
+        }
+
+        TutorialSectionLabel(text = "NOUVEAUX OUTILS QUOTIDIENS", color = healthTeal)
+
+        TutorialActionCard(
+            icon = Icons.Default.CheckCircle,
+            iconColor = healthTeal,
+            iconBg = healthTeal.copy(alpha = 0.14f),
+            badge = "NOUVEAU",
+            title = "✅ Routine Quotidienne & Chrono Activité / Flair",
+            description = "Suivez vos tâches du jour (sorties, gamelle, balade, jeu) avec compteur de série et un chrono intégré (5, 10, 15 ou 20 min) pour les séances de flair."
+        )
+
+        TutorialActionCard(
+            icon = Icons.Default.Calculate,
+            iconColor = DogCoralPrimary,
+            iconBg = DogCoralPrimary.copy(alpha = 0.14f),
+            badge = "PRATIQUE",
+            title = "🧮 Calculateurs Canins : Ration, Eau & Âge humain",
+            description = "Estimez en quelques secondes la ration de croquettes (g), les repas et l'eau (ml) selon son profil, ainsi que son âge équivalent humain selon son gabarit."
+        )
+
+        TutorialSectionLabel(text = "ALIMENTATION SÛRE, LANGAGE & SANTÉ", color = healthTeal)
 
         TutorialActionCard(
             icon = Icons.Default.Biotech,
@@ -889,7 +986,7 @@ private fun Step6HealthEducationAiContent() {
             iconBg = PassRed.copy(alpha = 0.14f),
             badge = "VÉRIFICATEUR",
             title = "🥗 Guide « Peut-il manger ça ? » (Aliments & Plantes)",
-            description = "Recherchez chocolat, raisin, fruits, légumes ou plantes… ou prenez une photo : notre guide indique simplement si l'aliment est adapté ou à éviter, avec les bons réflexes vétérinaires."
+            description = "Vérifiez par recherche ou photo si un aliment ou une plante est sans danger pour votre chien, avec les bons réflexes vétérinaires."
         )
 
         TutorialActionCard(
@@ -898,41 +995,30 @@ private fun Step6HealthEducationAiContent() {
             iconBg = Color(0xFF5E35B1).copy(alpha = 0.14f),
             badge = "ATTITUDES",
             title = "🐾 Comprendre le langage de votre chien (Photo)",
-            description = "Importez une photo de votre chien pour obtenir des pistes bienveillantes sur les oreilles, la queue et sa posture (détente, envie de jouer ou besoin de calme)."
+            description = "Importez une photo pour décrypter la posture des oreilles, de la queue et savoir s'il est détendu, joueur ou s'il demande du calme."
         )
-
-        TutorialSectionLabel(text = "ÉDUCATION, SUIVI & PAPIERS", color = healthTeal)
 
         TutorialActionCard(
             icon = Icons.Default.School,
             iconColor = DogAmberDark,
             iconBg = DogAmberTertiary.copy(alpha = 0.15f),
-            badge = "PROGRESSIF",
             title = "🎓 Fiches d'éducation positive étape par étape",
-            description = "Suivez votre progression sur 4 modules clés (rappel fiable, marche en laisse détendue, apprentissage de la solitude, croisement calme) avec conseils pratiques."
+            description = "Progressez à votre rythme sur 4 thèmes essentiels : rappel fiable, marche en laisse détendue, solitude sereine et croisement calme."
         )
 
         TutorialActionCard(
             icon = Icons.Default.MedicalServices,
             iconColor = healthTeal,
             iconBg = healthTeal.copy(alpha = 0.14f),
-            title = "💉 Carnet Santé, Croissance, Dernière sortie & Widget",
-            description = "Programmez vos rappels vaccins/vermifuge/antiparasitaires (visibles aussi sur le Widget Android), suivez le poids dans le Journal de croissance et utilisez le minuteur « Dernière sortie »."
-        )
-
-        TutorialActionCard(
-            icon = Icons.Default.Badge,
-            iconColor = DogTealDark,
-            iconBg = DogTealSecondary.copy(alpha = 0.14f),
-            badge = "EXPORT & VALISE",
-            title = "🪪 Carte d'identité numérique ICAD & Valise vacances",
-            description = "Partagez en 1 clic la fiche d'identité complète (puce ICAD, vaccins, véto, allergies) pour les hôtels/trains/pensions, et cochez la checklist interactive « Valise vacances & Trajet »."
+            badge = "WIDGET & VALISE",
+            title = "💉 Carnet Santé, ICAD & Valise vacances",
+            description = "Programmez vos rappels vaccins/vermifuge (visibles sur le Widget), exportez la fiche d'identité ICAD et cochez la checklist Valise vacances."
         )
     }
 }
 
 // =========================================================================
-// CHAPITRE 7 : SÉCURITÉ EN BALADE, DEAD MAN'S SWITCH & SOS
+// CHAPITRE 7 : SÉCURITÉ EN BALADE, SOS & AUTORISATIONS
 // =========================================================================
 @Composable
 private fun Step7SafetyAndTrustContent() {
@@ -940,8 +1026,8 @@ private fun Step7SafetyAndTrustContent() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TutorialHeroBanner(
             emoji = "🛡️",
-            title = "Sécurité en balade, SOS & Certification",
-            description = "Des réflexes pensés pour promener l'esprit tranquille : interface à une main, minuteur de retour automatique, alertes locales et assistance 24/7.",
+            title = "Sécurité en balade, SOS & Confiance",
+            description = "Des outils concrets pour sortir l'esprit léger : mode une main, minuteur de sécurité, alertes locales et profils vérifiés.",
             accentColor = purpleAccent
         )
 
@@ -953,19 +1039,19 @@ private fun Step7SafetyAndTrustContent() {
             iconBg = purpleAccent.copy(alpha = 0.14f),
             badge = "UNE MAIN",
             title = "🖐️ Mode « Une main / Laisse en main »",
-            description = "Activez cette vue épurée à très gros boutons pendant la promenade pour lancer un check-in, enregistrer un statut vocal rapide, signaler un danger ou ouvrir les urgences sans quitter votre chien des yeux."
+            description = "Interface simplifiée à gros boutons pendant la balade pour valider un check-in, signaler un danger ou accéder aux urgences sans quitter votre chien des yeux."
         )
 
         TutorialActionCard(
             icon = Icons.Default.Shield,
             iconColor = DogTealDark,
             iconBg = DogTealSecondary.copy(alpha = 0.14f),
-            badge = "DEAD MAN'S SWITCH",
-            title = "🛡️ Balade en sécurité & Minuteur de retour automatique",
-            description = "Avant un RDV, envoyez lieu, heure et prénom du binôme à votre Contact de confiance et choisissez une durée limite (45, 90 ou 120 min) : sans confirmation « Je suis bien rentré(e) » à temps, une alerte SMS pré-remplie se déclenche."
+            badge = "MINUTEUR RETOUR",
+            title = "🛡️ Balade en sécurité & Contact de confiance",
+            description = "Prévenez un proche du lieu et de l'heure de votre sortie avec une durée limite (45, 90 ou 120 min) : sans confirmation de retour, un message d'alerte est préparé."
         )
 
-        TutorialSectionLabel(text = "URGENCES, ALERTES & CONFIANCE", color = PassRed)
+        TutorialSectionLabel(text = "URGENCES, CONFIANCE & AUTORISATIONS", color = PassRed)
 
         TutorialActionCard(
             icon = Icons.Default.Campaign,
@@ -973,15 +1059,15 @@ private fun Step7SafetyAndTrustContent() {
             iconBg = PassRed.copy(alpha = 0.14f),
             badge = "RAYON 5 KM",
             title = "🚨 SOS Animal perdu / trouvé & Affiche instantanée",
-            description = "En cas de fugue ou d'animal trouvé, publiez une alerte dans un rayon de 5 km et générez une affiche officielle prête à partager (photo, race, secteur, puce ICAD, téléphone)."
+            description = "Publiez une alerte autour de vous et générez une affiche prête à partager (photo, race, secteur, puce ICAD, téléphone)."
         )
 
         TutorialActionCard(
             icon = Icons.Default.Warning,
             iconColor = DogAmberDark,
             iconBg = DogAmberTertiary.copy(alpha = 0.15f),
-            title = "⚠️ Dangers temps réel, Météo Coussinets & Anti-Poison",
-            description = "Signalez chenilles processionnaires, cyanobactéries, verre ou appâts, vérifiez l'alerte bitume chaud (test des 7 secondes), et appelez d'un geste les Urgences Vétérinaires 24/7 ou le CAPAE-Ouest."
+            title = "⚠️ Dangers temps réel, Bitume chaud & Anti-Poison",
+            description = "Signalez chenilles processionnaires, cyanobactéries ou appâts, surveillez la chaleur au sol et appelez en un geste les Urgences Vétérinaires."
         )
 
         TutorialActionCard(
@@ -989,15 +1075,110 @@ private fun Step7SafetyAndTrustContent() {
             iconColor = Color(0xFF1565C0),
             iconBg = Color(0xFF1565C0).copy(alpha = 0.14f),
             badge = "CONFIANCE",
-            title = "🛡️ Badge Maître Certifié, Modération & Support IA 24/7",
-            description = "Obtenez le bouclier bleu via selfie manuscrit avec code unique, signalez tout comportement suspect et posez vos questions à l'assistant IA DogDate à tout moment."
+            title = "🛡️ Badge Maître Certifié, Modération & Support",
+            description = "Obtenez le bouclier bleu, signalez tout comportement inapproprié et contactez l'assistance à tout moment sur dogdate@netc.fr."
         )
+
+        // Encart rassurant expliquant les autorisations système demandées juste après
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = DogTealSecondary.copy(alpha = 0.10f),
+            border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(DogTealSecondary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = null,
+                        tint = DogTealDark,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "🔔 Autorisations proposées après ce guide",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = DogTealDark
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Une fois ce guide fermé (et votre compte prêt), votre téléphone vous proposera d'autoriser les notifications (messages, matchs, rappels) puis la localisation (parcs et duos autour de vous).",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        }
     }
 }
 
 // =========================================================================
 // COMPOSANTS REUTILISABLES POUR LE TUTORIEL
 // =========================================================================
+@Composable
+private fun QuickStartMiniPill(
+    emoji: String,
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = color.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.30f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(emoji, fontSize = 15.sp)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun TutorialHighlightChip(
+    text: String,
+    color: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = color.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.32f))
+    ) {
+        Text(
+            text = text,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+    }
+}
+
 @Composable
 private fun TutorialHeroBanner(
     emoji: String,

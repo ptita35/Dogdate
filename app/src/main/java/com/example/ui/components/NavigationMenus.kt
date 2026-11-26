@@ -819,7 +819,7 @@ fun DogDateBottomNavigationBar(
     onToggleCenterMenu: (Boolean) -> Unit,
     onSelectMainTab: (MainNavTab) -> Unit,
     onSelectAdvancedSearch: (Boolean) -> Unit,
-    centerDropdownContent: @Composable ColumnScope.() -> Unit
+    centerDropdownContent: @Composable ColumnScope.() -> Unit = {}
 ) {
     when (menuLayoutStyle) {
         MenuLayoutStyle.PILULE_FLOTTANTE -> {
@@ -984,7 +984,7 @@ fun DogDateBottomNavigationBar(
                             },
                             label = {
                                 Text(
-                                    text = "Menu ▾",
+                                    text = "Menu",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -999,17 +999,6 @@ fun DogDateBottomNavigationBar(
                             modifier = Modifier.testTag("nav_walks_tab")
                         )
                     }
-
-                    DropdownMenu(
-                        expanded = isCenterNavMenuOpen,
-                        onDismissRequest = { onToggleCenterMenu(false) },
-                        offset = DpOffset(x = (-60).dp, y = (-8).dp),
-                        modifier = Modifier
-                            .widthIn(min = 250.dp, max = 300.dp)
-                            .heightIn(max = 460.dp)
-                            .testTag("center_nav_dropdown_menu"),
-                        content = centerDropdownContent
-                    )
                 }
 
                 EssentialChatsNavItem(
@@ -1482,7 +1471,7 @@ fun MenuLayoutPickerDialog(
 }
 
 @Composable
-private fun MenuLayoutMiniPreview(
+fun MenuLayoutMiniPreview(
     style: MenuLayoutStyle,
     isSelected: Boolean
 ) {

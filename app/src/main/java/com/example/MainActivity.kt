@@ -70,6 +70,8 @@ import com.example.ui.components.ShelterAdoptableDogsDialog
 import com.example.ui.components.UserAdminMessagingDialog
 import com.example.ui.components.DogDateLogoTopBar
 import com.example.ui.components.DogDateBottomNavigationBar
+import com.example.ui.components.CenterMenuFullScreenDialog
+import com.example.ui.components.FirstUsePersonalizationDialog
 import com.example.ui.components.MenuLayoutPickerDialog
 import com.example.ui.components.MenuLayoutStyle
 import com.example.ui.screens.CommunityTab
@@ -175,12 +177,39 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         }
     }
 
+    var pendingLocationPermissionAfterNotif by remember { mutableStateOf(false) }
+
+    // Demande les permissions de localisation Google Play (Fine & Coarse)
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val fineGranted = permissions[android.Manifest.permission.ACCESS_FINE_LOCATION] ?: false
+        val coarseGranted = permissions[android.Manifest.permission.ACCESS_COARSE_LOCATION] ?: false
+        if (fineGranted || coarseGranted) {
+            viewModel.updateLocationPermission(true)
+            LocationHelper.requestUserLocation(context) { lat, lon ->
+                viewModel.updateUserLocation(lat, lon)
+            }
+        }
+    }
+
     // Demande la permission de notification sous Android 13+ (POST_NOTIFICATIONS)
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (isGranted && !isSupervisor) {
             DogDatingNotificationHelper.scheduleDailySwipeReminder(context)
+        }
+        if (pendingLocationPermissionAfterNotif) {
+            pendingLocationPermissionAfterNotif = false
+            if (!LocationHelper.hasLocationPermission(context)) {
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            }
         }
     }
 
@@ -216,51 +245,42 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         }
     }
 
-    // Demande les permissions de localisation Google Play (Fine & Coarse)
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val fineGranted = permissions[android.Manifest.permission.ACCESS_FINE_LOCATION] ?: false
-        val coarseGranted = permissions[android.Manifest.permission.ACCESS_COARSE_LOCATION] ?: false
-        if (fineGranted || coarseGranted) {
-            viewModel.updateLocationPermission(true)
-            LocationHelper.requestUserLocation(context) { lat, lon ->
-                viewModel.updateUserLocation(lat, lon)
-            }
-        }
-    }
-
+    // Si la localisation était déjà accordée précédemment, rafraîchir silencieusement sans popup système au lancement
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (!DogDatingNotificationHelper.hasNotificationPermission(context)) {
-                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-
-        // Vérification et demande des services de localisation Google Play
         if (LocationHelper.hasLocationPermission(context)) {
             viewModel.updateLocationPermission(true)
             LocationHelper.requestUserLocation(context) { lat, lon ->
                 viewModel.updateUserLocation(lat, lon)
             }
-        } else {
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    android.Manifest.permission.ACCESS_FINE_LOCATION,
-                    android.Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
         }
     }
 
-    LaunchedEffect(uiState.shouldRequestPermissionsAfterRegistration) {
-        if (uiState.shouldRequestPermissionsAfterRegistration) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (!DogDatingNotificationHelper.hasNotificationPermission(context)) {
-                    notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                }
-            }
-            if (!LocationHelper.hasLocationPermission(context)) {
+    // Demande les autorisations système (Notifications puis Localisation) uniquement après création du compte ET fermeture du tutoriel
+    LaunchedEffect(
+        uiState.shouldRequestPermissionsAfterRegistration,
+        uiState.isLoggedIn,
+        uiState.userProfile.isAccountCreated,
+        uiState.isFirstUsePersonalizationOpen,
+        uiState.isTutorialOpen,
+        uiState.isCreateAccountOpen,
+        isSupervisor
+    ) {
+        if (uiState.shouldRequestPermissionsAfterRegistration &&
+            uiState.isLoggedIn &&
+            uiState.userProfile.isAccountCreated &&
+            !uiState.isFirstUsePersonalizationOpen &&
+            !uiState.isTutorialOpen &&
+            !uiState.isCreateAccountOpen &&
+            !isSupervisor
+        ) {
+            viewModel.onPermissionsRequestedAfterRegistration()
+            val needsNotif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !DogDatingNotificationHelper.hasNotificationPermission(context)
+            val needsLocation = !LocationHelper.hasLocationPermission(context)
+            if (needsNotif) {
+                pendingLocationPermissionAfterNotif = needsLocation
+                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else if (needsLocation) {
                 locationPermissionLauncher.launch(
                     arrayOf(
                         android.Manifest.permission.ACCESS_FINE_LOCATION,
@@ -268,7 +288,6 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                     )
                 )
             }
-            viewModel.onPermissionsRequestedAfterRegistration()
         }
     }
 
@@ -306,7 +325,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                 onOpenAiSupport = { viewModel.openAiSupport("LOGIN") },
                 onOpenDogReadinessQuiz = { viewModel.openDogReadinessQuiz() },
                 isDarkMode = isDark,
-                onToggleDarkMode = { viewModel.toggleDarkMode() }
+                onToggleDarkMode = { viewModel.toggleDarkMode() },
+                externalErrorMessage = uiState.loginBanErrorMessage,
+                onDismissExternalError = { viewModel.clearLoginBanError() },
+                onCheckBanned = { email, phone -> viewModel.isIdentifierBanned(email, phone) }
             )
         } else {
             val isProAccount = uiState.userProfile.isProAccount
@@ -319,6 +341,18 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             } else {
                 0
             }
+            val adminPendingTickets = remember(isSupervisor, uiState.isAdminDialogOpen, currentTab) {
+                if (isSupervisor) {
+                    com.example.utils.BackgroundEmailHelper.loadInboxItems(context).count { !it.isProcessed }
+                } else 0
+            }
+            val adminPendingCertifs = uiState.profiles.count {
+                it.human.certificationStatus == "PENDING_VERIFICATION" ||
+                    ((!it.human.certificationPhotoUri.isNullOrBlank() || !it.human.certificationPhotoBase64.isNullOrBlank()) && !it.human.isCertifiedMaster)
+            }
+            val adminOpenAlerts = uiState.moderationReports.count { it.status == "PENDING" || it.status.isBlank() } +
+                uiState.lostDogAlerts.count { !it.isFound } +
+                uiState.profiles.count { it.human.isUnderSurveillance }
             Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
@@ -370,164 +404,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onToggleCenterMenu = { open -> isCenterNavMenuOpen = open },
                         onSelectMainTab = { targetTab -> currentTab = targetTab },
                         onSelectAdvancedSearch = { active -> isAdvancedSearchMode = active }
-                    ) {
-                        Text(
-                            text = "🧭 Modes de navigation",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = DogCoralPrimary,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                        if (!isProAccount) {
-                            DropdownMenuItem(
-                                text = { Text("🃏 Découverte en cartes", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                                onClick = {
-                                    isCenterNavMenuOpen = false
-                                    isAdvancedSearchMode = false
-                                    currentTab = MainNavTab.DISCOVERY
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("🔍 Recherche avancée (filtres)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                                onClick = {
-                                    isCenterNavMenuOpen = false
-                                    isAdvancedSearchMode = true
-                                    currentTab = MainNavTab.DISCOVERY
-                                }
-                            )
-                        } else {
-                            DropdownMenuItem(
-                                text = { Text("📅 Carnet de rendez-vous", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                                onClick = {
-                                    isCenterNavMenuOpen = false
-                                    currentTab = MainNavTab.PRO_AGENDA
-                                }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text("📍 Profils à proximité", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                            onClick = {
-                                isCenterNavMenuOpen = false
-                                currentTab = MainNavTab.NEARBY
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("🎛️ Réglages des filtres", fontSize = 13.sp) },
-                            onClick = {
-                                isCenterNavMenuOpen = false
-                                viewModel.openFilterDialog()
-                            }
-                        )
-
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                        Text(
-                            text = "🌳 Parcs & Communauté Rennes",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = DogTealSecondary,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                        CommunityTab.entries.forEach { tab ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(tab.emoji, fontSize = 14.sp)
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = tab.label,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (currentTab == MainNavTab.DUO_WALKS && selectedCommunityTab == tab) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    isCenterNavMenuOpen = false
-                                    selectedCommunityTab = tab
-                                    currentTab = MainNavTab.DUO_WALKS
-                                }
-                            )
-                        }
-
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                        Text(
-                            text = "🛠️ Outils & Préférences",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                        DropdownMenuItem(
-                            text = { Text("🥗 Alimentation & Bien-être", fontSize = 13.sp) },
-                            onClick = {
-                                isCenterNavMenuOpen = false
-                                healthHubInitialTab = HealthHubTab.TOXICITY
-                            }
-                        )
-                        if (!isSupervisor) {
-                            DropdownMenuItem(
-                                text = { Text("✅ Routine, Chrono & Calculateurs", fontSize = 13.sp) },
-                                onClick = {
-                                    isCenterNavMenuOpen = false
-                                    dailyToolsInitialTab = DailyToolsTab.ROUTINE
-                                }
-                            )
-                        }
-                        if (!isSupervisor && !isProAccount) {
-                            DropdownMenuItem(
-                                text = { Text("⚡ Balade Éclair (dispo 1h / 2h)", fontSize = 13.sp) },
-                                onClick = {
-                                    isCenterNavMenuOpen = false
-                                    isFlashWalkModalOpen = true
-                                }
-                            )
-                        }
-                        if (!uiState.userProfile.hasPet && !isSupervisor) {
-                            DropdownMenuItem(
-                                text = { Text("🎯 Quel chien est fait pour moi ?", fontSize = 13.sp) },
-                                onClick = {
-                                    isCenterNavMenuOpen = false
-                                    viewModel.openIdealDogQuiz()
-                                }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text("🧭 Disposition du menu (${uiState.menuLayoutStyle.shortLabel})", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                            onClick = {
-                                isCenterNavMenuOpen = false
-                                isMenuLayoutPickerOpen = true
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("🧪 Donner mon avis (Bêta)", fontSize = 13.sp) },
-                            onClick = {
-                                isCenterNavMenuOpen = false
-                                isBetaFeedbackOpen = true
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("🎨 Changer le logo", fontSize = 13.sp) },
-                            onClick = {
-                                isCenterNavMenuOpen = false
-                                viewModel.openLogoSelection()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(if (isDark) "☀️ Passer en mode clair" else "🌙 Passer en mode sombre", fontSize = 13.sp) },
-                            onClick = {
-                                isCenterNavMenuOpen = false
-                                viewModel.toggleDarkMode()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("❓ Guide d'utilisation", fontSize = 13.sp) },
-                            onClick = {
-                                isCenterNavMenuOpen = false
-                                viewModel.openTutorial()
-                            }
-                        )
-                    }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -861,6 +738,12 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onToggleProStatus = { isPro, businessName -> viewModel.setProAccountStatus(isPro, businessName) },
                         onOpenProWorkspace = { currentTab = MainNavTab.PRO_AGENDA },
                         onOpenAdminDashboard = { viewModel.openAdminDialog() },
+                        adminTotalMembers = uiState.profiles.size,
+                        adminPendingTickets = adminPendingTickets,
+                        adminPendingCertifs = adminPendingCertifs,
+                        adminOpenAlerts = adminOpenAlerts,
+                        onOpenAdminTab = { tab -> viewModel.openAdminDialog(tab) },
+                        onCleanupDemoProfiles = { viewModel.cleanupDemoProfilesAdmin() },
                         lastWalkTracker = uiState.lastWalkTracker,
                         parkStamps = uiState.parkStamps,
                         onRecordLastWalkNow = { viewModel.recordLastWalkNow() },
@@ -967,8 +850,20 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         )
     }
 
+    // Modal 5bis: Personnalisation à la première utilisation (Disposition du menu & Logo)
+    if (uiState.isFirstUsePersonalizationOpen) {
+        FirstUsePersonalizationDialog(
+            initialLogoId = uiState.selectedLogoId,
+            initialMenuLayoutStyle = uiState.menuLayoutStyle,
+            onApplyPersonalization = { logoId, style ->
+                viewModel.completeFirstUsePersonalization(logoId, style)
+            },
+            onSkip = { viewModel.dismissFirstUsePersonalization() }
+        )
+    }
+
     // Modal 6: Onboarding Tutorial (Premier lancement ou révision)
-    if (uiState.isTutorialOpen) {
+    if (!uiState.isFirstUsePersonalizationOpen && uiState.isTutorialOpen) {
         OnboardingTutorialDialog(
             onDismiss = { viewModel.closeTutorial() },
             isProAccount = uiState.userProfile.isProAccount
@@ -1021,6 +916,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             liveCheckIns = uiState.liveParkCheckIns,
             reports = uiState.moderationReports,
             lostDogAlerts = uiState.lostDogAlerts,
+            initialTab = uiState.initialAdminTab,
             onApproveCertification = { userId -> viewModel.approveCertification(userId) },
             onRejectCertification = { userId -> viewModel.rejectCertification(userId) },
             onSendBroadcastMessage = { title, message, targetUserId -> viewModel.sendAdminBroadcastMessage(title, message, targetUserId) },
@@ -1040,6 +936,12 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             onToggleSurveillance = { userId, underSurveillance, reason ->
                 viewModel.setProfileSurveillanceAdmin(userId, underSurveillance, reason)
             },
+            surveillanceActivityLogsMap = uiState.surveillanceActivityLogsMap,
+            auditingUserId = uiState.auditingUserId,
+            onLoadSurveillanceLogs = { userId -> viewModel.loadSurveillanceActivityLogs(userId) },
+            onRunSurveillanceAiAudit = { userId -> viewModel.runFullSurveillanceAiAudit(userId) },
+            onBanUser = { profile, reason -> viewModel.banUserAdmin(profile, reason) },
+            onCleanupDemoProfiles = { viewModel.cleanupDemoProfilesAdmin() },
             onDismiss = { viewModel.closeAdminDialog() }
         )
     }
@@ -1302,6 +1204,40 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             currentStyle = uiState.menuLayoutStyle,
             onSelectStyle = { style -> viewModel.setMenuLayoutStyle(style) },
             onDismiss = { isMenuLayoutPickerOpen = false }
+        )
+    }
+
+    // Modal 28: Menu plein écran déclenché par les 9 carrés en bas au centre
+    if (isCenterNavMenuOpen) {
+        CenterMenuFullScreenDialog(
+            selectedLogoId = uiState.selectedLogoId,
+            menuLayoutStyle = uiState.menuLayoutStyle,
+            currentTab = currentTab,
+            selectedCommunityTab = selectedCommunityTab,
+            isAdvancedSearchMode = isAdvancedSearchMode,
+            isProAccount = uiState.userProfile.isProAccount,
+            isSupervisor = isSupervisor,
+            hasPet = uiState.userProfile.hasPet,
+            isDarkMode = isDark,
+            unreadMatchCount = unreadMatchCount,
+            hasLostDogAlert = uiState.lostDogAlerts.any { !it.isFound },
+            activeFilterCount = uiState.filterCriteria.activeFilterCount,
+            onDismiss = { isCenterNavMenuOpen = false },
+            onSelectMainTab = { targetTab -> currentTab = targetTab },
+            onSelectAdvancedSearch = { active -> isAdvancedSearchMode = active },
+            onSelectCommunityTab = { cTab -> selectedCommunityTab = cTab },
+            onOpenFilters = { viewModel.openFilterDialog() },
+            onOpenHealthTools = { healthHubInitialTab = HealthHubTab.TOXICITY },
+            onOpenDailyTools = { dailyToolsInitialTab = DailyToolsTab.ROUTINE },
+            onOpenFlashWalk = { isFlashWalkModalOpen = true },
+            onOpenIdealDogQuiz = { viewModel.openIdealDogQuiz() },
+            onOpenShelterShowcase = { isShelterShowcaseOpen = true },
+            onOpenMenuLayoutPicker = { isMenuLayoutPickerOpen = true },
+            onOpenBetaFeedback = { isBetaFeedbackOpen = true },
+            onOpenLogoSelection = { viewModel.openLogoSelection() },
+            onToggleDarkMode = { viewModel.toggleDarkMode() },
+            onOpenTutorial = { viewModel.openTutorial() },
+            onOpenAdminDashboard = { viewModel.openAdminDialog() }
         )
     }
     }

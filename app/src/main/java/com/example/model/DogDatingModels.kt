@@ -301,7 +301,11 @@ data class HumanProfile(
     val isUnderSurveillance: Boolean = false,
     val surveillanceReason: String = "",
     val surveillanceSinceMillis: Long = 0L,
-    val surveillanceReportCount: Int = 0
+    val surveillanceUntilMillis: Long = 0L,
+    val surveillanceReportCount: Int = 0,
+    val surveillanceAiAuditSummary: String = "",
+    val surveillanceAiAuditRiskLevel: String = "",
+    val surveillanceAiAuditAtMillis: Long = 0L
 ) {
     val hasSocialLinks: Boolean
         get() = instagram.isNotBlank() || tiktok.isNotBlank() || facebook.isNotBlank() || petInstagram.isNotBlank()
@@ -1201,3 +1205,85 @@ data class CanineWeatherInfo(
     val heatstrokeRiskLevel: String = "Faible",
     val checklist: List<String> = listOf("Gourde d'eau fraîche 💧", "Sacs à déjections 💩", "Longe 10m ou laisse 🦮", "Pince à tiques 🩹")
 )
+
+// ==========================================
+// 8. SURVEILLANCE 14 JOURS & BANNISSEMENT (UID + MAIL + TÉL)
+// ==========================================
+data class SurveillanceActivityEntry(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val userId: String = "",
+    val actionType: String = "",
+    val summary: String = "",
+    val timestampMillis: Long = System.currentTimeMillis()
+)
+
+data class BannedAccountStatus(
+    val isBanned: Boolean = false,
+    val reason: String = "",
+    val bannedAtMillis: Long = 0L,
+    val matchedBy: String = ""
+)
+
+object BanIdentifierHelper {
+    fun normalizeEmail(raw: String): String {
+        val cleaned = raw.trim().lowercase(java.util.Locale.ROOT)
+        return if (cleaned.contains("@")) cleaned else ""
+    }
+
+    fun normalizePhoneNumber(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return ""
+        val digitsAndPlus = buildString {
+            trimmed.forEachIndexed { idx, ch ->
+                when {
+                    ch.isDigit() -> append(ch)
+                    ch == '+' && idx == 0 -> append(ch)
+                }
+            }
+        }
+        val normalized = when {
+            digitsAndPlus.startsWith("00") && digitsAndPlus.length > 4 -> "+" + digitsAndPlus.drop(2)
+            digitsAndPlus.startsWith("0") && digitsAndPlus.length == 10 -> "+33" + digitsAndPlus.drop(1)
+            else -> digitsAndPlus
+        }
+        val digitCount = normalized.count { it.isDigit() }
+        return if (digitCount >= 6) normalized else ""
+    }
+
+    fun hashIdentifier(type: String, normalizedValue: String): String {
+        val clean = normalizedValue.trim()
+        if (clean.isBlank()) return ""
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("${type.lowercase(java.util.Locale.ROOT)}:$clean".toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+}
+
+object SurveillanceWindowHelper {
+    const val SURVEILLANCE_DURATION_DAYS = 14
+    const val SURVEILLANCE_DURATION_MILLIS = 14L * 24L * 60L * 60L * 1000L
+    private const val ONE_DAY_MILLIS = 24L * 60L * 60L * 1000L
+
+    fun computeUntilMillis(sinceMillis: Long): Long {
+        if (sinceMillis <= 0L) return 0L
+        return sinceMillis + SURVEILLANCE_DURATION_MILLIS
+    }
+
+    /**
+     * Retourne (jourActuel 1..14, joursRestants 0..14) pour la fenêtre de surveillance de 2 semaines.
+     */
+    fun computeProgress(
+        sinceMillis: Long,
+        untilMillis: Long = 0L,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Pair<Int, Int> {
+        if (sinceMillis <= 0L) return 1 to SURVEILLANCE_DURATION_DAYS
+        val effectiveUntil = if (untilMillis > sinceMillis) untilMillis else computeUntilMillis(sinceMillis)
+        val elapsedMillis = (nowMillis - sinceMillis).coerceAtLeast(0L)
+        val elapsedDays = ((elapsedMillis / ONE_DAY_MILLIS).toInt() + 1).coerceIn(1, SURVEILLANCE_DURATION_DAYS)
+        val remainingMillis = (effectiveUntil - nowMillis).coerceAtLeast(0L)
+        val remainingDays = if (remainingMillis == 0L) 0 else ((remainingMillis + ONE_DAY_MILLIS - 1L) / ONE_DAY_MILLIS).toInt().coerceIn(0, SURVEILLANCE_DURATION_DAYS)
+        return elapsedDays to remainingDays
+    }
+}
+

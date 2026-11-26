@@ -33,6 +33,7 @@ object DogDatingNotificationHelper {
     const val NOTIFICATION_ID_SOS_ALERT = 1006
     const val NOTIFICATION_ID_HEALTH_REMINDER = 1007
     const val NOTIFICATION_ID_ACTIVITY_TIMER = 1008
+    const val NOTIFICATION_ID_SURVEILLANCE = 1009
 
     const val EXTRA_TARGET_TAB = "target_tab"
     const val EXTRA_TARGET_MATCH_ID = "target_match_id"
@@ -755,6 +756,50 @@ object DogDatingNotificationHelper {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_ACTIVITY_TIMER, notification)
         } catch (e: SecurityException) {
             Log.e(TAG, "SecurityException while posting timer notification", e)
+        }
+    }
+
+    /**
+     * Notifie l'utilisateur lorsque son compte est placé sous surveillance de modération (14 jours).
+     */
+    fun showAccountSurveillanceNotification(
+        context: Context,
+        reason: String,
+        daysRemaining: Int = 14
+    ) {
+        if (!hasNotificationPermission(context)) return
+        initChannels(context)
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TARGET_TAB, "CHATS")
+            putExtra(EXTRA_TARGET_MATCH_ID, "match_admin_official")
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_SURVEILLANCE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val cleanReason = reason.trim().ifBlank { "Vérification de conformité suite à un signalement." }
+        val title = "👁️ Compte placé sous surveillance (14 jours)"
+        val message = "Votre profil DogDate fait l'objet d'un suivi automatisé et humain pendant $daysRemaining jour(s) ($cleanReason). Respectez la charte de bienveillance."
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_URGENT_SOS)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_SURVEILLANCE, notification)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "SecurityException while posting surveillance notification", e)
         }
     }
 }

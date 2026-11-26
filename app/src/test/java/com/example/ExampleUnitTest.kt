@@ -332,4 +332,44 @@ class ExampleUnitTest {
       com.example.ui.components.MenuLayoutStyle.fromStorageKey(null)
     )
   }
+
+  @Test
+  fun `ban identifier helper normalizes email and french phone numbers with deterministic SHA-256 hashes`() {
+    val normEmail = com.example.model.BanIdentifierHelper.normalizeEmail("  User.Name@Example.FR ")
+    assertEquals("user.name@example.fr", normEmail)
+    assertEquals("", com.example.model.BanIdentifierHelper.normalizeEmail("invalid-email"))
+
+    val frPhoneLocal = com.example.model.BanIdentifierHelper.normalizePhoneNumber("06 12 34 56 78")
+    val frPhoneIntl = com.example.model.BanIdentifierHelper.normalizePhoneNumber("+33 6 12 34 56 78")
+    assertEquals("+33612345678", frPhoneLocal)
+    assertEquals(frPhoneIntl, frPhoneLocal)
+
+    val hash1 = com.example.model.BanIdentifierHelper.hashIdentifier("phone", frPhoneLocal)
+    val hash2 = com.example.model.BanIdentifierHelper.hashIdentifier("phone", frPhoneIntl)
+    assertEquals(64, hash1.length)
+    assertEquals(hash1, hash2)
+  }
+
+  @Test
+  fun `surveillance window helper computes 14 day window progress and remaining days`() {
+    val start = 1_700_000_000_000L
+    val until = com.example.model.SurveillanceWindowHelper.computeUntilMillis(start)
+    assertEquals(start + 14L * 24L * 60L * 60L * 1000L, until)
+
+    val (day1, rem1) = com.example.model.SurveillanceWindowHelper.computeProgress(start, until, start + 1_000L)
+    assertEquals(1, day1)
+    assertEquals(14, rem1)
+
+    val (day8, rem8) = com.example.model.SurveillanceWindowHelper.computeProgress(
+      start,
+      until,
+      start + 7L * 24L * 60L * 60L * 1000L
+    )
+    assertEquals(8, day8)
+    assertEquals(7, rem8)
+
+    val (day14, remEnd) = com.example.model.SurveillanceWindowHelper.computeProgress(start, until, until + 1000L)
+    assertEquals(14, day14)
+    assertEquals(0, remEnd)
+  }
 }
