@@ -3954,12 +3954,25 @@ class DogDatingViewModel(
         message: String
     ) {
         val user = _uiState.value.userProfile
+        val effectiveUid = getEffectiveUserId()
+        val effectiveAuthor = user.firstName.ifBlank { "Maître DogDate" }
+        val effectiveDogName = if (helpType == DogHelpType.PROPOSITION_AIDE && !user.hasPet) {
+            "Garde bienveillante proposée"
+        } else {
+            user.dogName.ifBlank { "Mon chien" }
+        }
+        val effectiveDogBreed = if (helpType == DogHelpType.PROPOSITION_AIDE && !user.hasPet) {
+            "Membre sans chien"
+        } else {
+            user.dogBreed.displayName
+        }
+
         val newReq = DogSittingHelpRequest(
-            authorId = getEffectiveUserId(),
-            authorName = user.firstName.ifBlank { "Maître DogDate" },
+            authorId = effectiveUid,
+            authorName = effectiveAuthor,
             authorPhone = user.phoneNumber,
-            dogName = user.dogName.ifBlank { "Mon chien" },
-            dogBreed = user.dogBreed.displayName,
+            dogName = effectiveDogName,
+            dogBreed = effectiveDogBreed,
             helpType = helpType,
             sector = sector,
             dateDisplay = dateDisplay,
@@ -3968,6 +3981,102 @@ class DogDatingViewModel(
         _uiState.update { state ->
             state.copy(dogSittingRequests = listOf(newReq) + state.dogSittingRequests)
         }
+
+        if (helpType in setOf(
+                DogHelpType.GARDE_SOIREE,
+                DogHelpType.GARDE_JOURNEE,
+                DogHelpType.WEEKEND_VACANCES,
+                DogHelpType.PROPOSITION_AIDE
+            )
+        ) {
+            val coWalkMirror = NeighborhoodCoWalkRequest(
+                id = newReq.id,
+                requesterId = effectiveUid,
+                requesterName = effectiveAuthor,
+                reasonBadge = "${helpType.emoji} ${helpType.label}",
+                dogName = effectiveDogName,
+                dogBreed = effectiveDogBreed,
+                dogSize = if (user.hasPet) user.dogSize.label else "Tous gabarits",
+                sector = sector,
+                scheduleText = dateDisplay,
+                notes = message
+            )
+            _uiState.update { state ->
+                state.copy(coWalkRequests = listOf(coWalkMirror) + state.coWalkRequests)
+            }
+            viewModelScope.launch {
+                repository?.saveNeighborhoodCoWalk(coWalkMirror)
+            }
+        }
+    }
+
+    fun contactSittingHelpAuthor(request: DogSittingHelpRequest) {
+        val myUid = getEffectiveUserId()
+        val myName = _uiState.value.userProfile.firstName.ifBlank { "Moi" }
+        val partnerId = request.authorId.ifBlank { return }
+        if (partnerId == myUid) return
+
+        val convId = FirestoreDogDatingRepository.canonicalConversationId(myUid, partnerId)
+        val existingMatch = _uiState.value.matches.find {
+            it.id == convId || it.profile.id == partnerId
+        }
+        val partnerProfile = existingMatch?.profile
+            ?: _uiState.value.profiles.find { it.id == partnerId }
+            ?: DatingProfile(
+                id = partnerId,
+                human = HumanProfile(
+                    id = "human_$partnerId",
+                    name = request.authorName.ifBlank { "Maître DogDate" },
+                    age = 30,
+                    profession = "Voisin DogDate 🤝",
+                    city = request.sector,
+                    distanceKm = 1.5,
+                    bio = request.message,
+                    favoriteSpots = listOf(request.sector),
+                    walkHabits = request.dateDisplay
+                ),
+                dog = DogProfile(
+                    name = request.dogName.ifBlank { "Toutou" },
+                    breed = DogBreed.GOLDEN_RETRIEVER,
+                    ageYears = 3,
+                    size = DogSize.MOYEN,
+                    energy = DogEnergy.EQUILIBRE
+                ),
+                compatibilityPercentage = 92
+            )
+
+        val matchToOpen = existingMatch ?: MatchItem(
+            id = convId,
+            profile = partnerProfile,
+            matchedDate = "${request.helpType.emoji} ${request.helpType.label}",
+            hasUnread = false,
+            messages = listOf(
+                ChatMessage(
+                    id = "sitting_intro_${request.id}",
+                    sender = "THEM",
+                    text = "${request.helpType.emoji} ${request.helpType.label} (${request.dateDisplay} • ${request.sector}) : « ${request.message} »",
+                    timestamp = getCurrentTimeString()
+                )
+            )
+        )
+
+        if (existingMatch == null) {
+            _uiState.update { state ->
+                state.copy(matches = listOf(matchToOpen) + state.matches)
+            }
+        }
+
+        viewModelScope.launch {
+            repository?.ensureConversation(
+                conversationId = convId,
+                currentUserId = myUid,
+                partnerId = partnerId,
+                currentUserName = myName,
+                partnerName = request.authorName.ifBlank { "Voisin DogDate" },
+                profileId = partnerId
+            )
+        }
+        openChat(matchToOpen)
     }
 
     fun markSittingHelpFulfilled(requestId: String) {

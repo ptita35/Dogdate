@@ -555,6 +555,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onPublishSittingHelp = { type, sec, dt, msg ->
                             viewModel.publishSittingHelpRequest(type, sec, dt, msg)
                         },
+                        onContactSittingHelpAuthor = { req ->
+                            viewModel.contactSittingHelpAuthor(req)
+                            currentTab = MainNavTab.CHATS
+                        },
                         onMarkSittingHelpFulfilled = { viewModel.markSittingHelpFulfilled(it) },
                         onDeleteSittingHelp = { viewModel.deleteSittingHelpRequest(it) },
                         onPublishPetSittingOffer = { type, title, business, sec, price, avail, sizes, desc, p30, pVisit, pSit, slots ->
@@ -1194,6 +1198,11 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             initialTab = initialTab,
             userId = viewModel.getEffectiveUserId(),
             userProfile = uiState.userProfile,
+            onOpenEveningSitting = {
+                dailyToolsInitialTab = null
+                currentTab = MainNavTab.DUO_WALKS
+                selectedCommunityTab = CommunityTab.SERVICES
+            },
             onDismiss = { dailyToolsInitialTab = null }
         )
     }

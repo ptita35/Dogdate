@@ -43,7 +43,8 @@ import kotlin.math.roundToInt
 
 enum class DailyToolsTab(val label: String, val emoji: String) {
     ROUTINE("Routine & Chrono", "✅"),
-    CALCULATORS("Calculateurs Canins", "🧮")
+    CALCULATORS("Calculateurs Canins", "🧮"),
+    WELLBEING("Bien-être & Garde", "💚")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -52,6 +53,7 @@ fun DogDailyToolsHubDialog(
     initialTab: DailyToolsTab = DailyToolsTab.ROUTINE,
     userId: String,
     userProfile: UserProfileData,
+    onOpenEveningSitting: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -131,6 +133,13 @@ fun DogDailyToolsHubDialog(
                             dogName = userProfile.dogName.ifBlank { "mon chien" }
                         )
                         DailyToolsTab.CALCULATORS -> CanineCalculatorsTab(userProfile = userProfile)
+                        DailyToolsTab.WELLBEING -> WellbeingAndSittingBenefitsTab(
+                            dogName = userProfile.dogName.ifBlank { "votre animal" },
+                            onOpenEveningSitting = {
+                                onDismiss()
+                                onOpenEveningSitting()
+                            }
+                        )
                     }
                 }
             }
@@ -596,3 +605,178 @@ private fun CanineCalculatorsTab(userProfile: UserProfileData) {
         }
     }
 }
+
+@Composable
+private fun WellbeingAndSittingBenefitsTab(
+    dogName: String,
+    onOpenEveningSitting: () -> Unit
+) {
+    var checkedPrepItems by remember { mutableStateOf(setOf<String>()) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .testTag("wellbeing_sitting_tab_content"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Bannière introductive
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = DogTealContainer.copy(alpha = 0.55f)),
+            border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "🌙 Garde en soirée & Bien-être de l'animal",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp,
+                    color = DogTealDark
+                )
+                Text(
+                    text = "Sortie resto, ciné, travail tardif ou imprévu : confier ou accueillir un chien dans un cadre bienveillant protège son équilibre émotionnel et votre sérénité.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+                Button(
+                    onClick = onOpenEveningSitting,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("wellbeing_open_evening_sitting_button")
+                ) {
+                    Text("🌙 Trouver ou proposer une garde de soirée", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Section 1 : Ce que ça procure à l'animal domestique
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("animal_wellbeing_benefits_card")
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "🐾 Ce que ça procure à l'animal domestique ($dogName)",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 14.sp,
+                    color = DogTealDark
+                )
+                ExtendedDogDateData.ANIMAL_WELLBEING_BENEFITS.forEach { item ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = DogTealContainer.copy(alpha = 0.28f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Text(item.emoji, fontSize = 18.sp)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(item.title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text(item.description, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 15.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section 2 : Ce que ça vous procure
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, DogCoralPrimary.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("owner_wellbeing_benefits_card")
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "💛 Ce que ça vous procure",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 14.sp,
+                    color = DogCoralDark
+                )
+                ExtendedDogDateData.OWNER_WELLBEING_BENEFITS.forEach { item ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = DogCoralLight.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Text(item.emoji, fontSize = 18.sp)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(item.title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text(item.description, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 15.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section 3 : Checklist Sérénité avant de confier son chien
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("evening_care_checklist_card")
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "✅ Checklist Sérénité avant votre absence (${checkedPrepItems.size}/${ExtendedDogDateData.EVENING_CARE_CHECKLIST.size})",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 13.sp
+                )
+                ExtendedDogDateData.EVENING_CARE_CHECKLIST.forEach { step ->
+                    val isChecked = step in checkedPrepItems
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isChecked) Color(0xFFE8F5E9) else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, if (isChecked) Color(0xFF2E7D32) else MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                checkedPrepItems = if (isChecked) checkedPrepItems - step else checkedPrepItems + step
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = isChecked,
+                                onCheckedChange = {
+                                    checkedPrepItems = if (isChecked) checkedPrepItems - step else checkedPrepItems + step
+                                }
+                            )
+                            Text(step, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

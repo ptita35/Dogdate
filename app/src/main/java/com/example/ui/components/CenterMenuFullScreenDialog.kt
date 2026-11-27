@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,12 +22,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.MainNavTab
@@ -87,6 +93,13 @@ fun CenterMenuFullScreenDialog(
         AppLogoCatalog.LOGO_OPTIONS.find { it.id == selectedLogoId } ?: AppLogoCatalog.LOGO_OPTIONS.first()
     }
     var searchQuery by remember { mutableStateOf("") }
+    var isSommaireView by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
+    var primarySectionY by remember { mutableIntStateOf(0) }
+    var communitySectionY by remember { mutableIntStateOf(0) }
+    var toolsSectionY by remember { mutableIntStateOf(0) }
+    var prefsSectionY by remember { mutableIntStateOf(0) }
 
     val primaryActions = remember(
         currentTab,
@@ -226,7 +239,11 @@ fun CenterMenuFullScreenDialog(
                 id = "community_${tab.name}",
                 emoji = tab.emoji,
                 title = tab.label,
-                subtitle = if (isSos && hasLostDogAlert) "Alerte active !" else "Rennes Métropole",
+                subtitle = when {
+                    isSos && hasLostDogAlert -> "Alerte active !"
+                    tab == CommunityTab.SERVICES -> "Pet-Sitting, Soirées & Pros"
+                    else -> "Rennes Métropole"
+                },
                 accentColor = if (isSos && hasLostDogAlert) Color(0xFFD32F2F) else DogTealSecondary,
                 badgeText = if (isSos && hasLostDogAlert) "!" else null,
                 badgeDanger = isSos && hasLostDogAlert,
@@ -260,8 +277,8 @@ fun CenterMenuFullScreenDialog(
                     CenterMenuGridAction(
                         id = "daily_tools",
                         emoji = "✅",
-                        title = "Routine, Chrono & Calc.",
-                        subtitle = "Tâches, flair, ration, âge",
+                        title = "Routine, Bien-être & Calc.",
+                        subtitle = "Tâches, garde soirée, ration",
                         accentColor = Color(0xFF0F766E),
                         onClick = {
                             onDismiss()
@@ -444,7 +461,7 @@ fun CenterMenuFullScreenDialog(
                                 Column {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = "Menu DogDate",
+                                            text = "Menu & Sommaire",
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.Black,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -468,7 +485,7 @@ fun CenterMenuFullScreenDialog(
                                         }
                                     }
                                     Text(
-                                        text = "Tous vos accès directs, parcs et outils en un clic",
+                                        text = "Sommaire complet, parcs, gardes & outils en un clic",
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -510,15 +527,97 @@ fun CenterMenuFullScreenDialog(
                                 .fillMaxWidth()
                                 .testTag("center_menu_search_input")
                         )
+
+                        // Barre Sommaire rapide & bascule Vue Sommaire / Grille
+                        val fPrimary = filterList(primaryActions)
+                        val fCommunity = filterList(communityActions)
+                        val fTools = filterList(toolActions)
+                        val fPrefs = filterList(preferenceActions)
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("center_menu_sommaire_bar")
+                        ) {
+                            item {
+                                FilterChip(
+                                    selected = isSommaireView,
+                                    onClick = { isSommaireView = !isSommaireView },
+                                    label = {
+                                        Text(
+                                            text = if (isSommaireView) "⊞ Vue Grille" else "📑 Sommaire",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("toggle_sommaire_view_chip")
+                                )
+                            }
+                            if (fPrimary.isNotEmpty()) {
+                                item {
+                                    AssistChip(
+                                        onClick = {
+                                            coroutineScope.launch { scrollState.animateScrollTo(primarySectionY) }
+                                        },
+                                        label = { Text("1. Principal (${fPrimary.size})", fontSize = 11.sp) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("sommaire_jump_primary")
+                                    )
+                                }
+                            }
+                            if (fCommunity.isNotEmpty()) {
+                                item {
+                                    AssistChip(
+                                        onClick = {
+                                            coroutineScope.launch { scrollState.animateScrollTo(communitySectionY) }
+                                        },
+                                        label = { Text("2. Parcs & Garde (${fCommunity.size})", fontSize = 11.sp) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("sommaire_jump_community")
+                                    )
+                                }
+                            }
+                            if (fTools.isNotEmpty()) {
+                                item {
+                                    AssistChip(
+                                        onClick = {
+                                            coroutineScope.launch { scrollState.animateScrollTo(toolsSectionY) }
+                                        },
+                                        label = { Text("3. Outils (${fTools.size})", fontSize = 11.sp) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("sommaire_jump_tools")
+                                    )
+                                }
+                            }
+                            if (fPrefs.isNotEmpty()) {
+                                item {
+                                    AssistChip(
+                                        onClick = {
+                                            coroutineScope.launch { scrollState.animateScrollTo(prefsSectionY) }
+                                        },
+                                        label = { Text("4. Aide & Réglages (${fPrefs.size})", fontSize = 11.sp) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("sommaire_jump_prefs")
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                // Grille plein écran scrollable
+                // Contenu scrollable (Sommaire structuré ou Grille plein écran)
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -550,38 +649,221 @@ fun CenterMenuFullScreenDialog(
                                 )
                             }
                         }
+                    } else if (isSommaireView) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.testTag("center_menu_sommaire_list")
+                        ) {
+                            if (fPrimary.isNotEmpty()) {
+                                Box(modifier = Modifier.onGloballyPositioned { primarySectionY = it.positionInParent().y.roundToInt() }) {
+                                    CenterMenuSommaireCard(
+                                        chapterNumber = "1",
+                                        sectionTitle = "Navigation Principale",
+                                        accentColor = DogCoralPrimary,
+                                        items = fPrimary
+                                    )
+                                }
+                            }
+                            if (fCommunity.isNotEmpty()) {
+                                Box(modifier = Modifier.onGloballyPositioned { communitySectionY = it.positionInParent().y.roundToInt() }) {
+                                    CenterMenuSommaireCard(
+                                        chapterNumber = "2",
+                                        sectionTitle = "Parcs, Gardes & Communauté Rennes",
+                                        accentColor = DogTealSecondary,
+                                        items = fCommunity
+                                    )
+                                }
+                            }
+                            if (fTools.isNotEmpty()) {
+                                Box(modifier = Modifier.onGloballyPositioned { toolsSectionY = it.positionInParent().y.roundToInt() }) {
+                                    CenterMenuSommaireCard(
+                                        chapterNumber = "3",
+                                        sectionTitle = "Outils Canins & Bien-être Animal",
+                                        accentColor = Color(0xFF0F766E),
+                                        items = fTools
+                                    )
+                                }
+                            }
+                            if (fPrefs.isNotEmpty()) {
+                                Box(modifier = Modifier.onGloballyPositioned { prefsSectionY = it.positionInParent().y.roundToInt() }) {
+                                    CenterMenuSommaireCard(
+                                        chapterNumber = "4",
+                                        sectionTitle = "Personnalisation, Bêta & Aide",
+                                        accentColor = DogCoralDark,
+                                        items = fPrefs
+                                    )
+                                }
+                            }
+                        }
                     } else {
+                        // Mini sommaire replié / carte d'index rapide en haut de la vue grille
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { isSommaireView = true }
+                                .testTag("center_menu_sommaire_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "📑 Sommaire complet de l'application",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "4 chapitres • ${fPrimary.size + fCommunity.size + fTools.size + fPrefs.size} rubriques (touchez pour afficher la liste)",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = "Voir 📑",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogCoralPrimary
+                                )
+                            }
+                        }
+
                         if (fPrimary.isNotEmpty()) {
-                            CenterMenuSectionGrid(
-                                sectionTitle = "⚡ NAVIGATION PRINCIPALE",
-                                sectionColor = DogCoralPrimary,
-                                items = fPrimary
-                            )
+                            Box(modifier = Modifier.onGloballyPositioned { primarySectionY = it.positionInParent().y.roundToInt() }) {
+                                CenterMenuSectionGrid(
+                                    sectionTitle = "1. ⚡ NAVIGATION PRINCIPALE",
+                                    sectionColor = DogCoralPrimary,
+                                    items = fPrimary
+                                )
+                            }
                         }
                         if (fCommunity.isNotEmpty()) {
-                            CenterMenuSectionGrid(
-                                sectionTitle = "🌳 PARCS & COMMUNAUTÉ RENNES",
-                                sectionColor = DogTealSecondary,
-                                items = fCommunity
-                            )
+                            Box(modifier = Modifier.onGloballyPositioned { communitySectionY = it.positionInParent().y.roundToInt() }) {
+                                CenterMenuSectionGrid(
+                                    sectionTitle = "2. 🌳 PARCS, GARDE & COMMUNAUTÉ RENNES",
+                                    sectionColor = DogTealSecondary,
+                                    items = fCommunity
+                                )
+                            }
                         }
                         if (fTools.isNotEmpty()) {
-                            CenterMenuSectionGrid(
-                                sectionTitle = "🛠️ OUTILS CANINS & VIE QUOTIDIENNE",
-                                sectionColor = Color(0xFF0F766E),
-                                items = fTools
-                            )
+                            Box(modifier = Modifier.onGloballyPositioned { toolsSectionY = it.positionInParent().y.roundToInt() }) {
+                                CenterMenuSectionGrid(
+                                    sectionTitle = "3. 🛠️ OUTILS CANINS & BIEN-ÊTRE",
+                                    sectionColor = Color(0xFF0F766E),
+                                    items = fTools
+                                )
+                            }
                         }
                         if (fPrefs.isNotEmpty()) {
-                            CenterMenuSectionGrid(
-                                sectionTitle = "🎨 PERSONNALISATION & AIDE",
-                                sectionColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                items = fPrefs
-                            )
+                            Box(modifier = Modifier.onGloballyPositioned { prefsSectionY = it.positionInParent().y.roundToInt() }) {
+                                CenterMenuSectionGrid(
+                                    sectionTitle = "4. 🎨 PERSONNALISATION & AIDE",
+                                    sectionColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    items = fPrefs
+                                )
+                            }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CenterMenuSommaireCard(
+    chapterNumber: String,
+    sectionTitle: String,
+    accentColor: Color,
+    items: List<CenterMenuGridAction>
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(shape = CircleShape, color = accentColor, modifier = Modifier.size(24.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(chapterNumber, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Text(
+                    text = sectionTitle,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black,
+                    color = accentColor
+                )
+            }
+            HorizontalDivider(color = accentColor.copy(alpha = 0.16f))
+            items.forEachIndexed { idx, action ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (action.isActive) accentColor.copy(alpha = 0.12f) else Color.Transparent)
+                        .clickable(onClick = action.onClick)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                        .testTag("sommaire_row_${action.id}"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "$chapterNumber.${idx + 1}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor
+                        )
+                        Text(action.emoji, fontSize = 16.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = action.title,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = action.subtitle,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (action.badgeText != null) {
+                        Badge(
+                            containerColor = if (action.badgeDanger) Color(0xFFD32F2F) else accentColor,
+                            contentColor = Color.White
+                        ) {
+                            Text(action.badgeText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else if (action.isActive) {
+                        Text("Actif ✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                    } else {
+                        Text("→", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }

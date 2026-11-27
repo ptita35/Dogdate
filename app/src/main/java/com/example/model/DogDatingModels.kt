@@ -1112,6 +1112,7 @@ data class VetEmergencyClinic(
 // ==========================================
 enum class DogHelpType(val label: String, val emoji: String, val colorHex: Long) {
     DEPANNAGE_BALADE("Dépanne-Balade", "🦮", 0xFF2E7D32),
+    GARDE_SOIREE("Garde soirée / Absence", "🌙", 0xFF3949AB),
     GARDE_JOURNEE("Garde d'une journée", "🏡", 0xFF1976D2),
     WEEKEND_VACANCES("Week-end / Vacances", "🏕️", 0xFFFF9800),
     PROPOSITION_AIDE("Je propose mon aide", "🤝", 0xFF6A1B9A)
@@ -1149,11 +1150,27 @@ data class DogProfessional(
 
 enum class PetSittingServiceType(val label: String, val emoji: String, val colorHex: Long) {
     GARDE_DOMICILE("Garde à domicile", "🏡", 0xFF1976D2),
+    GARDE_SOIREE("Garde soirée / Absence", "🌙", 0xFF3949AB),
     VISITE_DOMICILE("Visite à domicile", "🔑", 0xFF00897B),
     PROMENADE_PRO("Promenade / Dog-walking", "🦮", 0xFF2E7D32),
     PENSION_FAMILIALE("Pension familiale", "🛏️", 0xFFFF9800),
     GARDE_JOURNEE("Garderie de jour", "☀️", 0xFF8E24AA)
 }
+
+data class SittingOccasionPreset(
+    val id: String,
+    val label: String,
+    val emoji: String,
+    val defaultSchedule: String,
+    val tip: String
+)
+
+data class WellbeingBenefitItem(
+    val id: String,
+    val emoji: String,
+    val title: String,
+    val description: String
+)
 
 data class PetSittingOffer(
     val id: String = java.util.UUID.randomUUID().toString(),

@@ -484,6 +484,7 @@ object ExtendedDogDateData {
             digits ?: when (appt.serviceType) {
                 PetSittingServiceType.PROMENADE_PRO -> 15
                 PetSittingServiceType.VISITE_DOMICILE -> 18
+                PetSittingServiceType.GARDE_SOIREE -> 25
                 PetSittingServiceType.GARDE_DOMICILE -> 32
                 PetSittingServiceType.GARDE_JOURNEE -> 28
                 PetSittingServiceType.PENSION_FAMILIALE -> 35
@@ -493,6 +494,7 @@ object ExtendedDogDateData {
             when (appt.serviceType) {
                 PetSittingServiceType.PROMENADE_PRO -> 0.75
                 PetSittingServiceType.VISITE_DOMICILE -> 0.5
+                PetSittingServiceType.GARDE_SOIREE -> 3.5
                 PetSittingServiceType.GARDE_DOMICILE -> 4.0
                 PetSittingServiceType.GARDE_JOURNEE -> 6.0
                 PetSittingServiceType.PENSION_FAMILIALE -> 8.0
@@ -517,4 +519,108 @@ object ExtendedDogDateData {
             append("\nTOTAL ($businessName);Terminés=${summary.completedCount};Heures=${summary.estimatedHours}h;CA Estimé=${summary.estimatedRevenueEur}€\n")
         }
     }
+
+    // ============================================================
+    // 6. GARDE EN SOIRÉE / ABSENCES & BIEN-ÊTRE ANIMAL
+    // ============================================================
+    val EVENING_SITTING_OCCASIONS: List<SittingOccasionPreset> = listOf(
+        SittingOccasionPreset(
+            id = "soiree_resto",
+            label = "Soirée / Resto",
+            emoji = "🍽️",
+            defaultSchedule = "Ce soir 19h30 - 00h30",
+            tip = "Sortie hygiénique vers 22h et repas du soir respecté à l'heure habituelle."
+        ),
+        SittingOccasionPreset(
+            id = "cine_concert",
+            label = "Ciné / Concert",
+            emoji = "🎬",
+            defaultSchedule = "Vendredi 20h00 - 23h45",
+            tip = "Présence rassurante au calme pendant que vous profitez de votre sortie."
+        ),
+        SittingOccasionPreset(
+            id = "travail_rdv",
+            label = "Travail / RDV",
+            emoji = "💼",
+            defaultSchedule = "Demain 17h30 - 21h30",
+            tip = "Idéal en cas de réunion tardive, déplacement pro ou rendez-vous médical."
+        ),
+        SittingOccasionPreset(
+            id = "imprevu_urgence",
+            label = "Imprévu / Urgence",
+            emoji = "⚡",
+            defaultSchedule = "Dès que possible (2h à 4h)",
+            tip = "Relais rapide entre voisins de confiance ou pet-sitters disponibles."
+        ),
+        SittingOccasionPreset(
+            id = "nuit_tardive",
+            label = "Nuit / Retour tardif",
+            emoji = "🌙",
+            defaultSchedule = "Soirée + Nuit jusqu'à demain matin",
+            tip = "Sommeil paisible avec panier habituel, dernière balade tardive et sortie matinale."
+        )
+    )
+
+    val ANIMAL_WELLBEING_BENEFITS: List<WellbeingBenefitItem> = listOf(
+        WellbeingBenefitItem(
+            id = "pet_no_loneliness",
+            emoji = "💛",
+            title = "Zéro solitude ni anxiété de séparation",
+            description = "Votre chien évite les aboiements, le stress ou l'ennui liés aux longues heures seul le soir."
+        ),
+        WellbeingBenefitItem(
+            id = "pet_routine",
+            emoji = "⏰",
+            title = "Routine alimentaire & sortie tardive préservées",
+            description = "Repas servis à l'heure, eau fraîche renouvelée et dernière promenade hygiénique respectée."
+        ),
+        WellbeingBenefitItem(
+            id = "pet_comfort",
+            emoji = "🛋️",
+            title = "Présence apaisante, câlins & sécurité affective",
+            description = "À votre domicile ou dans un foyer calme, l'animal garde ses repères olfactifs et reste détendu."
+        ),
+        WellbeingBenefitItem(
+            id = "pet_enrichment",
+            emoji = "🧩",
+            title = "Stimulation douce & socialisation choisie",
+            description = "Jeux de flair, mastication ou balade tranquille selon son âge, son énergie et son ruban jaune."
+        )
+    )
+
+    val OWNER_WELLBEING_BENEFITS: List<WellbeingBenefitItem> = listOf(
+        WellbeingBenefitItem(
+            id = "owner_guilt_free",
+            emoji = "🌿",
+            title = "Profiter de vos soirées sans culpabilité",
+            description = "Restaurant, ciné, concert ou soirée entre amis sans garder les yeux rivés sur l'horloge."
+        ),
+        WellbeingBenefitItem(
+            id = "owner_peace_of_mind",
+            emoji = "🛡️",
+            title = "Sérénité totale & nouvelles en direct",
+            description = "Messages, photos rassurantes et accès au Passeport de garde (véto, allergies, habitudes)."
+        ),
+        WellbeingBenefitItem(
+            id = "owner_unexpected_ready",
+            emoji = "⚡",
+            title = "Réactivité en cas d'imprévu ou d'horaire tardif",
+            description = "Une solution locale fiable à Rennes même pour un déplacement, une garde ou un retard."
+        ),
+        WellbeingBenefitItem(
+            id = "helper_shared_joy",
+            emoji = "🤝",
+            title = "Complicité canine & entraide de quartier",
+            description = "Pour ceux qui proposent de garder : moments de tendresse, balade joyeuse et solidarité locale."
+        )
+    )
+
+    val EVENING_CARE_CHECKLIST: List<String> = listOf(
+        "Laisser la ration du soir dosée & de l'eau fraîche 🥣",
+        "Partager le Passeport Santé (véto, allergies, traitement) 🪪",
+        "Préparer laisse, harnais, jouet doudou & sacs 🦮",
+        "Préciser le niveau de sociabilité (Ruban Jaune) & ordres connus 🎗️",
+        "Confirmer l'heure estimée de retour & un contact d'urgence 📞"
+    )
 }
+

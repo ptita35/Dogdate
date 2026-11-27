@@ -1056,6 +1056,19 @@ fun BookPetSittingDialog(
                 )
                 OutlinedTextField(value = dogName, onValueChange = { dogName = it }, label = { Text("Nom de votre chien *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = dogBreed, onValueChange = { dogBreed = it }, label = { Text("Race") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Absence ou occasion rapide :", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(com.example.data.ExtendedDogDateData.EVENING_SITTING_OCCASIONS) { occ ->
+                        FilterChip(
+                            selected = timeSlot == occ.defaultSchedule,
+                            onClick = {
+                                timeSlot = occ.defaultSchedule
+                                if (notes.isBlank()) notes = "${occ.emoji} ${occ.label} — ${occ.tip}"
+                            },
+                            label = { Text("${occ.emoji} ${occ.label}", fontSize = 10.sp) }
+                        )
+                    }
+                }
                 OutlinedTextField(value = dateDisplay, onValueChange = { dateDisplay = it }, label = { Text("Date souhaitée") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (offer.availableTimeSlots.isNotEmpty()) {
                     Text("Créneaux proposés par le Pro :", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)

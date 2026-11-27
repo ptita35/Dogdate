@@ -18,7 +18,9 @@
 
 ---
 
-## 📱 Prérequis pour installer DogDate sur Android
+## 📱 Télécharger et installer DogDate sur Android
+
+👉 **[Télécharger l'application Android (DogDate.apk)](apk/DogDate.apk)**
 
 Pour installer et utiliser l'application sur votre téléphone ou tablette Android, il vous faut simplement :
 
@@ -28,7 +30,7 @@ Pour installer et utiliser l'application sur votre téléphone ou tablette Andro
 4. **L'autorisation d'installation d'APK** (uniquement si vous installez le fichier `.apk` en dehors du Play Store) : lorsque Android vous le demande à l'ouverture du fichier, acceptez *« Autoriser les applications de cette source »*.
 
 ### Comment installer sur votre Android
-1. Téléchargez le fichier d'installation (`.apk`) sur votre téléphone Android.
+1. Téléchargez le fichier [`DogDate.apk`](apk/DogDate.apk) directement depuis ce dépôt GitHub sur votre téléphone Android.
 2. Touchez le fichier téléchargé depuis vos notifications ou l'application *Fichiers*.
 3. Validez l'installation puis ouvrez **DogDate** 🐾.
 4. Après la création de votre compte, l'application vous proposera d'activer les **notifications** et la **localisation** (facultatif) pour profiter pleinement des messages et de la carte des parcs.

@@ -28,6 +28,7 @@ import com.example.ui.theme.DogTealSecondary
 fun CreatePetSittingOfferDialog(
     defaultBusinessName: String,
     defaultSector: String,
+    initialServiceType: PetSittingServiceType = PetSittingServiceType.GARDE_DOMICILE,
     onDismiss: () -> Unit,
     onPublish: (
         serviceType: PetSittingServiceType,
@@ -45,19 +46,40 @@ fun CreatePetSittingOfferDialog(
     ) -> Unit
 ) {
     val context = LocalContext.current
-    var serviceType by remember { mutableStateOf(PetSittingServiceType.GARDE_DOMICILE) }
+    var serviceType by remember(initialServiceType) { mutableStateOf(initialServiceType) }
     var businessName by remember { mutableStateOf(defaultBusinessName) }
     var title by remember { mutableStateOf("") }
     var sector by remember { mutableStateOf(defaultSector.ifBlank { "Rennes (Centre / Thabor)" }) }
-    var priceDisplay by remember { mutableStateOf("22 € / jour") }
+    var priceDisplay by remember(initialServiceType) {
+        mutableStateOf(if (initialServiceType == PetSittingServiceType.GARDE_SOIREE) "25 € / soirée" else "22 € / jour")
+    }
     var priceWalk30Min by remember { mutableStateOf("12 €") }
     var priceHomeVisit by remember { mutableStateOf("15 €") }
     var priceHomeSitting by remember { mutableStateOf("28 €") }
-    var availabilityDisplay by remember { mutableStateOf("Semaine & Week-end") }
-    var selectedTimeSlots by remember { mutableStateOf(setOf("Matin (8h-12h)", "Après-midi (14h-18h)", "Week-end")) }
+    var availabilityDisplay by remember(initialServiceType) {
+        mutableStateOf(if (initialServiceType == PetSittingServiceType.GARDE_SOIREE) "Soirées, week-ends & imprévus" else "Semaine & Week-end")
+    }
+    var selectedTimeSlots by remember(initialServiceType) {
+        mutableStateOf(
+            if (initialServiceType == PetSittingServiceType.GARDE_SOIREE) {
+                setOf("Soirée (18h-22h)", "Soirée tardive (20h-01h)", "Imprévu / Sortie resto")
+            } else {
+                setOf("Matin (8h-12h)", "Après-midi (14h-18h)", "Week-end")
+            }
+        )
+    }
     var selectedSizes by remember { mutableStateOf(setOf("Petit", "Moyen", "Grand")) }
     var description by remember { mutableStateOf("") }
-    val slotOptions = listOf("Matin (8h-12h)", "Midi (12h-14h)", "Après-midi (14h-18h)", "Soirée (18h-21h)", "Week-end")
+    val slotOptions = listOf(
+        "Matin (8h-12h)",
+        "Midi (12h-14h)",
+        "Après-midi (14h-18h)",
+        "Soirée (18h-22h)",
+        "Soirée tardive (20h-01h)",
+        "Nuit / Retour tardif",
+        "Imprévu / Sortie resto",
+        "Week-end"
+    )
 
     val rennesSectors = listOf(
         "Rennes (Centre / Thabor)",

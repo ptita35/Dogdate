@@ -406,4 +406,29 @@ class ExampleUnitTest {
     assertEquals(14, day14)
     assertEquals(0, remEnd)
   }
+
+  @Test
+  fun `evening sitting enums, revenue calculation, and wellbeing datasets are properly configured`() {
+    assertTrue(com.example.model.DogHelpType.entries.contains(com.example.model.DogHelpType.GARDE_SOIREE))
+    assertTrue(PetSittingServiceType.entries.contains(PetSittingServiceType.GARDE_SOIREE))
+
+    val eveningAppt = ProAppointment(
+      clientName = "Nadia",
+      dogName = "Luna",
+      serviceType = PetSittingServiceType.GARDE_SOIREE,
+      dateDisplay = "27/11/2026",
+      timeSlot = "19h30-23h30",
+      priceLabel = "",
+      status = ProAppointmentStatus.TERMINE
+    )
+    val summary = ExtendedDogDateData.computeProRevenueSummary(listOf(eveningAppt))
+    assertEquals(1, summary.completedCount)
+    assertEquals(25, summary.estimatedRevenueEur)
+    assertEquals(3.5, summary.estimatedHours, 0.01)
+
+    assertTrue(ExtendedDogDateData.EVENING_SITTING_OCCASIONS.size >= 4)
+    assertTrue(ExtendedDogDateData.ANIMAL_WELLBEING_BENEFITS.size >= 3)
+    assertTrue(ExtendedDogDateData.OWNER_WELLBEING_BENEFITS.size >= 3)
+    assertTrue(ExtendedDogDateData.EVENING_CARE_CHECKLIST.size >= 4)
+  }
 }

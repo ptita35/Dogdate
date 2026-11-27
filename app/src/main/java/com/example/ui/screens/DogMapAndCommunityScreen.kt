@@ -42,6 +42,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.data.DogDatingData
+import com.example.data.ExtendedDogDateData
 import com.example.location.GoogleMapsHelper
 import com.example.location.LocationHelper
 import com.example.model.*
@@ -127,6 +128,7 @@ fun DogMapAndCommunityScreen(
     dogProfessionals: List<DogProfessional> = emptyList(),
     vetEmergencies: List<VetEmergencyClinic> = DogDatingData.RENNES_VET_EMERGENCIES,
     onPublishSittingHelp: (DogHelpType, String, String, String) -> Unit = { _, _, _, _ -> },
+    onContactSittingHelpAuthor: (DogSittingHelpRequest) -> Unit = {},
     onMarkSittingHelpFulfilled: (String) -> Unit = {},
     onDeleteSittingHelp: (String) -> Unit = {},
     onPublishPetSittingOffer: (PetSittingServiceType, String, String, String, String, String, List<String>, String, String, String, String, List<String>) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
@@ -206,7 +208,9 @@ fun DogMapAndCommunityScreen(
     var isAddWalkLogOpen by remember { mutableStateOf(false) }
     var walkLogToEditReview by remember { mutableStateOf<WalkLogEntry?>(null) }
     var isCreateSittingHelpOpen by remember { mutableStateOf(false) }
+    var sittingHelpInitialType by remember { mutableStateOf(DogHelpType.DEPANNAGE_BALADE) }
     var isCreatePetSittingOfferOpen by remember { mutableStateOf(false) }
+    var petSittingOfferInitialType by remember { mutableStateOf(PetSittingServiceType.GARDE_DOMICILE) }
     var isPawExplainerOpen by remember { mutableStateOf(false) }
     var isVetEmergenciesOpen by remember { mutableStateOf(false) }
     var isSosPoisonDialogOpen by remember { mutableStateOf(false) }
@@ -377,6 +381,7 @@ fun DogMapAndCommunityScreen(
                     ServicesAndCommunityHelpContent(
                         petSittingOffers = petSittingOffers,
                         sittingRequests = dogSittingRequests,
+                        coWalkRequests = coWalkRequests,
                         professionals = dogProfessionals,
                         liveSittingReports = liveSittingReports,
                         proAppointments = proAppointments,
@@ -395,8 +400,9 @@ fun DogMapAndCommunityScreen(
                         isProAccount = userProfile.isProAccount,
                         isSupervisor = userProfile.isAdmin && com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(),
                         proBusinessName = userProfile.proBusinessName,
-                        onOpenCreatePetSittingOffer = {
+                        onOpenCreatePetSittingOffer = { initialSvc ->
                             if (userProfile.isProAccount) {
+                                petSittingOfferInitialType = initialSvc
                                 isCreatePetSittingOfferOpen = true
                             } else {
                                 Toast.makeText(
@@ -411,10 +417,14 @@ fun DogMapAndCommunityScreen(
                         onToggleOfferActive = onTogglePetSittingOfferActive,
                         onDeleteOffer = onDeletePetSittingOffer,
                         onContactPetSitter = onContactPetSitter,
+                        onContactSittingHelpAuthor = onContactSittingHelpAuthor,
                         onBookPetSitting = onBookPetSitting,
                         onSubmitVerifiedProReview = onSubmitVerifiedProReview,
                         onActivateProAccount = onActivateProAccount,
-                        onOpenCreateRequest = { isCreateSittingHelpOpen = true },
+                        onOpenCreateRequest = { initialHelp ->
+                            sittingHelpInitialType = initialHelp
+                            isCreateSittingHelpOpen = true
+                        },
                         onMarkFulfilled = onMarkSittingHelpFulfilled,
                         onDeleteRequest = onDeleteSittingHelp
                     )
@@ -546,10 +556,11 @@ fun DogMapAndCommunityScreen(
         )
     }
 
-    // Modal 9: Demande d'entraide / dépanne-balade
+    // Modal 9: Demande d'entraide / garde soirée / proposition de garde
     if (isCreateSittingHelpOpen) {
         CreateSittingHelpDialog(
             userDogName = userProfile.dogName.ifBlank { "Mon chien" },
+            initialType = sittingHelpInitialType,
             onDismiss = { isCreateSittingHelpOpen = false },
             onCreate = { type, sec, dt, msg ->
                 onPublishSittingHelp(type, sec, dt, msg)
@@ -563,6 +574,7 @@ fun DogMapAndCommunityScreen(
         com.example.ui.components.CreatePetSittingOfferDialog(
             defaultBusinessName = userProfile.proBusinessName.ifBlank { "${userProfile.firstName} Pet-Sitting" },
             defaultSector = userProfile.locality,
+            initialServiceType = petSittingOfferInitialType,
             onDismiss = { isCreatePetSittingOfferOpen = false },
             onPublish = { type, title, business, sec, price, avail, sizes, desc, p30, pVisit, pSit, slots ->
                 onPublishPetSittingOffer(type, title, business, sec, price, avail, sizes, desc, p30, pVisit, pSit, slots)
@@ -4680,6 +4692,7 @@ private fun CanineWeatherCard(
 private fun ServicesAndCommunityHelpContent(
     petSittingOffers: List<PetSittingOffer>,
     sittingRequests: List<DogSittingHelpRequest>,
+    coWalkRequests: List<NeighborhoodCoWalkRequest> = emptyList(),
     professionals: List<DogProfessional>,
     liveSittingReports: List<LiveSittingReport> = emptyList(),
     proAppointments: List<ProAppointment> = emptyList(),
@@ -4691,26 +4704,28 @@ private fun ServicesAndCommunityHelpContent(
     isProAccount: Boolean,
     isSupervisor: Boolean = false,
     proBusinessName: String,
-    onOpenCreatePetSittingOffer: () -> Unit,
+    onOpenCreatePetSittingOffer: (PetSittingServiceType) -> Unit,
     onOpenPublishSittingReport: () -> Unit = {},
     onOpenAddPro: () -> Unit = {},
     onToggleOfferActive: (String, Boolean) -> Unit,
     onDeleteOffer: (String) -> Unit,
     onContactPetSitter: (PetSittingOffer) -> Unit,
+    onContactSittingHelpAuthor: (DogSittingHelpRequest) -> Unit = {},
     onBookPetSitting: (PetSittingOffer, String, String, String, String, String, Boolean, Boolean) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onSubmitVerifiedProReview: (appointmentId: String, proId: String, stars: Int, comment: String) -> Unit = { _, _, _, _ -> },
     onActivateProAccount: () -> Unit,
-    onOpenCreateRequest: () -> Unit,
+    onOpenCreateRequest: (DogHelpType) -> Unit,
     onMarkFulfilled: (String) -> Unit,
     onDeleteRequest: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var subTab by remember { mutableStateOf(0) } // 0: Pet-Sitting Pro, 1: Entraide, 2: Pros Canins
+    var subTab by remember { mutableStateOf(0) } // 0: Pet-Sitting Pro, 1: Entraide & Gardes, 2: Pros Canins
     var petSitFilter by remember { mutableStateOf<PetSittingServiceType?>(null) }
     var helpFilter by remember { mutableStateOf<DogHelpType?>(null) }
     var proCategoryFilter by remember { mutableStateOf<String?>(null) }
     var offerToBook by remember { mutableStateOf<PetSittingOffer?>(null) }
     var appointmentToReview by remember { mutableStateOf<ProAppointment?>(null) }
+    var isWellbeingExpanded by remember { mutableStateOf(true) }
 
     val visibleOffers = remember(petSitFilter, petSittingOffers, currentUserId) {
         petSittingOffers.filter { offer ->
@@ -4720,9 +4735,43 @@ private fun ServicesAndCommunityHelpContent(
         }
     }
 
-    val filteredRequests = remember(helpFilter, sittingRequests) {
-        if (helpFilter != null) sittingRequests.filter { it.helpType == helpFilter }
-        else sittingRequests
+    val mergedRequests = remember(sittingRequests, coWalkRequests) {
+        val existingIds = sittingRequests.map { it.id }.toSet()
+        val remoteSittingRequests = coWalkRequests
+            .filter { cw -> cw.id !in existingIds }
+            .map { cw ->
+                val resolvedType = when {
+                    cw.reasonBadge.contains("soirée", ignoreCase = true) ||
+                        cw.reasonBadge.contains("Absence", ignoreCase = true) ||
+                        cw.reasonBadge.contains("🌙") -> DogHelpType.GARDE_SOIREE
+                    cw.reasonBadge.contains("propose", ignoreCase = true) ||
+                        cw.reasonBadge.contains("🤝") -> DogHelpType.PROPOSITION_AIDE
+                    cw.reasonBadge.contains("journée", ignoreCase = true) -> DogHelpType.GARDE_JOURNEE
+                    cw.reasonBadge.contains("Week-end", ignoreCase = true) ||
+                        cw.reasonBadge.contains("Vacances", ignoreCase = true) -> DogHelpType.WEEKEND_VACANCES
+                    else -> DogHelpType.DEPANNAGE_BALADE
+                }
+                DogSittingHelpRequest(
+                    id = cw.id,
+                    authorId = cw.requesterId,
+                    authorName = cw.requesterName,
+                    authorPhone = "",
+                    dogName = cw.dogName,
+                    dogBreed = cw.dogBreed,
+                    helpType = resolvedType,
+                    sector = cw.sector,
+                    dateDisplay = cw.scheduleText,
+                    message = cw.notes,
+                    isFulfilled = cw.isMatched,
+                    createdAt = cw.createdAt
+                )
+            }
+        (sittingRequests + remoteSittingRequests).sortedByDescending { it.createdAt }
+    }
+
+    val filteredRequests = remember(helpFilter, mergedRequests) {
+        if (helpFilter != null) mergedRequests.filter { it.helpType == helpFilter }
+        else mergedRequests
     }
 
     val categories = listOf("Tous", "Éducateurs", "Toiletteurs", "Ostéos", "Pensions")
@@ -4856,7 +4905,7 @@ private fun ServicesAndCommunityHelpContent(
 
                         if (isProAccount) {
                             Button(
-                                onClick = onOpenCreatePetSittingOffer,
+                                onClick = { onOpenCreatePetSittingOffer(PetSittingServiceType.GARDE_DOMICILE) },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFF0F766E),
@@ -4864,9 +4913,21 @@ private fun ServicesAndCommunityHelpContent(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .testTag("open_create_petsit_offer_button")
                             ) {
                                 Text("Proposer un service de Pet-Sitting ➕", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { onOpenCreatePetSittingOffer(PetSittingServiceType.GARDE_SOIREE) },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFF3949AB)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("open_create_evening_petsit_offer_button")
+                            ) {
+                                Text("🌙 Proposer une garde de soirée / absence", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3949AB))
                             }
                             OutlinedButton(
                                 onClick = onOpenPublishSittingReport,
@@ -4874,17 +4935,46 @@ private fun ServicesAndCommunityHelpContent(
                                 border = BorderStroke(1.dp, Color(0xFF0F766E)),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .testTag("open_live_sitting_report_button")
                             ) {
                                 Text("📋 Envoyer un rapport de garde en direct", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F766E))
                             }
                         } else if (!isSupervisor) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { onOpenCreateRequest(DogHelpType.GARDE_SOIREE) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3949AB)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("petsit_request_evening_button")
+                                ) {
+                                    Text("🌙 Garde soirée", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = { onOpenCreateRequest(DogHelpType.PROPOSITION_AIDE) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF0F766E)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("petsit_offer_neighbor_sitting_button")
+                                ) {
+                                    Text("🤝 Garder un chien", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F766E))
+                                }
+                            }
                             OutlinedButton(
                                 onClick = onActivateProAccount,
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, Color(0xFF0F766E)),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .testTag("switch_to_pro_prompt_button")
                             ) {
                                 Text(
@@ -4897,6 +4987,14 @@ private fun ServicesAndCommunityHelpContent(
                         }
                     }
                 }
+            }
+
+            // Carte Bien-être de l'animal & ce que ça vous procure
+            item {
+                SittingWellbeingBenefitsCard(
+                    expanded = isWellbeingExpanded,
+                    onToggleExpand = { isWellbeingExpanded = !isWellbeingExpanded }
+                )
             }
 
             // Filtres par type de service pet-sitting
@@ -5305,45 +5403,65 @@ private fun ServicesAndCommunityHelpContent(
             }
         } else if (subTab == 1) {
             // ==========================================
-            // SOUS-ONGLET 1 : ENTRAIDE & GARDES
+            // SOUS-ONGLET 1 : GARDE SOIRÉES, ABSENCES & ENTRAIDE
             // ==========================================
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = DogCoralLight.copy(alpha = 0.4f)),
-                    border = BorderStroke(1.dp, DogCoralPrimary.copy(alpha = 0.3f)),
+                    border = BorderStroke(1.dp, DogCoralPrimary.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "🌙 Garde de chien en soirée, absences & entraide",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = DogCoralDark
+                        )
+                        Text(
+                            text = "Resto, ciné, concert, travail tardif ou imprévu : demandez une garde bienveillante ou proposez de garder le chien d'un voisin rennais.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 15.sp
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Entraide Canine de Quartier",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = DogCoralDark
-                                )
-                                Text(
-                                    text = "Dépanne-balade, garde d'une après-midi ou week-end entre maîtres rennais de confiance.",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
                             Button(
-                                onClick = onOpenCreateRequest,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary)
+                                onClick = { onOpenCreateRequest(DogHelpType.GARDE_SOIREE) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3949AB)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("entraide_request_evening_sitting_button")
                             ) {
-                                Text("Publier ➕", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("🌙 Demander garde", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = { onOpenCreateRequest(DogHelpType.PROPOSITION_AIDE) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("entraide_offer_dog_sitting_button")
+                            ) {
+                                Text("🤝 Proposer de garder", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
+            }
+
+            // Carte Bien-être de l'animal & ce que ça vous procure
+            item {
+                SittingWellbeingBenefitsCard(
+                    expanded = isWellbeingExpanded,
+                    onToggleExpand = { isWellbeingExpanded = !isWellbeingExpanded }
+                )
             }
 
             // Filtres par type d'entraide
@@ -5353,7 +5471,7 @@ private fun ServicesAndCommunityHelpContent(
                         FilterChip(
                             selected = helpFilter == null,
                             onClick = { helpFilter = null },
-                            label = { Text("Toutes les demandes (${sittingRequests.size})", fontSize = 11.sp) }
+                            label = { Text("Toutes (${mergedRequests.size})", fontSize = 11.sp) }
                         )
                     }
                     items(DogHelpType.entries) { type ->
@@ -5366,30 +5484,46 @@ private fun ServicesAndCommunityHelpContent(
                 }
             }
 
-            // Liste des demandes
+            // Liste des demandes & propositions
             if (filteredRequests.isEmpty()) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 30.dp),
-                        contentAlignment = Alignment.Center
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "Aucune annonce dans cette catégorie pour le moment. Soyez le premier à publier !",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("🌙🐾", fontSize = 30.sp)
+                            Text(
+                                text = "Aucune annonce dans cette catégorie pour le moment",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                text = "Publiez une demande de garde pour votre soirée ou proposez votre aide aux propriétaires du quartier !",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             } else {
-                items(filteredRequests) { req ->
+                items(filteredRequests, key = { it.id }) { req ->
                     val isMyRequest = req.authorId == currentUserId
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, Color(req.helpType.colorHex).copy(alpha = 0.25f)),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sitting_help_card_${req.id}")
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
@@ -5433,10 +5567,14 @@ private fun ServicesAndCommunityHelpContent(
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("🐕", fontSize = 14.sp)
+                                Text(if (req.helpType == DogHelpType.PROPOSITION_AIDE) "🤝" else "🐕", fontSize = 14.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "${req.dogName} (${req.dogBreed}) • Maître : ${req.authorName}",
+                                    text = if (req.helpType == DogHelpType.PROPOSITION_AIDE) {
+                                        "Proposé par ${req.authorName} • ${req.dogName}"
+                                    } else {
+                                        "${req.dogName} (${req.dogBreed}) • Maître : ${req.authorName}"
+                                    },
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
@@ -5466,7 +5604,10 @@ private fun ServicesAndCommunityHelpContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (isMyRequest) {
-                                    TextButton(onClick = { onDeleteRequest(req.id) }) {
+                                    TextButton(
+                                        onClick = { onDeleteRequest(req.id) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
                                         Text("Supprimer", fontSize = 11.sp, color = Color(0xFFC62828))
                                     }
                                     if (!req.isFulfilled) {
@@ -5474,34 +5615,52 @@ private fun ServicesAndCommunityHelpContent(
                                             onClick = { onMarkFulfilled(req.id) },
                                             shape = RoundedCornerShape(10.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                                            modifier = Modifier.height(34.dp)
+                                            modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
                                             Text("Marquer comme trouvé ✓", fontSize = 11.sp)
                                         }
                                     }
                                 } else {
-                                    Button(
-                                        onClick = {
-                                            if (req.authorPhone.isNotBlank()) {
-                                                try {
-                                                    val intent = Intent(Intent.ACTION_DIAL).apply {
-                                                        data = Uri.parse("tel:${req.authorPhone}")
-                                                    }
-                                                    context.startActivity(intent)
-                                                } catch (e: Exception) {
-                                                    Toast.makeText(context, "Contact : ${req.authorPhone}", Toast.LENGTH_SHORT).show()
-                                                }
-                                            } else {
-                                                Toast.makeText(context, "Contactez ${req.authorName} via le chat DogDate", Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                                        modifier = Modifier.height(34.dp)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Répondre / Aider", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        if (req.authorPhone.isNotBlank()) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    try {
+                                                        val intent = Intent(Intent.ACTION_DIAL).apply {
+                                                            data = Uri.parse("tel:${req.authorPhone}")
+                                                        }
+                                                        context.startActivity(intent)
+                                                    } catch (_: Exception) {
+                                                        Toast.makeText(context, "Contact : ${req.authorPhone}", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.heightIn(min = 48.dp)
+                                            ) {
+                                                Icon(Icons.Default.Phone, contentDescription = "Appeler", modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Appeler", fontSize = 11.sp)
+                                            }
+                                        }
+                                        Button(
+                                            onClick = { onContactSittingHelpAuthor(req) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("contact_sitting_help_${req.id}")
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = if (req.helpType == DogHelpType.PROPOSITION_AIDE) "Réserver / Écrire 💬" else "Proposer mon aide 💬",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -5731,3 +5890,101 @@ private fun ServicesAndCommunityHelpContent(
         )
     }
 }
+
+@Composable
+private fun SittingWellbeingBenefitsCard(
+    expanded: Boolean,
+    onToggleExpand: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.38f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("sitting_wellbeing_benefits_card")
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onToggleExpand)
+                    .padding(vertical = 4.dp)
+                    .testTag("toggle_sitting_wellbeing_card"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "💚 Le bien-être de l'animal domestique",
+                        fontWeight = FontWeight.Black,
+                        fontSize = 14.sp,
+                        color = DogTealDark
+                    )
+                    Text(
+                        text = "Ce que ça vous procure • Ce que ça procure à votre chien",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "Réduire les bienfaits" else "Afficher les bienfaits",
+                    tint = DogTealDark
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = DogTealContainer.copy(alpha = 0.35f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "🐾 Ce que ça procure à l'animal domestique",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = DogTealDark
+                            )
+                            ExtendedDogDateData.ANIMAL_WELLBEING_BENEFITS.forEach { item ->
+                                Text(
+                                    text = "${item.emoji} ${item.title} — ${item.description}",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = DogCoralLight.copy(alpha = 0.42f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "💛 Ce que ça vous procure",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = DogCoralDark
+                            )
+                            ExtendedDogDateData.OWNER_WELLBEING_BENEFITS.forEach { item ->
+                                Text(
+                                    text = "${item.emoji} ${item.title} — ${item.description}",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
