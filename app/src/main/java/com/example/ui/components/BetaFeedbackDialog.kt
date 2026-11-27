@@ -65,17 +65,22 @@ data class BetaFeedbackSubmission(
     val ergonomicsRating: String,
     val favoriteFeatures: Set<String>,
     val improvementAreas: Set<String>,
-    val bugStatus: String,
-    val affectedScreen: String,
+    val bugStatuses: Set<String>,
+    val affectedScreens: Set<String>,
     val improvementDetails: String,
-    val priorityNextFeature: String,
+    val priorityNextFeatures: Set<String>,
     val suggestionsText: String,
     val npsScore: Int,
     val allowFollowUp: Boolean,
-    val followUpEmail: String
+    val participantUsername: String = "",
+    val followUpEmail: String = "",
+    val betaReleaseNotificationChannel: String = "Notification App + E-mail"
 )
 
 object BetaFeedbackHelper {
+    const val DOGDATE_WEBSITE_URL = "https://ais-pre-e5ygfuls7h5k35strea3zh-574165838451.europe-west2.run.app"
+    const val DOGDATE_TEST_FORM_URL = "https://forms.gle/mZujSYMF34VerkMz6"
+
     private const val PREFS_NAME = "dog_dating_prefs"
     private const val KEY_BETA_COUNT = "beta_feedback_submitted_count"
     private const val KEY_BETA_LAST_MILLIS = "beta_feedback_last_millis"
@@ -145,6 +150,35 @@ object BetaFeedbackHelper {
         "Mode hors-ligne complet"
     )
 
+    val NEXT_BETA_CHANNEL_OPTIONS = listOf(
+        "Notification App + E-mail",
+        "E-mail dès nouvelle version",
+        "Notification App uniquement"
+    )
+
+    fun toggleMultiChoice(current: Set<String>, clicked: String): Set<String> {
+        return if (clicked in current) current - clicked else current + clicked
+    }
+
+    fun toggleBugStatus(current: Set<String>, clicked: String): Set<String> {
+        val noBugOption = BUG_STATUS_OPTIONS.first()
+        if (clicked == noBugOption) {
+            return setOf(noBugOption)
+        }
+        val withoutNoBug = current - noBugOption
+        val updated = if (clicked in withoutNoBug) {
+            withoutNoBug - clicked
+        } else {
+            withoutNoBug + clicked
+        }
+        return updated.ifEmpty { setOf(noBugOption) }
+    }
+
+    fun hasReportedBugs(bugStatuses: Set<String>): Boolean {
+        val noBugOption = BUG_STATUS_OPTIONS.first()
+        return bugStatuses.any { it != noBugOption && it != "Aucun bug 🎉" }
+    }
+
     fun defaultModeForProfile(profile: UserProfileData): String = when {
         profile.isProAccount -> "Pro Pet-Sitter"
         profile.hasPet -> "Maître avec chien"
@@ -183,20 +217,28 @@ object BetaFeedbackHelper {
         } else {
             submission.improvementAreas.joinToString(", ")
         }
-        val bugScreenLine = if (submission.bugStatus == "Aucun bug 🎉") {
-            "Aucun bug signalé"
+        val bugsText = submission.bugStatuses.joinToString(", ").ifBlank { BUG_STATUS_OPTIONS.first() }
+        val bugScreenLine = if (!hasReportedBugs(submission.bugStatuses)) {
+            "Aucun souci signalé"
         } else {
-            "${submission.bugStatus} (Écran : ${submission.affectedScreen})"
+            val screens = submission.affectedScreens.joinToString(", ").ifBlank { "Non précisé" }
+            "$bugsText (Écrans : $screens)"
         }
+        val prioritiesText = if (submission.priorityNextFeatures.isEmpty()) {
+            "Aucune précisée"
+        } else {
+            submission.priorityNextFeatures.joinToString(", ")
+        }
+        val participantDisplay = submission.participantUsername.ifBlank { userName }.ifBlank { "Anonyme" }
         val followUpLine = if (submission.allowFollowUp) {
-            "Oui (${submission.followUpEmail.ifBlank { "E-mail du compte" }})"
+            "Oui (${submission.followUpEmail.ifBlank { "E-mail du compte" }} · ${submission.betaReleaseNotificationChannel})"
         } else {
             "Non"
         }
 
         return buildString {
             appendLine("=== QUESTIONNAIRE PÉRIODE DE TEST BÊTA ===")
-            appendLine("Testeur : ${userName.ifBlank { "Anonyme" }} · Secteur : ${locality.ifBlank { "Rennes" }}")
+            appendLine("Testeur / Pseudo : $participantDisplay · Secteur : ${locality.ifBlank { "Rennes" }}")
             appendLine("Parcours testé : ${submission.testedMode}")
             appendLine()
             appendLine("📊 ÉVALUATION GLOBALE")
@@ -211,11 +253,11 @@ object BetaFeedbackHelper {
             appendLine("- Détails / retours précis : ${submission.improvementDetails.ifBlank { "Non renseigné" }}")
             appendLine()
             appendLine("💡 SUGGESTIONS & PRIORITÉS")
-            appendLine("- Priorité n°1 souhaitée : ${submission.priorityNextFeature}")
+            appendLine("- Améliorations souhaitées en priorité : $prioritiesText")
             appendLine("- Idées & suggestions libres : ${submission.suggestionsText.ifBlank { "Non renseigné" }}")
             appendLine()
-            appendLine("📬 SUIVI TESTEUR")
-            appendLine("- Recontact souhaité : $followUpLine")
+            appendLine("📬 SUIVI & PROCHAINES VERSIONS BÊTA")
+            appendLine("- Notifier dès nouvelle version Bêta : $followUpLine")
         }.trim()
     }
 
@@ -262,15 +304,22 @@ fun BetaFeedbackDialog(
     var favoriteFeatures by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     var improvementAreas by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var bugStatus by remember { mutableStateOf(BetaFeedbackHelper.BUG_STATUS_OPTIONS.first()) }
-    var affectedScreen by remember { mutableStateOf(BetaFeedbackHelper.AFFECTED_SCREEN_OPTIONS.first()) }
+    var bugStatuses by remember { mutableStateOf(setOf(BetaFeedbackHelper.BUG_STATUS_OPTIONS.first())) }
+    var affectedScreens by remember { mutableStateOf<Set<String>>(emptySet()) }
     var improvementDetails by remember { mutableStateOf("") }
 
-    var priorityNextFeature by remember { mutableStateOf(BetaFeedbackHelper.PRIORITY_NEXT_OPTIONS.first()) }
+    var priorityNextFeatures by remember { mutableStateOf<Set<String>>(emptySet()) }
     var suggestionsText by remember { mutableStateOf("") }
     var npsScore by remember { mutableIntStateOf(8) }
     var allowFollowUp by remember { mutableStateOf(true) }
+    val defaultParticipantName = remember(userProfile.firstName, userProfile.lastName) {
+        "${userProfile.firstName} ${userProfile.lastName}".trim()
+    }
+    var participantUsername by remember { mutableStateOf(defaultParticipantName) }
     var followUpEmail by remember { mutableStateOf(userProfile.email) }
+    var betaReleaseNotificationChannel by remember {
+        mutableStateOf(BetaFeedbackHelper.NEXT_BETA_CHANNEL_OPTIONS.first())
+    }
 
     val previousSentCount = remember { BetaFeedbackHelper.getSubmittedCount(context) }
     val steps = BetaStep.entries
@@ -293,14 +342,16 @@ fun BetaFeedbackDialog(
         ergonomicsRating,
         favoriteFeatures,
         improvementAreas,
-        bugStatus,
-        affectedScreen,
+        bugStatuses,
+        affectedScreens,
         improvementDetails,
-        priorityNextFeature,
+        priorityNextFeatures,
         suggestionsText,
         npsScore,
         allowFollowUp,
-        followUpEmail
+        participantUsername,
+        followUpEmail,
+        betaReleaseNotificationChannel
     ) {
         BetaFeedbackSubmission(
             testedMode = testedMode,
@@ -308,14 +359,16 @@ fun BetaFeedbackDialog(
             ergonomicsRating = ergonomicsRating,
             favoriteFeatures = favoriteFeatures,
             improvementAreas = improvementAreas,
-            bugStatus = bugStatus,
-            affectedScreen = affectedScreen,
+            bugStatuses = bugStatuses,
+            affectedScreens = affectedScreens,
             improvementDetails = improvementDetails.trim(),
-            priorityNextFeature = priorityNextFeature,
+            priorityNextFeatures = priorityNextFeatures,
             suggestionsText = suggestionsText.trim(),
             npsScore = npsScore,
             allowFollowUp = allowFollowUp,
-            followUpEmail = followUpEmail.trim()
+            participantUsername = participantUsername.trim(),
+            followUpEmail = followUpEmail.trim(),
+            betaReleaseNotificationChannel = betaReleaseNotificationChannel
         )
     }
 
@@ -549,42 +602,47 @@ fun BetaFeedbackDialog(
                                     onSelectErgonomics = { ergonomicsRating = it },
                                     favoriteFeatures = favoriteFeatures,
                                     onToggleFavorite = { feat ->
-                                        favoriteFeatures = if (feat in favoriteFeatures) {
-                                            favoriteFeatures - feat
-                                        } else {
-                                            favoriteFeatures + feat
-                                        }
+                                        favoriteFeatures = BetaFeedbackHelper.toggleMultiChoice(favoriteFeatures, feat)
                                     }
                                 )
 
                                 BetaStep.IMPROVEMENTS -> BetaStep2Improvements(
                                     improvementAreas = improvementAreas,
                                     onToggleImprovement = { area ->
-                                        improvementAreas = if (area in improvementAreas) {
-                                            improvementAreas - area
-                                        } else {
-                                            improvementAreas + area
+                                        improvementAreas = BetaFeedbackHelper.toggleMultiChoice(improvementAreas, area)
+                                    },
+                                    bugStatuses = bugStatuses,
+                                    onToggleBugStatus = { clicked ->
+                                        bugStatuses = BetaFeedbackHelper.toggleBugStatus(bugStatuses, clicked)
+                                        if (!BetaFeedbackHelper.hasReportedBugs(bugStatuses)) {
+                                            affectedScreens = emptySet()
                                         }
                                     },
-                                    bugStatus = bugStatus,
-                                    onSelectBugStatus = { bugStatus = it },
-                                    affectedScreen = affectedScreen,
-                                    onSelectAffectedScreen = { affectedScreen = it },
+                                    affectedScreens = affectedScreens,
+                                    onToggleAffectedScreen = { screen ->
+                                        affectedScreens = BetaFeedbackHelper.toggleMultiChoice(affectedScreens, screen)
+                                    },
                                     improvementDetails = improvementDetails,
                                     onDetailsChange = { improvementDetails = it }
                                 )
 
                                 BetaStep.SUGGESTIONS -> BetaStep3Suggestions(
-                                    priorityNextFeature = priorityNextFeature,
-                                    onSelectPriority = { priorityNextFeature = it },
+                                    priorityNextFeatures = priorityNextFeatures,
+                                    onTogglePriority = { priority ->
+                                        priorityNextFeatures = BetaFeedbackHelper.toggleMultiChoice(priorityNextFeatures, priority)
+                                    },
                                     suggestionsText = suggestionsText,
                                     onSuggestionsChange = { suggestionsText = it },
                                     npsScore = npsScore,
                                     onSelectNps = { npsScore = it },
                                     allowFollowUp = allowFollowUp,
                                     onToggleFollowUp = { allowFollowUp = it },
+                                    participantUsername = participantUsername,
+                                    onParticipantUsernameChange = { participantUsername = it },
                                     followUpEmail = followUpEmail,
                                     onEmailChange = { followUpEmail = it },
+                                    betaReleaseNotificationChannel = betaReleaseNotificationChannel,
+                                    onSelectChannel = { betaReleaseNotificationChannel = it },
                                     isRatingMissing = overallRating !in 1..5,
                                     onJumpToStep1 = { currentStepIndex = 0 }
                                 )
@@ -812,7 +870,20 @@ private fun BetaStep1Evaluation(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Default.ThumbUp, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(16.dp))
-                Text("4. Qu'avez-vous le plus apprécié ? (choix multiples)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Text(
+                    text = "4. Qu'avez-vous le plus apprécié ? (2 à 3 choix ou +)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (favoriteFeatures.isNotEmpty()) {
+                    Text(
+                        text = "${favoriteFeatures.size} choisi(s)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DogTealDark
+                    )
+                }
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -835,16 +906,31 @@ private fun BetaStep1Evaluation(
 private fun BetaStep2Improvements(
     improvementAreas: Set<String>,
     onToggleImprovement: (String) -> Unit,
-    bugStatus: String,
-    onSelectBugStatus: (String) -> Unit,
-    affectedScreen: String,
-    onSelectAffectedScreen: (String) -> Unit,
+    bugStatuses: Set<String>,
+    onToggleBugStatus: (String) -> Unit,
+    affectedScreens: Set<String>,
+    onToggleAffectedScreen: (String) -> Unit,
     improvementDetails: String,
     onDetailsChange: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("1. Qu'est-ce qui pourrait être amélioré en priorité ?", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "1. Qu'est-ce qui pourrait être amélioré ? (2 à 3 choix ou +)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (improvementAreas.isNotEmpty()) {
+                    Text(
+                        text = "${improvementAreas.size} choisi(s)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DogAmberDark
+                    )
+                }
+            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -862,7 +948,12 @@ private fun BetaStep2Improvements(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Default.BugReport, contentDescription = null, tint = PassRed, modifier = Modifier.size(17.dp))
-                Text("2. Avez-vous constaté un bug ou blocage ?", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Text(
+                    text = "2. Avez-vous constaté des bugs ou blocages ? (choix multiples)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -870,25 +961,30 @@ private fun BetaStep2Improvements(
             ) {
                 BetaFeedbackHelper.BUG_STATUS_OPTIONS.forEach { status ->
                     FilterChip(
-                        selected = bugStatus == status,
-                        onClick = { onSelectBugStatus(status) },
+                        selected = status in bugStatuses,
+                        onClick = { onToggleBugStatus(status) },
                         label = { Text(status, fontSize = 11.5.sp) }
                     )
                 }
             }
         }
 
-        if (bugStatus != BetaFeedbackHelper.BUG_STATUS_OPTIONS.first()) {
+        if (BetaFeedbackHelper.hasReportedBugs(bugStatuses)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Sur quel écran cela s'est-il produit ?", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PassRed)
+                Text(
+                    text = "Sur quel(s) écran(s) cela s'est-il produit ? (choix multiples)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = PassRed
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     BetaFeedbackHelper.AFFECTED_SCREEN_OPTIONS.forEach { screen ->
                         FilterChip(
-                            selected = affectedScreen == screen,
-                            onClick = { onSelectAffectedScreen(screen) },
+                            selected = screen in affectedScreens,
+                            onClick = { onToggleAffectedScreen(screen) },
                             label = { Text(screen, fontSize = 11.5.sp) }
                         )
                     }
@@ -897,7 +993,7 @@ private fun BetaStep2Improvements(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("3. Détails sur ce point ou bug (facultatif)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+            Text("3. Détails sur ces points ou bugs (facultatif)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
             OutlinedTextField(
                 value = improvementDetails,
                 onValueChange = onDetailsChange,
@@ -921,19 +1017,24 @@ private fun BetaStep2Improvements(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BetaStep3Suggestions(
-    priorityNextFeature: String,
-    onSelectPriority: (String) -> Unit,
+    priorityNextFeatures: Set<String>,
+    onTogglePriority: (String) -> Unit,
     suggestionsText: String,
     onSuggestionsChange: (String) -> Unit,
     npsScore: Int,
     onSelectNps: (Int) -> Unit,
     allowFollowUp: Boolean,
     onToggleFollowUp: (Boolean) -> Unit,
+    participantUsername: String,
+    onParticipantUsernameChange: (String) -> Unit,
     followUpEmail: String,
     onEmailChange: (String) -> Unit,
+    betaReleaseNotificationChannel: String,
+    onSelectChannel: (String) -> Unit,
     isRatingMissing: Boolean,
     onJumpToStep1: () -> Unit
 ) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (isRatingMissing) {
             Surface(
@@ -969,7 +1070,20 @@ private fun BetaStep3Suggestions(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Default.Lightbulb, contentDescription = null, tint = DogAmberDark, modifier = Modifier.size(17.dp))
-                Text("1. Quelle amélioration voudriez-vous voir en premier ?", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Text(
+                    text = "1. Quelles améliorations voulez-vous en premier ? (2 à 3 choix ou +)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (priorityNextFeatures.isNotEmpty()) {
+                    Text(
+                        text = "${priorityNextFeatures.size}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DogAmberDark
+                    )
+                }
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -977,8 +1091,8 @@ private fun BetaStep3Suggestions(
             ) {
                 BetaFeedbackHelper.PRIORITY_NEXT_OPTIONS.forEach { priority ->
                     FilterChip(
-                        selected = priorityNextFeature == priority,
-                        onClick = { onSelectPriority(priority) },
+                        selected = priority in priorityNextFeatures,
+                        onClick = { onTogglePriority(priority) },
                         label = { Text(priority, fontSize = 11.5.sp) }
                     )
                 }
@@ -1066,30 +1180,107 @@ private fun BetaStep3Suggestions(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Participer aux prochaines versions Bêta",
+                            text = "Participer aux prochaines versions Bêta 🚀",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp
                         )
                         Text(
-                            text = "Recevoir un retour de l'équipe si besoin de précisions",
+                            text = "Recevoir une alerte dès qu'une nouvelle version Bêta est disponible",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(
                         checked = allowFollowUp,
-                        onCheckedChange = onToggleFollowUp
+                        onCheckedChange = onToggleFollowUp,
+                        modifier = Modifier.testTag("beta_allow_followup_switch")
                     )
                 }
 
                 if (allowFollowUp) {
                     OutlinedTextField(
-                        value = followUpEmail,
-                        onValueChange = onEmailChange,
-                        label = { Text("E-mail de contact (facultatif)") },
+                        value = participantUsername,
+                        onValueChange = onParticipantUsernameChange,
+                        label = { Text("Nom d'utilisateur / Prénom") },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("beta_username_input")
+                    )
+                    OutlinedTextField(
+                        value = followUpEmail,
+                        onValueChange = onEmailChange,
+                        label = { Text("E-mail pour recevoir les alertes Bêta") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("beta_email_input")
+                    )
+                    Text(
+                        text = "Comment être prévenu(e) dès la sortie :",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DogTealDark
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        BetaFeedbackHelper.NEXT_BETA_CHANNEL_OPTIONS.forEach { channel ->
+                            FilterChip(
+                                selected = betaReleaseNotificationChannel == channel,
+                                onClick = { onSelectChannel(channel) },
+                                label = { Text(channel, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Lien direct vers le formulaire complet App + Site Web
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = DogTealSecondary.copy(alpha = 0.08f),
+            border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "📝 Bilan complet App Android + Site Web",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp,
+                    color = DogTealDark
+                )
+                Text(
+                    text = "Vous testez aussi le site DogDate ? Envoyez un rapport global app + site via le formulaire dédié :",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(BetaFeedbackHelper.DOGDATE_TEST_FORM_URL))
+                            )
+                        } catch (_: Exception) {}
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("beta_dialog_complete_form_button")
+                ) {
+                    Text(
+                        text = "Ouvrir le formulaire App + Site (Google Forms)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DogTealDark
                     )
                 }
             }
@@ -1142,7 +1333,7 @@ private fun BetaSubmissionSuccessView(
         )
 
         Text(
-            text = "Votre questionnaire (${submission.overallRating}/5 ★ · NPS ${submission.npsScore}/10) a bien été transmis au support officiel dogdate@netc.fr et enregistré dans le tableau Google Sheet « DogDate Rennes - Avis Bêta » de votre Google Drive.",
+            text = "Votre questionnaire (${submission.overallRating}/5 ★ · NPS ${submission.npsScore}/10) a bien été transmis au support officiel dogdate@netc.fr et enregistré dans le dossier « Google AI studio » / tableau « DogDate Rennes - Avis Bêta ».",
             fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -1187,6 +1378,28 @@ private fun BetaSubmissionSuccessView(
             }
         }
 
+        OutlinedButton(
+            onClick = {
+                try {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(BetaFeedbackHelper.DOGDATE_TEST_FORM_URL))
+                    )
+                } catch (_: Exception) {}
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("beta_success_complete_form_button")
+        ) {
+            Text(
+                text = "📝 Formulaire complet App + Site",
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp,
+                color = DogTealDark
+            )
+        }
+
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -1196,9 +1409,17 @@ private fun BetaSubmissionSuccessView(
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Récapitulatif envoyé :", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = DogTealDark)
                 Text("• Profil testé : ${submission.testedMode}", fontSize = 11.5.sp)
-                Text("• Priorité choisie : ${submission.priorityNextFeature}", fontSize = 11.5.sp)
+                if (submission.priorityNextFeatures.isNotEmpty()) {
+                    Text("• Priorités choisies : ${submission.priorityNextFeatures.joinToString(", ")}", fontSize = 11.5.sp)
+                }
                 if (submission.improvementAreas.isNotEmpty()) {
                     Text("• Axes notés : ${submission.improvementAreas.joinToString(", ")}", fontSize = 11.5.sp)
+                }
+                if (submission.allowFollowUp) {
+                    Text(
+                        "• Inscription prochaines Bêta : Oui (${submission.participantUsername.ifBlank { "Testeur" }} · ${submission.followUpEmail.ifBlank { "E-mail du compte" }})",
+                        fontSize = 11.5.sp
+                    )
                 }
                 Text("• Total de vos retours bêta : $totalSent", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
             }

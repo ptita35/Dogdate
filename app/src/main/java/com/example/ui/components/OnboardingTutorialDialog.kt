@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -629,6 +633,83 @@ private fun Step1WelcomeModesContent(
             title = "🐶 Test « Suis-je fait pour avoir un chien ? » & Refuges 35",
             description = "Évaluez votre quotidien en 10 questions avant d'adopter et découvrez les toutous des refuges d'Ille-et-Vilaine."
         )
+
+        val context = LocalContext.current
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = DogTealSecondary.copy(alpha = 0.10f),
+            border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = DogTealDark,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "🌐 Site Web officiel DogDate",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        color = DogTealDark
+                    )
+                }
+                Text(
+                    text = "Retrouvez aussi DogDate en ligne sur votre navigateur :",
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = BetaFeedbackHelper.DOGDATE_WEBSITE_URL,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DogTealDark,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(BetaFeedbackHelper.DOGDATE_WEBSITE_URL))
+                            )
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                context,
+                                "Site : ${BetaFeedbackHelper.DOGDATE_WEBSITE_URL}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("tutorial_open_website_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInNew,
+                        contentDescription = "Ouvrir le site Web DogDate",
+                        tint = DogTealDark,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ouvrir le site Web DogDate",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        color = DogTealDark
+                    )
+                }
+            }
+        }
     }
 }
 

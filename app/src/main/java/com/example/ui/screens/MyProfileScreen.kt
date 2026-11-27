@@ -940,6 +940,91 @@ fun MyProfileScreen(
                         Text("Enregistrer le contact", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // Espace Compte : Accès rapide Site Web & Formulaire complet de retour test
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "🌐 Site Web & Retour test complet (App + Site)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = DogTealDark
+                    )
+                    Text(
+                        text = "Accédez au site DogDate ou partagez un rapport complet de votre test (application Android + site web) :",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(com.example.ui.components.BetaFeedbackHelper.DOGDATE_WEBSITE_URL)
+                                        )
+                                    )
+                                } catch (_: Exception) {
+                                    Toast.makeText(
+                                        context,
+                                        "Site : ${com.example.ui.components.BetaFeedbackHelper.DOGDATE_WEBSITE_URL}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("account_open_website_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Language,
+                                contentDescription = "Ouvrir le site Web DogDate",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Site Web", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Button(
+                            onClick = {
+                                try {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(com.example.ui.components.BetaFeedbackHelper.DOGDATE_TEST_FORM_URL)
+                                        )
+                                    )
+                                } catch (_: Exception) {
+                                    Toast.makeText(
+                                        context,
+                                        "Formulaire : ${com.example.ui.components.BetaFeedbackHelper.DOGDATE_TEST_FORM_URL}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .heightIn(min = 48.dp)
+                                .testTag("account_complete_test_form_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.OpenInNew,
+                                contentDescription = "Ouvrir le formulaire de retour test",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Retour test App+Site", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
 
@@ -2877,6 +2962,45 @@ fun MyProfileScreen(
                         fontSize = 13.sp
                     )
                 }
+
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(com.example.ui.components.BetaFeedbackHelper.DOGDATE_TEST_FORM_URL)
+                                )
+                            )
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                context,
+                                "Formulaire : ${com.example.ui.components.BetaFeedbackHelper.DOGDATE_TEST_FORM_URL}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, DogAmberDark.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("beta_complete_forms_profile_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInNew,
+                        contentDescription = "Ouvrir le formulaire complet App et Site",
+                        tint = DogAmberDark,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Rapport complet App + Site (Google Forms)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        color = DogAmberDark
+                    )
+                }
             }
         }
 
@@ -3357,6 +3481,89 @@ fun MyProfileScreen(
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        // ==========================================
+        // 7bis. SITE WEB OFFICIEL DOGDATE
+        // ==========================================
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = DogTealSecondary.copy(alpha = 0.09f)
+            ),
+            border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("website_profile_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = DogTealDark,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Site Web officiel DogDate",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = DogTealDark
+                    )
+                }
+                Text(
+                    text = "Utilisez DogDate depuis votre navigateur ou comparez l'application et le site web :",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = com.example.ui.components.BetaFeedbackHelper.DOGDATE_WEBSITE_URL,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DogTealDark
+                )
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(com.example.ui.components.BetaFeedbackHelper.DOGDATE_WEBSITE_URL)
+                                )
+                            )
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                context,
+                                "Site Web : ${com.example.ui.components.BetaFeedbackHelper.DOGDATE_WEBSITE_URL}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("profile_open_website_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInNew,
+                        contentDescription = "Ouvrir le site Web DogDate",
+                        tint = DogTealDark,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ouvrir le site Web DogDate",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        color = DogTealDark
+                    )
+                }
             }
         }
 

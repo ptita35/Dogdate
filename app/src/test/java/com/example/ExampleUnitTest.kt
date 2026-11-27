@@ -159,7 +159,7 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun `beta feedback helper validates rating and builds structured report`() {
+  fun `beta feedback helper validates rating and builds structured report with multi-select and next beta alerts`() {
     assertEquals("Pro Pet-Sitter", com.example.ui.components.BetaFeedbackHelper.defaultModeForProfile(UserProfileData(isProAccount = true)))
     assertEquals("Sans animal", com.example.ui.components.BetaFeedbackHelper.defaultModeForProfile(UserProfileData(hasPet = false, isProAccount = false)))
 
@@ -169,28 +169,46 @@ class ExampleUnitTest {
       ergonomicsRating = "Très fluide ✨",
       favoriteFeatures = emptySet(),
       improvementAreas = emptySet(),
-      bugStatus = "Aucun bug 🎉",
-      affectedScreen = "Rencontres / Swipe",
+      bugStatuses = setOf("Aucun souci 🎉"),
+      affectedScreens = emptySet(),
       improvementDetails = "",
-      priorityNextFeature = "Alléger les écrans",
+      priorityNextFeatures = emptySet(),
       suggestionsText = "",
       npsScore = 8,
       allowFollowUp = false,
+      participantUsername = "",
       followUpEmail = ""
     )
     assertFalse(com.example.ui.components.BetaFeedbackHelper.isSubmissionValid(invalid))
 
+    val bugSet = com.example.ui.components.BetaFeedbackHelper.toggleBugStatus(
+      setOf("Aucun souci 🎉"),
+      "Problème visuel / mise en page"
+    )
+    val multiBugSet = com.example.ui.components.BetaFeedbackHelper.toggleBugStatus(
+      bugSet,
+      "Lenteur / blocage"
+    )
+    assertEquals(setOf("Problème visuel / mise en page", "Lenteur / blocage"), multiBugSet)
+    assertEquals(
+      setOf("Aucun souci 🎉"),
+      com.example.ui.components.BetaFeedbackHelper.toggleBugStatus(multiBugSet, "Aucun souci 🎉")
+    )
+
     val valid = invalid.copy(
       overallRating = 4,
-      favoriteFeatures = setOf("Carte Rennes & Waze", "Santé, Toxicité IA & Éduc"),
-      improvementAreas = setOf("Interface trop dense"),
-      bugStatus = "Bug visuel / mise en page",
-      affectedScreen = "Carte / Parcs",
+      favoriteFeatures = setOf("Rencontres & Découverte", "Carte Rennes & Signalements", "Bien-être, Alimentation & Éduc"),
+      improvementAreas = setOf("Interface trop dense", "Navigation entre onglets"),
+      bugStatuses = multiBugSet,
+      affectedScreens = setOf("Carte / Parcs", "Messages & Favoris"),
       improvementDetails = "Rendre les filtres plus compacts",
+      priorityNextFeatures = setOf("Alléger les écrans", "Plus de filtres de recherche"),
       suggestionsText = "Ajouter un mode sombre automatique le soir",
       npsScore = 9,
       allowFollowUp = true,
-      followUpEmail = "test@rennes.fr"
+      participantUsername = "CamilleRennes",
+      followUpEmail = "test@rennes.fr",
+      betaReleaseNotificationChannel = "Notification App + E-mail"
     )
     assertTrue(com.example.ui.components.BetaFeedbackHelper.isSubmissionValid(valid))
     val subject = com.example.ui.components.BetaFeedbackHelper.buildSubject(valid)
@@ -198,12 +216,28 @@ class ExampleUnitTest {
     assertTrue(subject.contains("NPS 9/10"))
 
     val report = com.example.ui.components.BetaFeedbackHelper.buildFormattedReport(valid, "Camille", "Rennes Thabor")
-    assertTrue(report.contains("Camille"))
+    assertTrue(report.contains("CamilleRennes"))
     assertTrue(report.contains("Rennes Thabor"))
-    assertTrue(report.contains("Carte Rennes & Waze"))
-    assertTrue(report.contains("Interface trop dense"))
-    assertTrue(report.contains("Bug visuel / mise en page (Écran : Carte / Parcs)"))
-    assertTrue(report.contains("Ajouter un mode sombre automatique le soir"))
+    assertTrue(report.contains("Carte Rennes & Signalements"))
+    assertTrue(report.contains("Interface trop dense, Navigation entre onglets"))
+    assertTrue(report.contains("Problème visuel / mise en page, Lenteur / blocage"))
+    assertTrue(report.contains("Carte / Parcs, Messages & Favoris"))
+    assertTrue(report.contains("Alléger les écrans, Plus de filtres de recherche"))
+    assertTrue(report.contains("test@rennes.fr"))
+
+    assertEquals("Google AI studio", com.example.utils.GoogleSheetsBetaHelper.BETA_DRIVE_FOLDER_NAME)
+    val sheetRow = com.example.utils.GoogleSheetsBetaHelper.buildSheetRow(
+      submission = valid,
+      userName = "Camille",
+      locality = "Rennes Thabor",
+      userEmail = "fallback@rennes.fr",
+      accountUid = "uid_test_123",
+      dateDisplay = "27/11/2026 11:00"
+    )
+    assertEquals(com.example.utils.GoogleSheetsBetaHelper.headerRow.size, sheetRow.size)
+    assertTrue(sheetRow.contains("CamilleRennes"))
+    assertTrue(sheetRow.contains("test@rennes.fr"))
+    assertTrue(sheetRow.contains("À notifier dès nouvelle version Bêta"))
   }
 
   @Test
