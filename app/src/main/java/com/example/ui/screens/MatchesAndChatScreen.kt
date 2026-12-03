@@ -18,8 +18,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -37,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1029,6 +1034,13 @@ private fun ChatDetailView(
     var isSafetyWalkDialogOpen by remember { mutableStateOf(false) }
     var isMeetupChecklistOpen by remember { mutableStateOf(false) }
     var isWouldYouRatherOpen by remember { mutableStateOf(false) }
+    val messagesListState = rememberLazyListState()
+
+    LaunchedEffect(match.id, match.messages.size) {
+        if (match.messages.isNotEmpty()) {
+            messagesListState.animateScrollToItem(match.messages.size)
+        }
+    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -1250,6 +1262,7 @@ private fun ChatDetailView(
 
         // Messages List
         LazyColumn(
+            state = messagesListState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -1332,7 +1345,7 @@ private fun ChatDetailView(
                 }
             }
 
-            items(match.messages) { message ->
+            itemsIndexed(match.messages, key = { index, message -> "${message.id}_$index" }) { _, message ->
                 MessageBubble(
                     message = message,
                     partnerName = if (isAdminChannel) "Administration DogDate ⚡" else match.profile.human.name,
@@ -1544,7 +1557,10 @@ private fun ChatDetailView(
         Surface(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
         ) {
             Row(
                 modifier = Modifier
@@ -1582,13 +1598,13 @@ private fun ChatDetailView(
                     },
                     modifier = Modifier
                         .size(48.dp)
-                        .background(DogCoralLight, CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
                         .testTag("chat_voice_memo_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Mic,
                         contentDescription = "Envoyer un vocal",
-                        tint = DogCoralDark,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1599,6 +1615,15 @@ private fun ChatDetailView(
                     value = inputText,
                     onValueChange = { inputText = it },
                     placeholder = { Text("Écrire un message...", fontSize = 13.sp) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            if (inputText.isNotBlank()) {
+                                onSendMessage(inputText)
+                                inputText = ""
+                            }
+                        }
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("chat_input_field"),

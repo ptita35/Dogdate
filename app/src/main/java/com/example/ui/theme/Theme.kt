@@ -11,6 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.dp
+
 private val DarkColorScheme = darkColorScheme(
     primary = DogCoralPrimary,
     onPrimary = Color.White,
@@ -21,11 +25,17 @@ private val DarkColorScheme = darkColorScheme(
     secondaryContainer = DogTealDark,
     onSecondaryContainer = Color.White,
     tertiary = DogAmberTertiary,
+    onTertiary = Color.White,
     background = DarkBackground,
     surface = DarkSurface,
     surfaceVariant = DarkSurfaceVariant,
     onBackground = Color.White,
-    onSurface = Color.White
+    onSurface = Color.White,
+    onSurfaceVariant = Color(0xFFC8C0BA),
+    outline = Color(0xFF5C534E),
+    outlineVariant = Color(0xFF3B3532),
+    errorContainer = Color(0xFF5E1B1B),
+    onErrorContainer = Color(0xFFFFDAD6)
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -44,7 +54,19 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = LightSurfaceVariant,
     onBackground = NeutralDark,
     onSurface = NeutralDark,
-    onSurfaceVariant = NeutralMedium
+    onSurfaceVariant = NeutralMedium,
+    outline = NeutralMedium.copy(alpha = 0.45f),
+    outlineVariant = CardBorder,
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002)
+)
+
+val DogDateShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable
@@ -66,6 +88,7 @@ fun MyApplicationTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = DogDateShapes,
         content = content
     )
 }

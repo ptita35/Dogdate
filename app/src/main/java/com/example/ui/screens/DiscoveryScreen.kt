@@ -23,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +98,7 @@ fun DiscoveryScreen(
     }
     var isFlashWalkDialogOpen by remember { mutableStateOf(false) }
     var photoReactionTarget by remember { mutableStateOf<DatingProfile?>(null) }
+    val haptic = LocalHapticFeedback.current
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -295,7 +298,7 @@ fun DiscoveryScreen(
                             .offset(y = 12.dp)
                             .clip(RoundedCornerShape(26.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .border(1.dp, CardBorder, RoundedCornerShape(26.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp))
                     )
                 }
 
@@ -379,10 +382,45 @@ fun DiscoveryScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        if (filterCriteria.activeFilterCount > 0) {
+                            Button(
+                                onClick = onResetFilters,
+                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("empty_reset_filters_button")
+                            ) {
+                                Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Réinitialiser les filtres (${filterCriteria.activeFilterCount})", fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        } else if (allProfiles.isNotEmpty()) {
+                            Button(
+                                onClick = onResetDeck,
+                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("empty_reset_deck_button")
+                            ) {
+                                Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Revoir les profils du secteur", fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
                         OutlinedButton(
                             onClick = onOpenFilters,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("empty_open_filters_button")
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("empty_open_filters_button")
                         ) {
                             Icon(imageVector = Icons.Outlined.FilterAlt, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -398,7 +436,7 @@ fun DiscoveryScreen(
             if (!userProfile.hasPet && currentProfile.human.hasPet && currentProfile.human.openForDiscoveryWalk) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFE8F5E9),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 2.dp)
@@ -414,7 +452,7 @@ fun DiscoveryScreen(
                             text = "💚 Proposer une co-balade Découverte avec ${currentProfile.dog.name.ifBlank { currentProfile.human.name }}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1B5E20)
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
@@ -442,7 +480,10 @@ fun DiscoveryScreen(
                             modifier = Modifier.size(48.dp)
                         ) {
                             IconButton(
-                                onClick = onUndoSwipe,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onUndoSwipe()
+                                },
                                 enabled = canUndoSwipe,
                                 modifier = Modifier.testTag("action_undo_button")
                             ) {
@@ -480,7 +521,10 @@ fun DiscoveryScreen(
                             modifier = Modifier.size(50.dp)
                         ) {
                             IconButton(
-                                onClick = { onSwipeLeft(currentProfile) },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSwipeLeft(currentProfile)
+                                },
                                 modifier = Modifier.testTag("action_pass_button")
                             ) {
                                 Icon(
@@ -517,7 +561,10 @@ fun DiscoveryScreen(
                             modifier = Modifier.size(48.dp)
                         ) {
                             IconButton(
-                                onClick = { onSuperWoof(currentProfile) },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSuperWoof(currentProfile)
+                                },
                                 modifier = Modifier.testTag("action_super_woof_button")
                             ) {
                                 Icon(
@@ -554,7 +601,10 @@ fun DiscoveryScreen(
                             modifier = Modifier.size(54.dp)
                         ) {
                             IconButton(
-                                onClick = { onSwipeRight(currentProfile) },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSwipeRight(currentProfile)
+                                },
                                 modifier = Modifier.testTag("action_like_button")
                             ) {
                                 Icon(

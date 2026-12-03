@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,8 +22,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +54,7 @@ fun SwipeCard(
     modifier: Modifier = Modifier
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val offsetX = remember(profile.id) { Animatable(0f) }
     val offsetY = remember(profile.id) { Animatable(0f) }
 
@@ -60,6 +64,7 @@ fun SwipeCard(
 
     val swipeThreshold = 320f
     val rotationAngle = (offsetX.value / 25f).coerceIn(-20f, 20f)
+    val dragProgress = (kotlin.math.abs(offsetX.value) / swipeThreshold).coerceIn(0f, 1f)
 
     var currentPhotoIndex by remember(profile.id) { mutableStateOf(0) }
     val cardPhotos = profile.allCardPhotos
@@ -79,9 +84,11 @@ fun SwipeCard(
                     onDragEnd = {
                         coroutineScope.launch {
                             if (offsetX.value > swipeThreshold) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 offsetX.animateTo(1200f)
                                 currentOnSwipeRight()
                             } else if (offsetX.value < -swipeThreshold) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 offsetX.animateTo(-1200f)
                                 currentOnSwipeLeft()
                             } else {
@@ -102,7 +109,7 @@ fun SwipeCard(
             .clip(RoundedCornerShape(28.dp))
             .shadow(8.dp, RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, CardBorder, RoundedCornerShape(28.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
             .clickable { currentOnOpenDetails() } // Click anywhere on the card to view full details!
             .testTag("swipe_card_${profile.id}")
     ) {
@@ -206,6 +213,98 @@ fun SwipeCard(
                         )
                     }
                 }
+            }
+
+            // Boutons discret Précédent / Suivant pour parcourir les photos
+            IconButton(
+                onClick = {
+                    currentPhotoIndex = if (currentPhotoIndex > 0) currentPhotoIndex - 1 else photoCount - 1
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 6.dp)
+                    .size(48.dp)
+                    .background(Color.Black.copy(alpha = 0.28f), CircleShape)
+                    .testTag("swipe_card_prev_photo")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChevronLeft,
+                    contentDescription = "Photo précédente",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+
+            IconButton(
+                onClick = {
+                    currentPhotoIndex = (currentPhotoIndex + 1) % photoCount
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 6.dp)
+                    .size(48.dp)
+                    .background(Color.Black.copy(alpha = 0.28f), CircleShape)
+                    .testTag("swipe_card_next_photo")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Photo suivante",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+
+        // Dynamic LIKE / PASS drag stamps
+        if (offsetX.value > 45f) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = LikeGreen.copy(alpha = 0.22f * dragProgress),
+                border = BorderStroke(3.dp, LikeGreen.copy(alpha = dragProgress)),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 22.dp, top = 64.dp)
+                    .graphicsLayer {
+                        rotationZ = -14f
+                        alpha = dragProgress
+                        val s = 0.85f + 0.15f * dragProgress
+                        scaleX = s
+                        scaleY = s
+                    }
+            ) {
+                Text(
+                    text = "J'ADORE 🐾",
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 22.sp,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+        } else if (offsetX.value < -45f) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = PassRed.copy(alpha = 0.22f * dragProgress),
+                border = BorderStroke(3.dp, PassRed.copy(alpha = dragProgress)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 22.dp, top = 64.dp)
+                    .graphicsLayer {
+                        rotationZ = 14f
+                        alpha = dragProgress
+                        val s = 0.85f + 0.15f * dragProgress
+                        scaleX = s
+                        scaleY = s
+                    }
+            ) {
+                Text(
+                    text = "PASSER",
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 22.sp,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
             }
         }
 
