@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.DogDatingData
 import com.example.data.ExtendedDogDateData
+import com.example.location.GoogleMapsHelper
 import com.example.model.*
 import com.example.ui.theme.*
 import com.example.utils.ImageStorageHelper
@@ -254,12 +255,29 @@ fun CustomLoopGeneratorCard(
 // ============================================================
 // #12. « WAZE DES MAÎTRES » SUR LA CARTE
 // ============================================================
+object WazeFreshnessHelper {
+    fun formatRelativeAge(
+        createdAtMillis: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String {
+        val diffMs = (nowMillis - createdAtMillis).coerceAtLeast(0L)
+        val minutes = diffMs / 60_000L
+        return when {
+            minutes < 1L -> "À l'instant"
+            minutes < 60L -> "il y a $minutes min"
+            minutes < 1_440L -> "il y a ${minutes / 60L} h"
+            else -> "il y a ${minutes / 1_440L} j"
+        }
+    }
+}
+
 @Composable
 fun WazeMapReportsSection(
     reports: List<WazeMapReport>,
     onAddReport: (WazeReportType, String, String, String) -> Unit,
     onConfirmReport: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedTypeToAdd by remember { mutableStateOf<WazeReportType?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -281,6 +299,11 @@ fun WazeMapReportsSection(
 
         reports.take(5).forEach { report ->
             val color = Color(report.type.colorHex)
+            val freshnessLabel = if (report.createdAt > 0L) {
+                WazeFreshnessHelper.formatRelativeAge(report.createdAt)
+            } else {
+                report.timestampDisplay
+            }
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -290,7 +313,7 @@ fun WazeMapReportsSection(
                 Row(
                     modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(report.type.emoji, fontSize = 24.sp)
                     Column(modifier = Modifier.weight(1f)) {
@@ -298,7 +321,30 @@ fun WazeMapReportsSection(
                         if (report.note.isNotBlank()) {
                             Text(report.note, fontSize = 11.sp)
                         }
-                        Text("Par ${report.reporterName} • ${report.timestampDisplay}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = "Par ${report.reporterName} • $freshnessLabel",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            GoogleMapsHelper.openAreaMap(
+                                context = context,
+                                latitude = 48.1173,
+                                longitude = -1.6778,
+                                query = "${report.locationName} Rennes"
+                            )
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("waze_map_nav_btn_${report.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Directions,
+                            contentDescription = "Voir ${report.locationName} sur Google Maps",
+                            tint = DogTealSecondary
+                        )
                     }
                     FilledTonalButton(
                         onClick = { onConfirmReport(report.id) },

@@ -67,6 +67,13 @@ import com.example.ui.components.WalkTimeSlotsAndPromptsSection
 import com.example.utils.SocialMediaHelper
 import com.example.data.DogDatingData
 
+private enum class ProfileSectionTab(val label: String, val emoji: String) {
+    PROFIL_DUO("Profil & Duo", "🐾"),
+    SANTE_OUTILS("Santé & Outils", "🩺"),
+    APPARENCE("Apparence", "🎨"),
+    AIDE_COMPTE("Aide & Compte", "🛡️")
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MyProfileScreen(
@@ -222,12 +229,21 @@ fun MyProfileScreen(
     var dogToViewInDetail by remember { mutableStateOf<DogProfile?>(null) }
 
     val isSupervisor = userProfile.isAdmin && com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor()
+    val availableTabs = remember(isSupervisor) {
+        if (isSupervisor) listOf(ProfileSectionTab.APPARENCE, ProfileSectionTab.AIDE_COMPTE)
+        else ProfileSectionTab.entries
+    }
+    var selectedProfileTab by remember(isSupervisor) { mutableStateOf(availableTabs.first()) }
+    val scrollState = rememberScrollState()
+    LaunchedEffect(selectedProfileTab) {
+        scrollState.scrollTo(0)
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(16.dp)
             .testTag("my_profile_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -448,10 +464,47 @@ fun MyProfileScreen(
             }
         }
 
-        // Sections de configuration perso et pro masquées pour le Superviseur
-        if (!isSupervisor) {
+        // Onglets organisés pour éviter un défilement interminable
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("profile_section_tabs_row"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(availableTabs, key = { it.name }) { tab ->
+                FilterChip(
+                    selected = selectedProfileTab == tab,
+                    onClick = { selectedProfileTab = tab },
+                    label = {
+                        Text(
+                            text = "${tab.emoji} ${tab.label}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("profile_tab_${tab.name.lowercase()}")
+                )
+            }
+        }
+
         // ==========================================
-        // 0. TABLEAU DE BORD BALADE : MINUTEUR, FLASH WALK & PASSEPORT
+        // FICHE COMPLÈTE DU CHIEN (MATERIAL 3)
+        // ==========================================
+        dogToViewInDetail?.let { dog ->
+            DogProfileDialog(
+                dog = dog,
+                ownerName = userProfile.firstName,
+                ownerCity = userProfile.locality,
+                onDismiss = { dogToViewInDetail = null }
+            )
+        }
+
+        // Sections de configuration perso et pro masquées pour le Superviseur
+        if (!isSupervisor && selectedProfileTab == ProfileSectionTab.PROFIL_DUO) {
+        // ==========================================
+        // 0. TABLEAU DE BORD BALADE : MINUTEUR & FLASH WALK
         // ==========================================
         LastWalkTimerCard(
             tracker = lastWalkTracker,
@@ -570,6 +623,9 @@ fun MyProfileScreen(
             }
         }
 
+        } // Fin section tableau de bord balade PROFIL_DUO
+
+        if (!isSupervisor && selectedProfileTab == ProfileSectionTab.SANTE_OUTILS) {
         val unlockedBadges = DogDatingData.PARK_BADGES.count { badge ->
             (parkStamps[badge.targetParkKey] ?: 0) >= badge.requiredCount
         }
@@ -608,7 +664,9 @@ fun MyProfileScreen(
                 Text("Ouvrir ➔", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DogCoralPrimary)
             }
         }
+        }
 
+        if (!isSupervisor && selectedProfileTab == ProfileSectionTab.PROFIL_DUO) {
         // ==========================================
         // 1. CARTE COMPTE UTILISATEUR (DONNÉES OFFICIELLES DU COMPTE)
         // ==========================================
@@ -1971,18 +2029,6 @@ fun MyProfileScreen(
         }
 
         // ==========================================
-        // FICHE COMPLÈTE DU CHIEN (MATERIAL 3)
-        // ==========================================
-        dogToViewInDetail?.let { dog ->
-            DogProfileDialog(
-                dog = dog,
-                ownerName = userProfile.firstName,
-                ownerCity = userProfile.locality,
-                onDismiss = { dogToViewInDetail = null }
-            )
-        }
-
-        // ==========================================
         // GESTION DU QUARTIER / SECTEUR (AUTO-FILL GOOGLE MAPS)
         // ==========================================
         var editableSector by remember(userProfile.locality) { mutableStateOf(userProfile.locality) }
@@ -2068,8 +2114,9 @@ fun MyProfileScreen(
             }
         }
 
-        } // Fin if (!isSupervisor) configuration perso/pro avant Logo
+        } // Fin if (!isSupervisor && PROFIL_DUO) configuration perso/pro avant Logo
 
+        if (selectedProfileTab == ProfileSectionTab.APPARENCE) {
         // ==========================================
         // GESTION DU LOGO DE L'APPLICATION
         // ==========================================
@@ -2172,9 +2219,10 @@ fun MyProfileScreen(
                     Text("🎨 Choisir parmi les 7 propositions de logos DogDate", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        } // Fin APPARENCE logo
         }
 
-        if (!isSupervisor) {
+        if (!isSupervisor && selectedProfileTab == ProfileSectionTab.PROFIL_DUO) {
         // ==========================================
         // 3. PHOTOS DU PROFIL & DE RENCONTRE (LES 3 CATÉGORIES)
         // ==========================================
@@ -2546,7 +2594,9 @@ fun MyProfileScreen(
                 }
             }
         }
+        } // Fin if (!isSupervisor && PROFIL_DUO) photos & foyer
 
+        if (!isSupervisor && selectedProfileTab == ProfileSectionTab.AIDE_COMPTE) {
         // ==========================================
         // 4. BADGE MAÎTRE CERTIFIÉ (OPTIONNEL) & CONFIANCE
         // ==========================================
@@ -2705,8 +2755,9 @@ fun MyProfileScreen(
             }
         }
 
-        } // Fin if (!isSupervisor) photos et certification
+        } // Fin if (!isSupervisor && AIDE_COMPTE) certification
 
+        if (selectedProfileTab == ProfileSectionTab.APPARENCE) {
         // ==========================================
         // 5. NOTIFICATIONS PUSH & RAPPELS DE BALADES
         // ==========================================
@@ -2869,7 +2920,9 @@ fun MyProfileScreen(
                 }
             }
         }
+        } // Fin APPARENCE notifications
 
+        if (selectedProfileTab == ProfileSectionTab.AIDE_COMPTE) {
         // ==========================================
         // 4bis. QUESTIONNAIRE PÉRIODE DE TEST BÊTA & SUGGESTIONS
         // ==========================================
@@ -3193,7 +3246,9 @@ fun MyProfileScreen(
                 }
             }
         }
+        } // Fin AIDE_COMPTE bêta & support
 
+        if (selectedProfileTab == ProfileSectionTab.SANTE_OUTILS) {
         // ==========================================
         // 5bis. HUB SANTÉ, TOXICITÉ IA, SIGNAUX, ÉDUCATION & ADOPTION RESPONSABLE
         // ==========================================
@@ -3325,8 +3380,10 @@ fun MyProfileScreen(
             Text("🐶", fontSize = 16.sp)
             Spacer(modifier = Modifier.width(8.dp))
             Text("Test : Suis-je fait pour avoir un chien ? (Anti-SPA)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+        } // Fin SANTE_OUTILS quiz préparation
         }
 
+        if (selectedProfileTab == ProfileSectionTab.AIDE_COMPTE) {
         OutlinedButton(
             onClick = onOpenTutorial,
             shape = RoundedCornerShape(14.dp),
@@ -3646,6 +3703,7 @@ fun MyProfileScreen(
                 }
             }
         }
+        } // Fin AIDE_COMPTE
     }
 
     // Dialogue de confirmation de suppression de compte

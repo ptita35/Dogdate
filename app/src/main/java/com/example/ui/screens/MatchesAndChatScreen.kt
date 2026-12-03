@@ -76,6 +76,7 @@ fun MatchesAndChatScreen(
     isProAccount: Boolean = false,
     onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
     onReportAndMonitorUser: (DatingProfile) -> Unit = {},
+    onArchiveOrDeleteConversation: (MatchItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (activeChat != null) {
@@ -113,8 +114,23 @@ fun MatchesAndChatScreen(
             onRemoveFavorite = onRemoveFavorite,
             onSendFavoriteNow = onSendFavoriteNow,
             onOpenAdminSupportCenter = onOpenAdminSupportCenter,
+            onArchiveOrDeleteConversation = onArchiveOrDeleteConversation,
             modifier = modifier
         )
+    }
+}
+
+object ChatFilterHelper {
+    fun filterMatches(matches: List<MatchItem>, query: String): List<MatchItem> {
+        val q = query.trim().lowercase(Locale.FRANCE)
+        if (q.isEmpty()) return matches
+        return matches.filter { m ->
+            m.profile.human.name.lowercase(Locale.FRANCE).contains(q) ||
+                m.profile.dog.name.lowercase(Locale.FRANCE).contains(q) ||
+                m.profile.human.city.lowercase(Locale.FRANCE).contains(q) ||
+                m.matchedDate.lowercase(Locale.FRANCE).contains(q) ||
+                m.messages.any { it.text.lowercase(Locale.FRANCE).contains(q) }
+        }
     }
 }
 
@@ -128,15 +144,21 @@ private fun MatchesListView(
     onRemoveFavorite: (FavoriteProfileItem) -> Unit,
     onSendFavoriteNow: (FavoriteProfileItem) -> Unit,
     onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
+    onArchiveOrDeleteConversation: (MatchItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedSection by remember(isProAccount) { mutableStateOf(0) } // 0: Messagerie, 1: Matchs, 2: Favoris secrets
+    var searchQuery by remember { mutableStateOf("") }
+    var matchPendingDelete by remember { mutableStateOf<MatchItem?>(null) }
 
     val adminMatch = remember(matches) {
         matches.find { it.id == "match_admin_official" || it.profile.id == "admin_official_support" }
     }
     val regularMatches = remember(matches) {
         matches.filterNot { it.id == "match_admin_official" || it.profile.id == "admin_official_support" }
+    }
+    val filteredRegularMatches = remember(regularMatches, searchQuery) {
+        ChatFilterHelper.filterMatches(regularMatches, searchQuery)
     }
     val unreadCount = remember(matches) {
         matches.count { it.hasUnread }
@@ -242,7 +264,51 @@ private fun MatchesListView(
         }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+
+        if (selectedSection == 0 || selectedSection == 1) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        text = "Rechercher un maître, un chien, un secteur ou un message...",
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotBlank()) {
+                        IconButton(
+                            onClick = { searchQuery = "" },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Effacer la recherche",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .testTag("chat_search_input")
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
 
         when (selectedSection) {
             0 -> {
@@ -432,7 +498,7 @@ private fun MatchesListView(
                         )
                     }
 
-                    if (regularMatches.isEmpty()) {
+                    if (filteredRegularMatches.isEmpty()) {
                         item {
                             Card(
                                 modifier = Modifier
@@ -445,20 +511,24 @@ private fun MatchesListView(
                                     modifier = Modifier.padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(if (isProAccount) "💼" else "🐕", fontSize = 36.sp)
+                                    Text(if (searchQuery.isNotBlank()) "🔍" else if (isProAccount) "💼" else "🐕", fontSize = 36.sp)
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = if (isProAccount) "Aucune conversation client pour l'instant" else "Aucune discussion pour l'instant",
+                                        text = when {
+                                            searchQuery.isNotBlank() -> "Aucune discussion trouvée pour « $searchQuery »"
+                                            isProAccount -> "Aucune conversation client pour l'instant"
+                                            else -> "Aucune discussion pour l'instant"
+                                        },
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
                                         textAlign = TextAlign.Center
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = if (isProAccount) {
-                                            "Dès qu'un propriétaire réserve un rendez-vous ou vous contacte pour une garde, la conversation apparaît ici."
-                                        } else {
-                                            "Dès qu'un coup de cœur est mutuel avec un maître, votre discussion apparaît ici. Consultez aussi l'onglet « Affinités » !"
+                                        text = when {
+                                            searchQuery.isNotBlank() -> "Essayez un autre prénom, nom de chien ou quartier de Rennes."
+                                            isProAccount -> "Dès qu'un propriétaire réserve un rendez-vous ou vous contacte pour une garde, la conversation apparaît ici."
+                                            else -> "Dès qu'un coup de cœur est mutuel avec un maître, votre discussion apparaît ici. Consultez aussi l'onglet « Affinités » !"
                                         },
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -468,7 +538,7 @@ private fun MatchesListView(
                             }
                         }
                     } else {
-                        items(regularMatches) { match ->
+                        items(filteredRegularMatches, key = { it.id }) { match ->
                             val lastMessage = match.messages.lastOrNull()
                             Surface(
                                 color = MaterialTheme.colorScheme.surface,
@@ -581,6 +651,20 @@ private fun MatchesListView(
                                             }
                                         }
                                     }
+
+                                    IconButton(
+                                        onClick = { matchPendingDelete = match },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("delete_conversation_btn_${match.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = "Supprimer ou archiver la discussion",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.5.dp)
@@ -593,7 +677,7 @@ private fun MatchesListView(
                 // ==========================================
                 // 2. ONGLET MATCHS (Liste complète des profils matchés)
                 // ==========================================
-                if (regularMatches.isEmpty()) {
+                if (filteredRegularMatches.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -637,7 +721,7 @@ private fun MatchesListView(
                                 LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    items(regularMatches) { match ->
+                                    items(filteredRegularMatches, key = { "carousel_${it.id}" }) { match ->
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier
@@ -685,7 +769,7 @@ private fun MatchesListView(
                         // Detailed Match Cards
                         item {
                             Text(
-                                text = "PROFILS MATCHÉS (${regularMatches.size})",
+                                text = "PROFILS MATCHÉS (${filteredRegularMatches.size})",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -693,7 +777,7 @@ private fun MatchesListView(
                             )
                         }
 
-                        items(regularMatches) { match ->
+                        items(filteredRegularMatches, key = { "card_${it.id}" }) { match ->
                             val dog = match.profile.dog
                             val human = match.profile.human
 
@@ -870,6 +954,41 @@ private fun MatchesListView(
                 )
             }
         }
+    }
+
+    matchPendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { matchPendingDelete = null },
+            title = {
+                Text(
+                    text = "Supprimer cette discussion ?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "La conversation avec ${target.profile.displayTitleWithPet} sera retirée de votre messagerie.",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onArchiveOrDeleteConversation(target)
+                        matchPendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PassRed),
+                    modifier = Modifier.testTag("confirm_delete_conversation_btn")
+                ) {
+                    Text("Supprimer")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { matchPendingDelete = null }) {
+                    Text("Annuler")
+                }
+            }
+        )
     }
 }
 
@@ -1380,6 +1499,44 @@ private fun ChatDetailView(
                     modifier = Modifier.testTag("quick_share_phone_chip")
                 )
             }
+
+            // Réponses rapides dédiées aux gardes de soirée & occasionnelles
+            item {
+                AssistChip(
+                    onClick = {
+                        inputText = "🌙 Coucou ! Pour la garde de soirée, tu pars vers quelle heure et tu penses rentrer vers quelle heure ?"
+                    },
+                    label = {
+                        Text("🌙 Horaires soirée", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogAmberDark)
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogAmberLight.copy(alpha = 0.7f)),
+                    modifier = Modifier.testTag("quick_sitting_hours_chip")
+                )
+            }
+            item {
+                AssistChip(
+                    onClick = {
+                        inputText = "🥣 Peux-tu me donner les consignes de repas, la dernière sortie pipi (ex : 22h) et ses habitudes du soir ?"
+                    },
+                    label = {
+                        Text("🥣 Consignes repas & 22h", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer.copy(alpha = 0.7f)),
+                    modifier = Modifier.testTag("quick_sitting_instructions_chip")
+                )
+            }
+            item {
+                AssistChip(
+                    onClick = {
+                        inputText = "📸 Tout se passe très bien par ici ! Je t'envoie des nouvelles et une photo tout à l'heure 🐾"
+                    },
+                    label = {
+                        Text("📸 Nouvelles / photo ?", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralDark)
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = DogCoralLight.copy(alpha = 0.7f)),
+                    modifier = Modifier.testTag("quick_sitting_photo_chip")
+                )
+            }
             }
         }
 
@@ -1403,7 +1560,7 @@ private fun ChatDetailView(
                         )
                     },
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(48.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                         .testTag("chat_pick_photo_button")
                 ) {
@@ -1411,7 +1568,7 @@ private fun ChatDetailView(
                         imageVector = Icons.Default.PhotoCamera,
                         contentDescription = "Envoyer une photo",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
@@ -1424,7 +1581,7 @@ private fun ChatDetailView(
                         onSendVoiceMemo(14)
                     },
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(48.dp)
                         .background(DogCoralLight, CircleShape)
                         .testTag("chat_voice_memo_button")
                 ) {
@@ -1432,7 +1589,7 @@ private fun ChatDetailView(
                         imageVector = Icons.Default.Mic,
                         contentDescription = "Envoyer un vocal",
                         tint = DogCoralDark,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
@@ -1460,7 +1617,7 @@ private fun ChatDetailView(
                     },
                     enabled = inputText.isNotBlank(),
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .background(if (inputText.isNotBlank()) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                         .testTag("send_message_button")
                 ) {

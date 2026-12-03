@@ -48,6 +48,7 @@ import com.example.location.LocationHelper
 import com.example.model.*
 import com.example.ui.UserProfileData
 import com.example.ui.theme.*
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -192,10 +193,25 @@ fun DogMapAndCommunityScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var currentTab by remember(selectedTab) { mutableStateOf(selectedTab) }
+    var currentTab by remember { mutableStateOf(selectedTab) }
+    val communityTabHistory = remember { mutableStateListOf<CommunityTab>() }
+    LaunchedEffect(selectedTab) {
+        if (currentTab != selectedTab) {
+            currentTab = selectedTab
+        }
+    }
     val switchCommunityTab: (CommunityTab) -> Unit = { tab ->
-        currentTab = tab
-        onSelectTab(tab)
+        if (tab != currentTab) {
+            communityTabHistory.add(currentTab)
+            if (communityTabHistory.size > 10) communityTabHistory.removeAt(0)
+            currentTab = tab
+            onSelectTab(tab)
+        }
+    }
+    BackHandler(enabled = communityTabHistory.isNotEmpty()) {
+        val previous = communityTabHistory.removeAt(communityTabHistory.lastIndex)
+        currentTab = previous
+        onSelectTab(previous)
     }
 
     // Dialogs
@@ -2284,7 +2300,7 @@ private fun RennesParksMapContent(
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isSpotFav) Icons.Filled.Star else Icons.Outlined.StarOutline,
@@ -2354,6 +2370,25 @@ private fun RennesParksMapContent(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        IconButton(
+                            onClick = {
+                                GoogleMapsHelper.openNavigation(
+                                    context = context,
+                                    latitude = spot.latitude,
+                                    longitude = spot.longitude,
+                                    label = spot.name
+                                )
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("spot_navigate_btn_${spot.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Directions,
+                                contentDescription = "Itinéraire Google Maps vers ${spot.name}",
+                                tint = DogTealSecondary
+                            )
+                        }
                         TextButton(onClick = { onSelectSpot(spot) }) {
                             Text("Voir détails & avis", fontSize = 11.sp)
                         }
@@ -2361,7 +2396,7 @@ private fun RennesParksMapContent(
                             onClick = { onCreateWalkAtSpot(spot) },
                             colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.height(34.dp)
+                            modifier = Modifier.heightIn(min = 40.dp)
                         ) {
                             Text("Balade collective ici", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
@@ -4722,6 +4757,8 @@ private fun ServicesAndCommunityHelpContent(
     var subTab by remember { mutableStateOf(0) } // 0: Pet-Sitting Pro, 1: Entraide & Gardes, 2: Pros Canins
     var petSitFilter by remember { mutableStateOf<PetSittingServiceType?>(null) }
     var helpFilter by remember { mutableStateOf<DogHelpType?>(null) }
+    var timeFilter by remember { mutableStateOf(SittingTimeFilter.TOUTES) }
+    var sectorFilter by remember { mutableStateOf<String?>(null) }
     var proCategoryFilter by remember { mutableStateOf<String?>(null) }
     var offerToBook by remember { mutableStateOf<PetSittingOffer?>(null) }
     var appointmentToReview by remember { mutableStateOf<ProAppointment?>(null) }
@@ -4769,9 +4806,19 @@ private fun ServicesAndCommunityHelpContent(
         (sittingRequests + remoteSittingRequests).sortedByDescending { it.createdAt }
     }
 
-    val filteredRequests = remember(helpFilter, mergedRequests) {
-        if (helpFilter != null) mergedRequests.filter { it.helpType == helpFilter }
-        else mergedRequests
+    val filteredRequests = remember(helpFilter, timeFilter, sectorFilter, mergedRequests) {
+        SittingFilterHelper.filterRequests(
+            requests = mergedRequests,
+            helpTypeFilter = helpFilter,
+            timeFilter = timeFilter,
+            sectorFilter = sectorFilter
+        )
+    }
+
+    val availableSectors = remember(mergedRequests) {
+        (listOf("Thabor", "Saint-Martin", "Gayeulles", "Villejean", "Gare", "Bréquigny", "Beaulieu") +
+            mergedRequests.mapNotNull { req -> req.sector.takeIf { it.isNotBlank() } })
+            .distinct()
     }
 
     val categories = listOf("Tous", "Éducateurs", "Toiletteurs", "Ostéos", "Pensions")
@@ -5464,22 +5511,52 @@ private fun ServicesAndCommunityHelpContent(
                 )
             }
 
-            // Filtres par type d'entraide
+            // Filtres par type d'entraide, créneau horaire & secteur Rennes
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
-                        FilterChip(
-                            selected = helpFilter == null,
-                            onClick = { helpFilter = null },
-                            label = { Text("Toutes (${mergedRequests.size})", fontSize = 11.sp) }
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = helpFilter == null,
+                                onClick = { helpFilter = null },
+                                label = { Text("Toutes (${mergedRequests.size})", fontSize = 11.sp) }
+                            )
+                        }
+                        items(DogHelpType.entries) { type ->
+                            FilterChip(
+                                selected = helpFilter == type,
+                                onClick = { helpFilter = if (helpFilter == type) null else type },
+                                label = { Text("${type.emoji} ${type.label}", fontSize = 11.sp) }
+                            )
+                        }
                     }
-                    items(DogHelpType.entries) { type ->
-                        FilterChip(
-                            selected = helpFilter == type,
-                            onClick = { helpFilter = if (helpFilter == type) null else type },
-                            label = { Text("${type.emoji} ${type.label}", fontSize = 11.sp) }
-                        )
+
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(SittingTimeFilter.entries) { slot ->
+                            FilterChip(
+                                selected = timeFilter == slot,
+                                onClick = { timeFilter = slot },
+                                label = { Text(slot.label, fontSize = 11.sp) },
+                                modifier = Modifier.testTag("sitting_time_filter_${slot.name}")
+                            )
+                        }
+                    }
+
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = sectorFilter == null,
+                                onClick = { sectorFilter = null },
+                                label = { Text("📍 Tous secteurs", fontSize = 11.sp) }
+                            )
+                        }
+                        items(availableSectors) { sec ->
+                            FilterChip(
+                                selected = sectorFilter == sec,
+                                onClick = { sectorFilter = if (sectorFilter == sec) null else sec },
+                                label = { Text(sec, fontSize = 11.sp) }
+                            )
+                        }
                     }
                 }
             }
@@ -5987,4 +6064,44 @@ private fun SittingWellbeingBenefitsCard(
         }
     }
 }
+
+enum class SittingTimeFilter(val label: String) {
+    TOUTES("Tous créneaux"),
+    SOIREE("🌙 Soirée"),
+    WEEKEND("🧳 Week-end / Journée"),
+    PROPOSITION("🤝 Offres dispo")
+}
+
+object SittingFilterHelper {
+    fun filterRequests(
+        requests: List<DogSittingHelpRequest>,
+        helpTypeFilter: DogHelpType?,
+        timeFilter: SittingTimeFilter,
+        sectorFilter: String?
+    ): List<DogSittingHelpRequest> {
+        return requests.filter { req ->
+            val matchesType = helpTypeFilter == null || req.helpType == helpTypeFilter
+            val matchesTime = when (timeFilter) {
+                SittingTimeFilter.TOUTES -> true
+                SittingTimeFilter.SOIREE -> req.helpType == DogHelpType.GARDE_SOIREE ||
+                    req.dateDisplay.contains("soir", ignoreCase = true) ||
+                    req.dateDisplay.contains("19h", ignoreCase = true) ||
+                    req.dateDisplay.contains("20h", ignoreCase = true) ||
+                    req.dateDisplay.contains("21h", ignoreCase = true) ||
+                    req.dateDisplay.contains("nuit", ignoreCase = true)
+                SittingTimeFilter.WEEKEND -> req.helpType == DogHelpType.WEEKEND_VACANCES ||
+                    req.helpType == DogHelpType.GARDE_JOURNEE ||
+                    req.dateDisplay.contains("week", ignoreCase = true) ||
+                    req.dateDisplay.contains("samedi", ignoreCase = true) ||
+                    req.dateDisplay.contains("dimanche", ignoreCase = true)
+                SittingTimeFilter.PROPOSITION -> req.helpType == DogHelpType.PROPOSITION_AIDE
+            }
+            val matchesSector = sectorFilter.isNullOrBlank() ||
+                sectorFilter == "Tous secteurs" ||
+                req.sector.contains(sectorFilter, ignoreCase = true)
+            matchesType && matchesTime && matchesSector
+        }
+    }
+}
+
 

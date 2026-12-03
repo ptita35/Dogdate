@@ -38,10 +38,13 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug
+        run: gradle :app:assembleDebug --no-daemon
 
       - name: Prepare DogDate.apk
-        run: cp app/build/outputs/apk/debug/app-debug.apk DogDate.apk
+        run: |
+          mkdir -p apk
+          cp app/build/outputs/apk/debug/app-debug.apk DogDate.apk
+          cp app/build/outputs/apk/debug/app-debug.apk apk/DogDate.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -57,3 +60,15 @@ jobs:
           body: Dernière version compilée de l'application Android DogDate.
           files: DogDate.apk
           make_latest: true
+
+      - name: Commit apk/DogDate.apk to repository
+        if: "!contains(github.event.head_commit.message, '[skip ci]')"
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f apk/DogDate.apk
+          if ! git diff --staged --quiet; then
+            git commit -m "Build DogDate APK [skip ci]"
+            git push
+          fi

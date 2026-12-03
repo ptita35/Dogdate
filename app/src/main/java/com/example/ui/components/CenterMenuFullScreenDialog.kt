@@ -71,6 +71,7 @@ fun CenterMenuFullScreenDialog(
     isDarkMode: Boolean,
     unreadMatchCount: Int,
     hasLostDogAlert: Boolean,
+    pendingSittingCount: Int = 0,
     activeFilterCount: Int,
     onDismiss: () -> Unit,
     onSelectMainTab: (MainNavTab) -> Unit,
@@ -232,20 +233,26 @@ fun CenterMenuFullScreenDialog(
         }
     }
 
-    val communityActions = remember(currentTab, selectedCommunityTab, hasLostDogAlert) {
+    val communityActions = remember(currentTab, selectedCommunityTab, hasLostDogAlert, pendingSittingCount) {
         CommunityTab.entries.map { tab ->
             val isSos = tab == CommunityTab.SAFETY_ALERTS
+            val isServices = tab == CommunityTab.SERVICES
             CenterMenuGridAction(
                 id = "community_${tab.name}",
                 emoji = tab.emoji,
                 title = tab.label,
                 subtitle = when {
                     isSos && hasLostDogAlert -> "Alerte active !"
-                    tab == CommunityTab.SERVICES -> "Pet-Sitting, Soirées & Pros"
+                    isServices && pendingSittingCount > 0 -> "$pendingSittingCount demande(s) ouverte(s)"
+                    isServices -> "Pet-Sitting, Soirées & Pros"
                     else -> "Rennes Métropole"
                 },
                 accentColor = if (isSos && hasLostDogAlert) Color(0xFFD32F2F) else DogTealSecondary,
-                badgeText = if (isSos && hasLostDogAlert) "!" else null,
+                badgeText = when {
+                    isSos && hasLostDogAlert -> "!"
+                    isServices && pendingSittingCount > 0 -> pendingSittingCount.toString()
+                    else -> null
+                },
                 badgeDanger = isSos && hasLostDogAlert,
                 isActive = currentTab == MainNavTab.DUO_WALKS && selectedCommunityTab == tab,
                 onClick = {

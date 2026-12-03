@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.FilterAlt
@@ -78,6 +79,8 @@ fun DiscoveryScreen(
     onOpenBetaFeedback: () -> Unit = {},
     isAdvancedSearchActive: Boolean = false,
     onSetAdvancedSearchActive: (Boolean) -> Unit = {},
+    canUndoSwipe: Boolean = false,
+    onUndoSwipe: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeLogo = remember(selectedLogoId) {
@@ -119,165 +122,161 @@ fun DiscoveryScreen(
                     .weight(1f)
             )
         } else {
-            // Mode Pause / Vacances (Incognito) (#9)
-            if (userProfile.isIncognitoPaused) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = DogAmberLight,
+            // Compact Status & Quick-Switch Pill Row (remplace les 5 bannières empilées)
+            val hasTopPills = userProfile.isIncognitoPaused ||
+                (userProfile.hasPet && userProfile.allDogs.size > 1) ||
+                userProfile.isFlashWalkActive() ||
+                isLocationActive ||
+                filterCriteria.activeFilterCount > 0
+
+            if (hasTopPills) {
+                LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp)
-                        .testTag("incognito_paused_banner")
+                        .padding(horizontal = 14.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "🌙 Mode Pause actif${if (userProfile.incognitoReason.isNotBlank()) " (${userProfile.incognitoReason})" else ""} • Carte masquée",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DogAmberDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(
-                            onClick = { onToggleIncognitoPause(false, "") },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                        ) {
-                            Text("Réactiver", fontSize = 11.sp, fontWeight = FontWeight.Black, color = DogCoralPrimary)
+                    if (userProfile.isIncognitoPaused) {
+                        item(key = "pill_pause") {
+                            InputChip(
+                                selected = true,
+                                onClick = { onToggleIncognitoPause(false, "") },
+                                label = {
+                                    Text(
+                                        text = "🌙 Pause • Réactiver",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Réactiver la carte",
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                },
+                                colors = InputChipDefaults.inputChipColors(
+                                    selectedContainerColor = DogAmberLight,
+                                    selectedLabelColor = DogAmberDark
+                                ),
+                                modifier = Modifier.testTag("incognito_paused_banner")
+                            )
+                        }
+                    }
+
+                    if (userProfile.hasPet && userProfile.allDogs.size > 1) {
+                        val activeId = userProfile.activeWalkDog?.id ?: userProfile.allDogs.first().id
+                        items(userProfile.allDogs, key = { "dog_pill_${it.id}" }) { d ->
+                            FilterChip(
+                                selected = d.id == activeId,
+                                onClick = { onSelectActiveWalkDog(d.id) },
+                                label = {
+                                    Text(
+                                        text = "🦮 ${d.name}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            )
+                        }
+                    }
+
+                    if (userProfile.isFlashWalkActive()) {
+                        item(key = "pill_flash_walk") {
+                            AssistChip(
+                                onClick = { isFlashWalkDialogOpen = true },
+                                label = {
+                                    Text(
+                                        text = "⚡ Balade Éclair active",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                colors = AssistChipDefaults.assistChipColors(
+                                    containerColor = DogAmberLight.copy(alpha = 0.65f),
+                                    labelColor = DogAmberDark
+                                )
+                            )
+                        }
+                    }
+
+                    if (isLocationActive) {
+                        item(key = "pill_gps") {
+                            AssistChip(
+                                onClick = onOpenNearby,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.NearMe,
+                                        contentDescription = null,
+                                        tint = DogTealDark,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = "GPS actif",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DogTealDark
+                                    )
+                                },
+                                colors = AssistChipDefaults.assistChipColors(
+                                    containerColor = DogTealContainer.copy(alpha = 0.65f)
+                                )
+                            )
+                        }
+                    }
+
+                    if (filterCriteria.activeFilterCount > 0) {
+                        item(key = "pill_filters") {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = DogCoralLight.copy(alpha = 0.7f),
+                                border = BorderStroke(1.dp, DogCoralPrimary.copy(alpha = 0.35f))
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(start = 10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.FilterList,
+                                        contentDescription = null,
+                                        tint = DogCoralDark,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "${filterCriteria.activeFilterCount} filtre(s) • < ${filterCriteria.maxDistanceKm.toInt()} km",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DogCoralDark,
+                                        modifier = Modifier.clickable { onOpenFilters() }
+                                    )
+                                    IconButton(
+                                        onClick = onResetFilters,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("reset_filters_pill_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Réinitialiser les filtres",
+                                            tint = DogCoralDark,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Sélecteur « Avec quel chien je sors aujourd'hui ? » (#10)
-            if (userProfile.hasPet && userProfile.allDogs.size > 1) {
-                val activeId = userProfile.activeWalkDog?.id ?: userProfile.allDogs.first().id
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    item {
-                        Text("🦮 Sortie avec :", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    items(userProfile.allDogs, key = { it.id }) { d ->
-                        FilterChip(
-                            selected = d.id == activeId,
-                            onClick = { onSelectActiveWalkDog(d.id) },
-                            label = { Text("${d.breed.emoji} ${d.name}", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                        )
-                    }
-                }
-            }
-
-            // Mode Balade Éclair affiché uniquement lorsqu'il est actif (activable depuis le menu central)
-            if (userProfile.isFlashWalkActive()) {
-                FlashWalkQuickBanner(
-                    isActive = true,
-                    expiresAtMillis = userProfile.flashWalkExpiresAtMillis,
-                    note = userProfile.flashWalkNote,
-                    onOpenConfig = { isFlashWalkDialogOpen = true },
-                    onStop = { onToggleFlashWalk(false, 1, "") },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                )
-            }
-
-            // GPS Proximity Indicator Bar
-            if (isLocationActive) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = DogTealContainer.copy(alpha = 0.6f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.NearMe,
-                        contentDescription = null,
-                        tint = DogTealDark,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "📍 Localisation GPS active • Profils classés par proximité",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DogTealDark
-                    )
-                }
-            }
-        }
-
-        // Active filters bar
-        if (filterCriteria.activeFilterCount > 0) {
-            Surface(
-                color = DogCoralLight.copy(alpha = 0.6f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.FilterList,
-                        contentDescription = null,
-                        tint = DogCoralDark,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = buildString {
-                            if (filterCriteria.sortBy != DogSortOption.PROXIMITY) {
-                                append("${filterCriteria.sortBy.emoji} ${filterCriteria.sortBy.label.substringBefore(" (")} • ")
-                            }
-                            if (filterCriteria.selectedEnergies.isNotEmpty()) {
-                                append("Énergie : ${filterCriteria.selectedEnergies.joinToString { it.label.substringBefore(" /") }} • ")
-                            }
-                            if (filterCriteria.onlyGoodWithKids) {
-                                append("👶 Enfants bienvenus • ")
-                            }
-                            if (filterCriteria.selectedTemperaments.isNotEmpty()) {
-                                append("${filterCriteria.selectedTemperaments.joinToString(", ")} • ")
-                            }
-                            if (filterCriteria.selectedPlayStyles.isNotEmpty()) {
-                                append("Jeu : ${filterCriteria.selectedPlayStyles.joinToString { it.label }} • ")
-                            }
-                            if (filterCriteria.selectedBreeds.isNotEmpty()) {
-                                append(filterCriteria.selectedBreeds.joinToString(", ") { it.displayName })
-                                append(" • ")
-                            }
-                            append("< ${filterCriteria.maxDistanceKm.toInt()} km")
-                        },
-                        fontSize = 11.sp,
-                        color = DogCoralDark,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1
-                    )
-                    IconButton(
-                        onClick = onResetFilters,
-                        modifier = Modifier.size(20.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = "Réinitialiser", tint = DogCoralDark, modifier = Modifier.size(14.dp))
-                    }
-                }
-            }
-        }
-
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Main Card Stack Area
-        Box(
+        // Main Card Stack Area (responsive BoxWithConstraints, sans hauteur figée 540.dp)
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -285,12 +284,14 @@ fun DiscoveryScreen(
             contentAlignment = Alignment.Center
         ) {
             if (currentProfile != null) {
+                val cardMaxWidth = 520.dp
                 // Background peeking card for visual depth
                 if (nextProfile != null) {
                     Box(
                         modifier = Modifier
+                            .widthIn(max = cardMaxWidth)
                             .fillMaxWidth(0.92f)
-                            .height(510.dp)
+                            .fillMaxHeight(0.96f)
                             .offset(y = 12.dp)
                             .clip(RoundedCornerShape(26.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -298,16 +299,21 @@ fun DiscoveryScreen(
                     )
                 }
 
-                // Foreground active Swipe Card
-                SwipeCard(
-                    profile = currentProfile,
-                    onSwipeRight = { onSwipeRight(currentProfile) },
-                    onSwipeLeft = { onSwipeLeft(currentProfile) },
-                    onOpenDetails = { onOpenDetails(currentProfile) },
-                    onAddToFavorites = { onAddToFavorites(currentProfile) },
-                    onReactToPhoto = { photoReactionTarget = currentProfile },
-                    userWalkTimeSlots = userProfile.walkTimeSlots
-                )
+                // Foreground active Swipe Card keyed strictly on currentProfile.id
+                key(currentProfile.id) {
+                    SwipeCard(
+                        profile = currentProfile,
+                        onSwipeRight = { onSwipeRight(currentProfile) },
+                        onSwipeLeft = { onSwipeLeft(currentProfile) },
+                        onOpenDetails = { onOpenDetails(currentProfile) },
+                        onAddToFavorites = { onAddToFavorites(currentProfile) },
+                        onReactToPhoto = { photoReactionTarget = currentProfile },
+                        userWalkTimeSlots = userProfile.walkTimeSlots,
+                        modifier = Modifier
+                            .widthIn(max = cardMaxWidth)
+                            .fillMaxSize()
+                    )
+                }
             } else {
                 // Empty Deck State
                 Card(
@@ -416,10 +422,48 @@ fun DiscoveryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.Top
             ) {
+                // 0. Undo Button (Retour sur le dernier profil)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.testTag("action_undo_container")
+                ) {
+                    Box(
+                        modifier = Modifier.size(50.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            shadowElevation = if (canUndoSwipe) 4.dp else 0.dp,
+                            color = if (canUndoSwipe) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            IconButton(
+                                onClick = onUndoSwipe,
+                                enabled = canUndoSwipe,
+                                modifier = Modifier.testTag("action_undo_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Undo,
+                                    contentDescription = "Retour au profil précédent",
+                                    tint = if (canUndoSwipe) DogAmberDark else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Retour",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (canUndoSwipe) DogAmberDark else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    )
+                }
+
                 // 1. Pass Button (Croix) + Texte "Passer"
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -606,7 +650,30 @@ fun DiscoveryScreen(
                 }
             }
         } else {
-            Spacer(modifier = Modifier.height(20.dp))
+            if (canUndoSwipe) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    OutlinedButton(
+                        onClick = onUndoSwipe,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("empty_undo_swipe_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Revenir au dernier profil", fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(20.dp))
+            }
         }
         }
     }

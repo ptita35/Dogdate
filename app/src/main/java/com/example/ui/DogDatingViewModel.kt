@@ -150,9 +150,18 @@ data class UserProfileData(
         } else emptyList()
 }
 
+data class SwipeHistoryEntry(
+    val profileId: String,
+    val previousIndex: Int,
+    val wasRightSwipe: Boolean,
+    val wasSuperWoof: Boolean = false
+)
+
 data class DogDatingUiState(
     val profiles: List<DatingProfile> = DogDatingData.INITIAL_PROFILES,
     val currentIndex: Int = 0,
+    val swipeHistory: List<SwipeHistoryEntry> = emptyList(),
+    val hiddenConversationIds: Set<String> = emptySet(),
     val filterCriteria: FilterCriteria = FilterCriteria(),
     val matches: List<MatchItem> = DogDatingData.INITIAL_MATCHES,
     val favorites: List<FavoriteProfileItem> = emptyList(), // Profils en favoris (envoi aléatoire programmé)
@@ -301,6 +310,8 @@ class DogDatingViewModel(
     private var isFirstProfilesEmission = true
     private val notifiedSwipeIds = mutableSetOf<String>()
     private val knownConvMessageTimestamps = mutableMapOf<String, Long>()
+    private val seenSittingCoWalkIds = mutableSetOf<String>()
+    private var isFirstCoWalkEmission = true
 
     private fun isCurrentUserAdmin(): Boolean {
         return BackgroundEmailHelper.isAuthenticatedSupervisor()
@@ -434,13 +445,14 @@ class DogDatingViewModel(
         val savedStamps = loadParkStampsFromPrefs(prefs)
         val savedLastWalkMillis = prefs.getLong("last_walk_at_millis", 0L)
         val savedLastWalkSpot = prefs.getString("last_walk_spot", "") ?: ""
+        val savedHiddenConvs = prefs.getStringSet("hidden_conversation_ids", emptySet())?.toSet() ?: emptySet()
 
         _uiState.update {
-            val initialMatches = if (it.matches.any { m -> m.id == "match_admin_official" }) {
+            val initialMatches = (if (it.matches.any { m -> m.id == "match_admin_official" }) {
                 it.matches
             } else {
                 listOf(adminMatch) + it.matches
-            }
+            }).filterNot { m -> m.id in savedHiddenConvs }
             val effectiveUserProfile = (savedProfile ?: it.userProfile).let { up ->
                 if (isSavedSupervisor) {
                     up.copy(
@@ -463,6 +475,7 @@ class DogDatingViewModel(
                 firebaseAuthEmail = savedUserEmail,
                 userProfile = effectiveUserProfile,
                 matches = initialMatches,
+                hiddenConversationIds = savedHiddenConvs,
                 parkStamps = savedStamps,
                 lastWalkTracker = LastWalkTracker(savedLastWalkMillis, savedLastWalkSpot),
                 areSwipeRemindersEnabled = if (isSavedSupervisor) false else it.areSwipeRemindersEnabled
@@ -1211,9 +1224,10 @@ class DogDatingViewModel(
         userConversationsJob = viewModelScope.launch {
             repo.observeUserConversations(myUid).collect { convDocs ->
                 val ownIds = getAllOwnUserIds() + myUid
+                val hiddenIds = _uiState.value.hiddenConversationIds
                 for (doc in convDocs) {
                     val convId = (doc["docId"] as? String) ?: (doc["id"] as? String) ?: continue
-                    if (convId == "match_admin_official") continue
+                    if (convId == "match_admin_official" || convId in hiddenIds) continue
                     @Suppress("UNCHECKED_CAST")
                     val participantIds = (doc["participantIds"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
                     val partnerId = participantIds.firstOrNull { it !in ownIds } ?: continue
@@ -1399,6 +1413,33 @@ class DogDatingViewModel(
         neighborhoodCoWalksJob?.cancel()
         neighborhoodCoWalksJob = viewModelScope.launch {
             repo.observeNeighborhoodCoWalks().collect { remote ->
+                val ownIds = getAllOwnUserIds() + getEffectiveUserId()
+                if (isFirstCoWalkEmission) {
+                    seenSittingCoWalkIds.addAll(remote.map { it.id })
+                    isFirstCoWalkEmission = false
+                } else {
+                    val newRemoteSitting = remote.firstOrNull { req ->
+                        req.id !in seenSittingCoWalkIds &&
+                            !req.isMatched &&
+                            req.requesterId.isNotBlank() &&
+                            req.requesterId !in ownIds &&
+                            (req.reasonBadge.contains("Garde", ignoreCase = true) ||
+                                req.reasonBadge.contains("Soir", ignoreCase = true) ||
+                                req.reasonBadge.contains("Week-end", ignoreCase = true) ||
+                                req.reasonBadge.contains("Propose", ignoreCase = true))
+                    }
+                    seenSittingCoWalkIds.addAll(remote.map { it.id })
+                    if (newRemoteSitting != null && _uiState.value.areMessageAlertsEnabled) {
+                        DogDatingNotificationHelper.showSittingHelpNotification(
+                            context = getApplication(),
+                            authorName = newRemoteSitting.requesterName,
+                            dogName = newRemoteSitting.dogName,
+                            sector = newRemoteSitting.sector,
+                            scheduleText = newRemoteSitting.scheduleText,
+                            requestId = newRemoteSitting.id
+                        )
+                    }
+                }
                 if (remote.isNotEmpty()) {
                     _uiState.update { it.copy(coWalkRequests = remote) }
                 }
@@ -1703,7 +1744,16 @@ class DogDatingViewModel(
         val convId = FirestoreDogDatingRepository.canonicalConversationId(currentUserId, profile.id)
 
         _uiState.update { current ->
-            current.copy(currentIndex = current.currentIndex + 1)
+            val nextHistory = (current.swipeHistory + SwipeHistoryEntry(
+                profileId = profile.id,
+                previousIndex = current.currentIndex,
+                wasRightSwipe = true,
+                wasSuperWoof = false
+            )).takeLast(20)
+            current.copy(
+                currentIndex = current.currentIndex + 1,
+                swipeHistory = nextHistory
+            )
         }
         logSelfSurveillanceActivity("SWIPE_LIKE", "Like envoyé à ${profile.human.name}")
 
@@ -1758,7 +1808,18 @@ class DogDatingViewModel(
 
     fun onSwipeLeft(profile: DatingProfile) {
         val currentUserId = getEffectiveUserId()
-        _uiState.update { it.copy(currentIndex = it.currentIndex + 1) }
+        _uiState.update { current ->
+            val nextHistory = (current.swipeHistory + SwipeHistoryEntry(
+                profileId = profile.id,
+                previousIndex = current.currentIndex,
+                wasRightSwipe = false,
+                wasSuperWoof = false
+            )).takeLast(20)
+            current.copy(
+                currentIndex = current.currentIndex + 1,
+                swipeHistory = nextHistory
+            )
+        }
         logSelfSurveillanceActivity("SWIPE_PASS", "Profil passé : ${profile.human.name}")
 
         // Enregistre le dislike dans Firebase Firestore
@@ -1769,6 +1830,29 @@ class DogDatingViewModel(
                 isLike = false,
                 targetProfile = profile
             )
+        }
+    }
+
+    fun undoLastSwipe() {
+        val currentState = _uiState.value
+        val lastEntry = currentState.swipeHistory.lastOrNull() ?: return
+        val maxValidIdx = (filteredProfiles.size - 1).coerceAtLeast(0)
+        val restoredIndex = lastEntry.previousIndex.coerceIn(0, maxValidIdx)
+
+        _uiState.update { state ->
+            state.copy(
+                currentIndex = restoredIndex,
+                swipeHistory = state.swipeHistory.dropLast(1)
+            )
+        }
+        logSelfSurveillanceActivity("SWIPE_UNDO", "Retour sur le profil précédent")
+
+        val myUid = getEffectiveUserId()
+        val alreadyMatched = currentState.matches.any { it.profile.id == lastEntry.profileId }
+        if (!lastEntry.wasSuperWoof && !alreadyMatched) {
+            viewModelScope.launch {
+                repository?.deleteSwipeInteraction(myUid, lastEntry.profileId)
+            }
         }
     }
 
@@ -1787,6 +1871,12 @@ class DogDatingViewModel(
 
         _uiState.update { current ->
             val nextIdx = current.currentIndex + 1
+            val nextHistory = (current.swipeHistory + SwipeHistoryEntry(
+                profileId = profile.id,
+                previousIndex = current.currentIndex,
+                wasRightSwipe = true,
+                wasSuperWoof = true
+            )).takeLast(20)
             val existing = current.matches.find { it.profile.id == profile.id || it.id == convId }
             val sentMsg = ChatMessage(
                 id = "super_me_${System.currentTimeMillis()}",
@@ -1809,6 +1899,7 @@ class DogDatingViewModel(
             val updatedMatches = listOf(newMatch) + current.matches.filter { it.profile.id != profile.id && it.id != convId }
             current.copy(
                 currentIndex = nextIdx,
+                swipeHistory = nextHistory,
                 matches = updatedMatches
             )
         }
@@ -2265,11 +2356,27 @@ class DogDatingViewModel(
         }
         val openedMatch = match.copy(id = resolvedConvId, hasUnread = false)
 
-        _uiState.update { state ->
-            val updatedMatches = state.matches.map {
-                if (it.id == match.id || it.id == resolvedConvId) openedMatch else it
+        if (!isAdminThread && resolvedConvId in _uiState.value.hiddenConversationIds) {
+            val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+            val nextHidden = _uiState.value.hiddenConversationIds - resolvedConvId
+            prefs.edit().putStringSet("hidden_conversation_ids", nextHidden).apply()
+            _uiState.update { state ->
+                val updatedMatches = state.matches.map {
+                    if (it.id == match.id || it.id == resolvedConvId) openedMatch else it
+                }
+                state.copy(
+                    matches = updatedMatches,
+                    activeChatMatch = openedMatch,
+                    hiddenConversationIds = nextHidden
+                )
             }
-            state.copy(matches = updatedMatches, activeChatMatch = openedMatch)
+        } else {
+            _uiState.update { state ->
+                val updatedMatches = state.matches.map {
+                    if (it.id == match.id || it.id == resolvedConvId) openedMatch else it
+                }
+                state.copy(matches = updatedMatches, activeChatMatch = openedMatch)
+            }
         }
 
         if (isAdminThread) {
@@ -2302,6 +2409,31 @@ class DogDatingViewModel(
         chatMessagesJob?.cancel()
         chatMessagesJob = null
         _uiState.update { it.copy(activeChatMatch = null) }
+    }
+
+    fun archiveOrDeleteConversation(match: MatchItem) {
+        if (match.id == "match_admin_official" || match.profile.id == "admin_official_support") return
+        val myUid = getEffectiveUserId()
+        val resolvedConvId = if (match.id.startsWith("conv_")) {
+            match.id
+        } else {
+            FirestoreDogDatingRepository.canonicalConversationId(myUid, match.profile.id)
+        }
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        val nextHidden = _uiState.value.hiddenConversationIds + setOf(match.id, resolvedConvId)
+        prefs.edit().putStringSet("hidden_conversation_ids", nextHidden).apply()
+
+        _uiState.update { state ->
+            val clearActive = state.activeChatMatch?.id == match.id || state.activeChatMatch?.id == resolvedConvId
+            state.copy(
+                matches = state.matches.filterNot { it.id == match.id || it.id == resolvedConvId || it.profile.id == match.profile.id },
+                activeChatMatch = if (clearActive) null else state.activeChatMatch,
+                hiddenConversationIds = nextHidden
+            )
+        }
+        viewModelScope.launch {
+            repository?.deleteConversation(resolvedConvId)
+        }
     }
 
     fun sendMessage(
@@ -4080,17 +4212,38 @@ class DogDatingViewModel(
     }
 
     fun markSittingHelpFulfilled(requestId: String) {
+        val rawId = requestId.removePrefix("cowalk_")
+        val candidateIds = setOf(requestId, rawId, "cowalk_$rawId")
+        val uid = getEffectiveUserId()
+        val helperName = _uiState.value.userProfile.firstName.ifBlank { "Membre DogDate" }
         _uiState.update { state ->
-            val updated = state.dogSittingRequests.map { req ->
-                if (req.id == requestId) req.copy(isFulfilled = true) else req
+            val updatedSitting = state.dogSittingRequests.map { req ->
+                if (req.id in candidateIds) req.copy(isFulfilled = true) else req
             }
-            state.copy(dogSittingRequests = updated)
+            val updatedCoWalks = state.coWalkRequests.map { cw ->
+                if (cw.id in candidateIds) cw.copy(isMatched = true, helperId = uid, helperName = helperName) else cw
+            }
+            state.copy(
+                dogSittingRequests = updatedSitting,
+                coWalkRequests = updatedCoWalks
+            )
+        }
+        viewModelScope.launch {
+            repository?.markNeighborhoodCoWalkFulfilled(rawId, uid, helperName)
         }
     }
 
     fun deleteSittingHelpRequest(requestId: String) {
+        val rawId = requestId.removePrefix("cowalk_")
+        val candidateIds = setOf(requestId, rawId, "cowalk_$rawId")
         _uiState.update { state ->
-            state.copy(dogSittingRequests = state.dogSittingRequests.filterNot { it.id == requestId })
+            state.copy(
+                dogSittingRequests = state.dogSittingRequests.filterNot { it.id in candidateIds },
+                coWalkRequests = state.coWalkRequests.filterNot { it.id in candidateIds }
+            )
+        }
+        viewModelScope.launch {
+            repository?.deleteNeighborhoodCoWalk(rawId)
         }
     }
 

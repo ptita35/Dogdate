@@ -431,4 +431,119 @@ class ExampleUnitTest {
     assertTrue(ExtendedDogDateData.OWNER_WELLBEING_BENEFITS.size >= 3)
     assertTrue(ExtendedDogDateData.EVENING_CARE_CHECKLIST.size >= 4)
   }
+
+  @Test
+  fun `waze freshness helper formats relative timestamps accurately`() {
+    val now = 1_750_000_000_000L
+    assertEquals("À l'instant", com.example.ui.components.WazeFreshnessHelper.formatRelativeAge(now - 20_000L, now))
+    assertEquals("il y a 15 min", com.example.ui.components.WazeFreshnessHelper.formatRelativeAge(now - 15 * 60_000L, now))
+    assertEquals("il y a 3 h", com.example.ui.components.WazeFreshnessHelper.formatRelativeAge(now - 3 * 60 * 60_000L, now))
+    assertEquals("il y a 2 j", com.example.ui.components.WazeFreshnessHelper.formatRelativeAge(now - 2 * 24 * 60 * 60_000L, now))
+  }
+
+  @Test
+  fun `sitting filter helper filters by type, time slot, and sector`() {
+    val items = listOf(
+      com.example.model.DogSittingHelpRequest(
+        id = "s1",
+        authorId = "u1",
+        authorName = "Camille",
+        authorPhone = "",
+        dogName = "Rex",
+        dogBreed = "Labrador",
+        helpType = com.example.model.DogHelpType.GARDE_SOIREE,
+        sector = "Rennes (Centre / Thabor)",
+        dateDisplay = "Vendredi soir 20h",
+        message = "Resto"
+      ),
+      com.example.model.DogSittingHelpRequest(
+        id = "s2",
+        authorId = "u2",
+        authorName = "Lucas",
+        authorPhone = "",
+        dogName = "Milo",
+        dogBreed = "Beagle",
+        helpType = com.example.model.DogHelpType.WEEKEND_VACANCES,
+        sector = "Rennes (Villejean)",
+        dateDisplay = "Samedi - Dimanche",
+        message = "Week-end"
+      ),
+      com.example.model.DogSittingHelpRequest(
+        id = "s3",
+        authorId = "u3",
+        authorName = "Nadia",
+        authorPhone = "",
+        dogName = "Luna",
+        dogBreed = "Cocker",
+        helpType = com.example.model.DogHelpType.PROPOSITION_AIDE,
+        sector = "Rennes (Gayeulles)",
+        dateDisplay = "Disponible en soirée",
+        message = "Je peux garder"
+      )
+    )
+
+    val evening = com.example.ui.screens.SittingFilterHelper.filterRequests(
+      requests = items,
+      helpTypeFilter = null,
+      timeFilter = com.example.ui.screens.SittingTimeFilter.SOIREE,
+      sectorFilter = null
+    )
+    assertEquals(listOf("s1", "s3"), evening.map { it.id })
+
+    val thabor = com.example.ui.screens.SittingFilterHelper.filterRequests(
+      requests = items,
+      helpTypeFilter = null,
+      timeFilter = com.example.ui.screens.SittingTimeFilter.TOUTES,
+      sectorFilter = "Thabor"
+    )
+    assertEquals(listOf("s1"), thabor.map { it.id })
+
+    val offers = com.example.ui.screens.SittingFilterHelper.filterRequests(
+      requests = items,
+      helpTypeFilter = null,
+      timeFilter = com.example.ui.screens.SittingTimeFilter.PROPOSITION,
+      sectorFilter = null
+    )
+    assertEquals(listOf("s3"), offers.map { it.id })
+  }
+
+  @Test
+  fun `chat filter helper filters matches by human name, dog name, city, or message text`() {
+    val profileA = com.example.model.DatingProfile(
+      id = "p1",
+      human = com.example.model.HumanProfile(
+        id = "h1", name = "Claire", gender = com.example.model.UserGender.FEMME,
+        datingIntent = com.example.model.DatingIntent.AMITIE, age = 28, profession = "Designer",
+        city = "Rennes Thabor", distanceKm = 1.0, bio = "", favoriteSpots = emptyList(), walkHabits = ""
+      ),
+      dog = com.example.model.DogProfile(
+        name = "Pixel", breed = com.example.model.DogBreed.BORDER_COLLIE, ageYears = 2,
+        size = com.example.model.DogSize.MOYEN, energy = com.example.model.DogEnergy.TRES_ACTIF,
+        playStyle = com.example.model.DogPlayStyle.SPRINTER, goodWithKids = true, temperament = emptyList()
+      ),
+      compatibilityPercentage = 90
+    )
+    val profileB = profileA.copy(
+      id = "p2",
+      human = profileA.human.copy(id = "h2", name = "Thomas", city = "Beaulieu"),
+      dog = profileA.dog.copy(name = "Oscar")
+    )
+    val m1 = com.example.model.MatchItem(
+      id = "m1",
+      profile = profileA,
+      matchedDate = "Aujourd'hui",
+      messages = listOf(com.example.model.ChatMessage(id = "msg1", sender = "THEM", text = "Dispo pour la garde soirée vendredi ?", timestamp = "19:30"))
+    )
+    val m2 = com.example.model.MatchItem(
+      id = "m2",
+      profile = profileB,
+      matchedDate = "Hier",
+      messages = listOf(com.example.model.ChatMessage(id = "msg2", sender = "THEM", text = "Balade aux Gayeulles demain ?", timestamp = "10:15"))
+    )
+
+    assertEquals(2, com.example.ui.screens.ChatFilterHelper.filterMatches(listOf(m1, m2), "").size)
+    assertEquals(listOf("m1"), com.example.ui.screens.ChatFilterHelper.filterMatches(listOf(m1, m2), "pixel").map { it.id })
+    assertEquals(listOf("m1"), com.example.ui.screens.ChatFilterHelper.filterMatches(listOf(m1, m2), "soirée").map { it.id })
+    assertEquals(listOf("m2"), com.example.ui.screens.ChatFilterHelper.filterMatches(listOf(m1, m2), "beaulieu").map { it.id })
+  }
 }

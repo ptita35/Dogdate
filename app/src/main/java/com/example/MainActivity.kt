@@ -492,7 +492,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onOpenIdealDogQuiz = { viewModel.openIdealDogQuiz() },
                         onOpenBetaFeedback = { isBetaFeedbackOpen = true },
                         isAdvancedSearchActive = isAdvancedSearchMode,
-                        onSetAdvancedSearchActive = { isAdvancedSearchMode = it }
+                        onSetAdvancedSearchActive = { isAdvancedSearchMode = it },
+                        canUndoSwipe = uiState.swipeHistory.isNotEmpty(),
+                        onUndoSwipe = { viewModel.undoLastSwipe() }
                     )
                 }
 
@@ -703,6 +705,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         },
                         onReportAndMonitorUser = { targetProfile ->
                             reportSurveillanceTarget = targetProfile
+                        },
+                        onArchiveOrDeleteConversation = { match ->
+                            viewModel.archiveOrDeleteConversation(match)
                         }
                     )
                 }
@@ -1218,6 +1223,17 @@ fun DogDatingApp(activityIntent: Intent? = null) {
 
     // Modal 28: Menu plein écran déclenché par les 9 carrés en bas au centre
     if (isCenterNavMenuOpen) {
+        val sittingIds = uiState.dogSittingRequests.map { it.id }.toSet()
+        val pendingSittingCount = uiState.dogSittingRequests.count { !it.isFulfilled } +
+            uiState.coWalkRequests.count { cw ->
+                !cw.isMatched && cw.id !in sittingIds && (
+                    cw.reasonBadge.contains("soirée", ignoreCase = true) ||
+                        cw.reasonBadge.contains("garde", ignoreCase = true) ||
+                        cw.reasonBadge.contains("propose", ignoreCase = true) ||
+                        cw.reasonBadge.contains("🌙") ||
+                        cw.reasonBadge.contains("🤝")
+                    )
+            }
         CenterMenuFullScreenDialog(
             selectedLogoId = uiState.selectedLogoId,
             menuLayoutStyle = uiState.menuLayoutStyle,
@@ -1231,6 +1247,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             unreadMatchCount = unreadMatchCount,
             hasLostDogAlert = uiState.lostDogAlerts.any { !it.isFound },
             activeFilterCount = uiState.filterCriteria.activeFilterCount,
+            pendingSittingCount = pendingSittingCount,
             onDismiss = { isCenterNavMenuOpen = false },
             onSelectMainTab = { targetTab -> currentTab = targetTab },
             onSelectAdvancedSearch = { active -> isAdvancedSearchMode = active },

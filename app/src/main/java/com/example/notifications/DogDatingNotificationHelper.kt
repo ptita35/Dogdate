@@ -34,6 +34,7 @@ object DogDatingNotificationHelper {
     const val NOTIFICATION_ID_HEALTH_REMINDER = 1007
     const val NOTIFICATION_ID_ACTIVITY_TIMER = 1008
     const val NOTIFICATION_ID_SURVEILLANCE = 1009
+    const val NOTIFICATION_ID_SITTING_HELP = 1010
 
     const val EXTRA_TARGET_TAB = "target_tab"
     const val EXTRA_TARGET_MATCH_ID = "target_match_id"
@@ -800,6 +801,53 @@ object DogDatingNotificationHelper {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_SURVEILLANCE, notification)
         } catch (e: SecurityException) {
             Log.e(TAG, "SecurityException while posting surveillance notification", e)
+        }
+    }
+
+    /**
+     * Alerte discrète lorsqu'une nouvelle demande/proposition de garde ou de soirée apparaît à proximité.
+     */
+    fun showSittingHelpNotification(
+        context: Context,
+        authorName: String,
+        dogName: String,
+        sector: String,
+        scheduleText: String,
+        requestId: String
+    ) {
+        if (!hasNotificationPermission(context)) return
+        initChannels(context)
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TARGET_TAB, "DUO_WALKS")
+        }
+        val requestCode = (requestId.hashCode() and 0x7FFFFFFF) % 10000 + 6000
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val title = "🌙 Garde & entraide à $sector"
+        val cleanSchedule = scheduleText.ifBlank { "Créneau flexible" }
+        val message = "$authorName (${dogName.ifBlank { "Toutou" }}) : $cleanSchedule. Touchez pour consulter ou proposer votre aide !"
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_MESSAGES)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_SITTING_HELP, notification)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "SecurityException while posting sitting help notification", e)
         }
     }
 }

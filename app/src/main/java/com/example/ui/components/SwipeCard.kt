@@ -51,10 +51,14 @@ fun SwipeCard(
     modifier: Modifier = Modifier
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val offsetX = remember { Animatable(0f) }
-    val offsetY = remember { Animatable(0f) }
+    val offsetX = remember(profile.id) { Animatable(0f) }
+    val offsetY = remember(profile.id) { Animatable(0f) }
 
-    val swipeThreshold = 350f
+    val currentOnSwipeRight by rememberUpdatedState(onSwipeRight)
+    val currentOnSwipeLeft by rememberUpdatedState(onSwipeLeft)
+    val currentOnOpenDetails by rememberUpdatedState(onOpenDetails)
+
+    val swipeThreshold = 320f
     val rotationAngle = (offsetX.value / 25f).coerceIn(-20f, 20f)
 
     var currentPhotoIndex by remember(profile.id) { mutableStateOf(0) }
@@ -62,8 +66,7 @@ fun SwipeCard(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(540.dp)
+            .fillMaxSize()
             .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
             .graphicsLayer {
                 rotationZ = rotationAngle
@@ -71,16 +74,16 @@ fun SwipeCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .pointerInput(Unit) {
+            .pointerInput(profile.id) {
                 detectDragGestures(
                     onDragEnd = {
                         coroutineScope.launch {
                             if (offsetX.value > swipeThreshold) {
                                 offsetX.animateTo(1200f)
-                                onSwipeRight()
+                                currentOnSwipeRight()
                             } else if (offsetX.value < -swipeThreshold) {
                                 offsetX.animateTo(-1200f)
-                                onSwipeLeft()
+                                currentOnSwipeLeft()
                             } else {
                                 launch { offsetX.animateTo(0f, spring()) }
                                 launch { offsetY.animateTo(0f, spring()) }
@@ -100,7 +103,7 @@ fun SwipeCard(
             .shadow(8.dp, RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, CardBorder, RoundedCornerShape(28.dp))
-            .clickable { onOpenDetails() } // Click anywhere on the card to view full details!
+            .clickable { currentOnOpenDetails() } // Click anywhere on the card to view full details!
             .testTag("swipe_card_${profile.id}")
     ) {
         // Main Photo (Selfie Duo / Maître / Toutou)
@@ -385,7 +388,7 @@ fun SwipeCard(
                     IconButton(
                         onClick = onReactToPhoto,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .background(DogCoralPrimary.copy(alpha = 0.85f), CircleShape)
                             .testTag("card_react_photo_button_${profile.id}")
                     ) {
@@ -398,7 +401,7 @@ fun SwipeCard(
                 IconButton(
                     onClick = onAddToFavorites,
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .background(Color.White.copy(alpha = 0.3f), CircleShape)
                         .testTag("card_favorite_button_${profile.id}")
                 ) {
@@ -414,7 +417,7 @@ fun SwipeCard(
                 IconButton(
                     onClick = onOpenDetails,
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .background(Color.White.copy(alpha = 0.3f), CircleShape)
                         .testTag("card_info_button_${profile.id}")
                 ) {

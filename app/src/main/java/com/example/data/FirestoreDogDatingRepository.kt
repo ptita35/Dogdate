@@ -656,6 +656,41 @@ class FirestoreDogDatingRepository(
     }
 
     /**
+     * Supprime une interaction de swipe (/swipes/{fromUserId}_{toUserId}) lors d'un Retour (Undo).
+     */
+    suspend fun deleteSwipeInteraction(fromUserId: String, toUserId: String): Result<Unit> {
+        return try {
+            if (auth.currentUser == null || fromUserId.isBlank() || toUserId.isBlank()) {
+                return Result.success(Unit)
+            }
+            val swipeId = "${fromUserId}_${toUserId}"
+            db.collection("swipes").document(swipeId).delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "Error deleting swipe interaction $fromUserId -> $toUserId", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Supprime / archive une conversation pour le participant courant (/conversations/{conversationId}).
+     */
+    suspend fun deleteConversation(conversationId: String): Result<Unit> {
+        return try {
+            if (auth.currentUser == null || conversationId.isBlank() || conversationId == "match_admin_official") {
+                return Result.success(Unit)
+            }
+            db.collection("conversations").document(conversationId).delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "Error deleting conversation $conversationId", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
      * Écoute en temps réel les interactions de swipe reçues pour l'utilisateur
      */
     fun observeIncomingSwipes(targetUserId: String): Flow<List<Pair<String, String>>> = callbackFlow {
@@ -2531,6 +2566,58 @@ class FirestoreDogDatingRepository(
                 trySend(list)
             }
         awaitClose { listener.remove() }
+    }
+
+    suspend fun markNeighborhoodCoWalkFulfilled(
+        requestId: String,
+        helperId: String,
+        helperName: String
+    ): Result<Unit> {
+        return try {
+            if (auth.currentUser == null || requestId.isBlank()) {
+                return Result.success(Unit)
+            }
+            val candidateIds = listOf(requestId, requestId.removePrefix("cowalk_"), "cowalk_${requestId.removePrefix("cowalk_")}").distinct()
+            for (docId in candidateIds) {
+                val docRef = db.collection("neighborhood_cowalks").document(docId)
+                val snap = docRef.get().await()
+                if (snap.exists()) {
+                    docRef.update(
+                        mapOf(
+                            "helperId" to helperId,
+                            "helperName" to helperName,
+                            "isMatched" to true
+                        )
+                    ).await()
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "Error marking neighborhood_cowalk fulfilled for $requestId", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteNeighborhoodCoWalk(requestId: String): Result<Unit> {
+        return try {
+            if (auth.currentUser == null || requestId.isBlank()) {
+                return Result.success(Unit)
+            }
+            val candidateIds = listOf(requestId, requestId.removePrefix("cowalk_"), "cowalk_${requestId.removePrefix("cowalk_")}").distinct()
+            for (docId in candidateIds) {
+                val docRef = db.collection("neighborhood_cowalks").document(docId)
+                val snap = docRef.get().await()
+                if (snap.exists()) {
+                    docRef.delete().await()
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "Error deleting neighborhood_cowalk $requestId", e)
+            Result.failure(e)
+        }
     }
 
     suspend fun saveProClientReview(review: ProClientReview): Result<Unit> {
