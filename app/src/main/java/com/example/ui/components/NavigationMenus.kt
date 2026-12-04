@@ -104,6 +104,9 @@ fun DogDateLogoTopBar(
     isDarkMode: Boolean,
     unreadMatchCount: Int,
     hasLostDogAlert: Boolean,
+    shelterDirectoryCount: Int = 0,
+    shelterAdoptableCount: Int = 0,
+    solidarityWalkCount: Int = 0,
     activeFilterCount: Int,
     onSelectMainTab: (MainNavTab) -> Unit,
     onSelectAdvancedSearch: (Boolean) -> Unit,
@@ -376,6 +379,16 @@ fun DogDateLogoTopBar(
                             }
                         )
 
+                        LogoDirectMenuItem(
+                            emoji = "🏡",
+                            title = "Refuges SPA & Adoption",
+                            badgeText = (shelterAdoptableCount + solidarityWalkCount).takeIf { it > 0 }?.toString(),
+                            onClick = {
+                                isLogoMenuOpen = false
+                                onOpenShelterShowcase()
+                            }
+                        )
+
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                         // ==========================
@@ -419,6 +432,14 @@ fun DogDateLogoTopBar(
                                         }
                                     )
                                 }
+                                LogoSubmenuChildItem(
+                                    emoji = "🏡",
+                                    title = if (shelterDirectoryCount > 0) "Refuges SPA ($shelterDirectoryCount)" else "Refuges SPA & Google Maps",
+                                    onClick = {
+                                        isLogoMenuOpen = false
+                                        onOpenShelterShowcase()
+                                    }
+                                )
                             }
                         }
 
@@ -479,8 +500,8 @@ fun DogDateLogoTopBar(
                                     )
                                 }
                                 LogoSubmenuChildItem(
-                                    emoji = "🐾",
-                                    title = "Adopter en Refuge (SPA)",
+                                    emoji = "🏡",
+                                    title = if (shelterDirectoryCount > 0) "Refuges SPA ($shelterDirectoryCount) & Bénévolat" else "Refuges SPA & Bénévolat",
                                     onClick = {
                                         isLogoMenuOpen = false
                                         onOpenShelterShowcase()

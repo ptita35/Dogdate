@@ -11,6 +11,8 @@ object ExtendedDogDateData {
     // ============================================================
     val SHELTER_ADOPTABLE_DOGS: List<ShelterAdoptableDog> = emptyList()
 
+    val ILLE_ET_VILAINE_SHELTERS: List<ShelterDirectoryEntry> = emptyList()
+
     // ============================================================
     // 2. PARRAINAGE / CO-PROMENADE RÉGULIÈRE DE QUARTIER
     // ============================================================

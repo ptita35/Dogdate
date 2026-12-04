@@ -151,6 +151,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
     var healthHubInitialTab by remember { mutableStateOf<HealthHubTab?>(null) }
     var dailyToolsInitialTab by remember { mutableStateOf<DailyToolsTab?>(null) }
     var isShelterShowcaseOpen by remember { mutableStateOf(false) }
+    var bookmarkedShelterDogIds by remember { mutableStateOf(setOf<String>()) }
     var isBetaFeedbackOpen by remember { mutableStateOf(false) }
     var adminMessagingState by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var reportSurveillanceTarget by remember { mutableStateOf<DatingProfile?>(null) }
@@ -369,6 +370,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         isDarkMode = isDark,
                         unreadMatchCount = unreadMatchCount,
                         hasLostDogAlert = hasLostDogAlert,
+                        shelterDirectoryCount = com.example.data.ExtendedDogDateData.ILLE_ET_VILAINE_SHELTERS.size,
+                        shelterAdoptableCount = uiState.shelterAdoptableDogs.size,
+                        solidarityWalkCount = uiState.solidarityWalks.size,
                         activeFilterCount = uiState.filterCriteria.activeFilterCount,
                         onSelectMainTab = { targetTab -> currentTab = targetTab },
                         onSelectAdvancedSearch = { active -> isAdvancedSearchMode = active },
@@ -1088,10 +1092,50 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         )
     }
 
-    // Modal 20: Vitrine « Chiens de refuge à adopter » (SPA / Associations 35)
+    // Modal 20: Espace Refuges SPA & Adoption responsable (Ille-et-Vilaine 35)
     if (isShelterShowcaseOpen) {
         ShelterAdoptableDogsDialog(
             onDismiss = { isShelterShowcaseOpen = false },
+            shelterDogs = uiState.shelterAdoptableDogs,
+            solidarityWalks = uiState.solidarityWalks,
+            currentUserId = viewModel.getEffectiveUserId(),
+            userLatitude = uiState.userLatitude ?: uiState.userProfile.latitude,
+            userLongitude = uiState.userLongitude ?: uiState.userProfile.longitude,
+            bookmarkedDogIds = bookmarkedShelterDogIds,
+            onToggleBookmarkDog = { dogId ->
+                bookmarkedShelterDogIds = if (dogId in bookmarkedShelterDogIds) {
+                    bookmarkedShelterDogIds - dogId
+                } else {
+                    bookmarkedShelterDogIds + dogId
+                }
+            },
+            onToggleJoinSolidarityWalk = { eventId ->
+                viewModel.toggleJoinSolidarityWalk(eventId)
+            },
+            onOpenSolidarityCommunityTab = {
+                selectedCommunityTab = CommunityTab.CLUBS_AND_SWAP
+                currentTab = MainNavTab.DUO_WALKS
+            },
+            onRequestAdoptionOrPartnership = { subject, details ->
+                val fullName = "${uiState.userProfile.firstName} ${uiState.userProfile.lastName}"
+                    .trim()
+                    .ifBlank { "Membre DogDate" }
+                val effectiveEmail = uiState.userProfile.email.takeIf { it.contains("@") }
+                    ?: uiState.firebaseAuthEmail
+                    ?: com.example.utils.BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL
+                com.example.utils.BackgroundEmailHelper.sendHumanVerificationRequest(
+                    context = context,
+                    userName = fullName,
+                    userEmail = effectiveEmail,
+                    dogName = uiState.userProfile.dogName,
+                    senderUserId = viewModel.getEffectiveUserId(),
+                    requestType = "REFUGE_SPA",
+                    subject = subject,
+                    messageDetails = details,
+                    showFeedbackToast = false
+                )
+                viewModel.logUserAdminTicketToChat(subject, details)
+            },
             onOpenReadinessQuiz = {
                 isShelterShowcaseOpen = false
                 viewModel.openDogReadinessQuiz()
@@ -1248,6 +1292,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             hasLostDogAlert = uiState.lostDogAlerts.any { !it.isFound },
             activeFilterCount = uiState.filterCriteria.activeFilterCount,
             pendingSittingCount = pendingSittingCount,
+            shelterDirectoryCount = com.example.data.ExtendedDogDateData.ILLE_ET_VILAINE_SHELTERS.size,
+            shelterAdoptableCount = uiState.shelterAdoptableDogs.size,
+            solidarityWalkCount = uiState.solidarityWalks.size,
             onDismiss = { isCenterNavMenuOpen = false },
             onSelectMainTab = { targetTab -> currentTab = targetTab },
             onSelectAdvancedSearch = { active -> isAdvancedSearchMode = active },

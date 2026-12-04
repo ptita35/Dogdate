@@ -546,4 +546,83 @@ class ExampleUnitTest {
     assertEquals(listOf("m1"), com.example.ui.screens.ChatFilterHelper.filterMatches(listOf(m1, m2), "soirée").map { it.id })
     assertEquals(listOf("m2"), com.example.ui.screens.ChatFilterHelper.filterMatches(listOf(m1, m2), "beaulieu").map { it.id })
   }
+
+  @Test
+  fun `shelter data defaults are empty of demo data and directory filter matches city`() {
+    assertTrue(ExtendedDogDateData.ILLE_ET_VILAINE_SHELTERS.isEmpty())
+    assertTrue(ExtendedDogDateData.SHELTER_ADOPTABLE_DOGS.isEmpty())
+
+    val fixtures = listOf(
+      com.example.model.ShelterDirectoryEntry(
+        id = "f1",
+        name = "Refuge Test Rennes",
+        networkLabel = "Partenaire",
+        city = "Rennes",
+        address = "Secteur Rennes",
+        servicesSummary = "Adoption",
+        phone = null,
+        websiteUrl = "https://example.org",
+        mapsQuery = "Refuge SPA",
+        latitude = 48.1,
+        longitude = -1.6
+      ),
+      com.example.model.ShelterDirectoryEntry(
+        id = "f2",
+        name = "Refuge Test Malo",
+        networkLabel = "Partenaire",
+        city = "Saint-Malo",
+        address = "Secteur Saint-Malo",
+        servicesSummary = "Bénévolat",
+        phone = null,
+        websiteUrl = "https://example.org",
+        mapsQuery = "Refuge SPA",
+        latitude = 48.6,
+        longitude = -2.0
+      )
+    )
+    assertEquals(listOf("f1"), com.example.ui.components.ShelterFilterHelper.filterDirectory(fixtures, "Rennes").map { it.id })
+    assertEquals(listOf("f2"), com.example.ui.components.ShelterFilterHelper.filterDirectory(fixtures, "Saint-Malo").map { it.id })
+  }
+
+  @Test
+  fun `shelter filter helper filters dogs by query, compatibility, size, and favorites`() {
+    val d1 = com.example.model.ShelterAdoptableDog(
+      id = "sd1",
+      name = "Bounty",
+      breed = "Croisé Épagneul",
+      ageLabel = "4 ans",
+      sizeLabel = "Moyen (16 kg)",
+      gender = "Mâle",
+      shelterName = "Refuge SPA de Rennes",
+      city = "Rennes",
+      phone = "",
+      emoji = "🐕",
+      energyLabel = "Calme",
+      goodWithDogs = true,
+      goodWithCats = true,
+      goodWithKids = true,
+      story = "Doux en balade",
+      idealFamily = "Appartement calme",
+      photoHintColorHex = 0xFFE8F5E9
+    )
+    val d2 = d1.copy(
+      id = "sd2",
+      name = "Rex",
+      breed = "Malinois",
+      sizeLabel = "Grand (30 kg)",
+      energyLabel = "Sportif",
+      goodWithCats = false,
+      goodWithDogs = false,
+      goodWithKids = false
+    )
+    val all = listOf(d1, d2)
+
+    assertEquals(listOf("sd1"), com.example.ui.components.ShelterFilterHelper.filterDogs(all, calmOnly = true, goodWithCats = true).map { it.id })
+    assertEquals(listOf("sd2"), com.example.ui.components.ShelterFilterHelper.filterDogs(all, sizeFilter = "Grand").map { it.id })
+    assertEquals(listOf("sd1"), com.example.ui.components.ShelterFilterHelper.filterDogs(all, query = "épagneul").map { it.id })
+    assertEquals(listOf("sd2"), com.example.ui.components.ShelterFilterHelper.filterDogs(all, favoritesOnlyIds = setOf("sd2")).map { it.id })
+
+    val subj = com.example.ui.components.ShelterFilterHelper.buildInquirySubject("Demande d'adoption", "Refuge SPA de Rennes", "Bounty")
+    assertEquals("Demande d'adoption · Refuge SPA de Rennes (Bounty)", subj)
+  }
 }

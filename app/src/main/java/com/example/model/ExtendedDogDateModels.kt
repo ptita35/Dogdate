@@ -36,6 +36,26 @@ data class ShelterAdoptableDog(
     val photoHintColorHex: Long
 )
 
+data class ShelterDirectoryEntry(
+    val id: String,
+    val name: String,
+    val networkLabel: String,
+    val city: String,
+    val address: String,
+    val servicesSummary: String,
+    val phone: String?,
+    val websiteUrl: String,
+    val mapsQuery: String,
+    val latitude: Double,
+    val longitude: Double
+)
+
+enum class ShelterDialogTab(val label: String, val emoji: String) {
+    ADOPTION("À adopter", "🐾"),
+    DIRECTORY("Refuges SPA", "🏡"),
+    VOLUNTEER("Bénévolat", "🤝")
+}
+
 data class NeighborhoodCoWalkRequest(
     val id: String = UUID.randomUUID().toString(),
     val requesterId: String,

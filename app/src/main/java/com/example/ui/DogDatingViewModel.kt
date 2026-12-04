@@ -2241,7 +2241,7 @@ class DogDatingViewModel(
         radiusKm: Double = 5.0
     ) {
         val user = _uiState.value.userProfile
-        val effectivePhone = phone.ifBlank { user.phoneNumber.ifBlank { "06 00 00 00 00" } }
+        val effectivePhone = phone.ifBlank { user.phoneNumber.ifBlank { "Contact via messagerie DogDate" } }
         val newLost = LostDogAlert(
             dogName = dogName,
             breed = breed,

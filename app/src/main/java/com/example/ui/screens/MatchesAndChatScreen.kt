@@ -1915,8 +1915,9 @@ private fun ChatDetailView(
             },
             confirmButton = {
                 Button(
+                    enabled = tempPhone.trim().isNotEmpty(),
                     onClick = {
-                        val numToSend = tempPhone.trim().ifBlank { "06 12 34 56 78" }
+                        val numToSend = tempPhone.trim()
                         onSendMessage("📱 Voici mon numéro pour qu'on s'appelle ou s'écrive pour la balade : $numToSend 🐾")
                         isSharePhoneDialogVisible = false
                     },

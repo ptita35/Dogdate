@@ -52,6 +52,7 @@ private data class CenterMenuGridAction(
     val badgeText: String? = null,
     val badgeDanger: Boolean = false,
     val isActive: Boolean = false,
+    val searchKeywords: String = "",
     val onClick: () -> Unit
 )
 
@@ -72,6 +73,9 @@ fun CenterMenuFullScreenDialog(
     unreadMatchCount: Int,
     hasLostDogAlert: Boolean,
     pendingSittingCount: Int = 0,
+    shelterDirectoryCount: Int = 0,
+    shelterAdoptableCount: Int = 0,
+    solidarityWalkCount: Int = 0,
     activeFilterCount: Int,
     onDismiss: () -> Unit,
     onSelectMainTab: (MainNavTab) -> Unit,
@@ -233,10 +237,11 @@ fun CenterMenuFullScreenDialog(
         }
     }
 
-    val communityActions = remember(currentTab, selectedCommunityTab, hasLostDogAlert, pendingSittingCount) {
+    val communityActions = remember(currentTab, selectedCommunityTab, hasLostDogAlert, pendingSittingCount, solidarityWalkCount) {
         CommunityTab.entries.map { tab ->
             val isSos = tab == CommunityTab.SAFETY_ALERTS
             val isServices = tab == CommunityTab.SERVICES
+            val isSolidarity = tab == CommunityTab.CLUBS_AND_SWAP
             CenterMenuGridAction(
                 id = "community_${tab.name}",
                 emoji = tab.emoji,
@@ -245,15 +250,23 @@ fun CenterMenuFullScreenDialog(
                     isSos && hasLostDogAlert -> "Alerte active !"
                     isServices && pendingSittingCount > 0 -> "$pendingSittingCount demande(s) ouverte(s)"
                     isServices -> "Pet-Sitting, Soirées & Pros"
+                    isSolidarity && solidarityWalkCount > 0 -> "$solidarityWalkCount marche(s) • Clubs & SPA"
+                    isSolidarity -> "Clubs, Troc, SPA & Entraide"
                     else -> "Rennes Métropole"
                 },
-                accentColor = if (isSos && hasLostDogAlert) Color(0xFFD32F2F) else DogTealSecondary,
+                accentColor = when {
+                    isSos && hasLostDogAlert -> Color(0xFFD32F2F)
+                    isSolidarity -> Color(0xFF2E7D32)
+                    else -> DogTealSecondary
+                },
                 badgeText = when {
                     isSos && hasLostDogAlert -> "!"
                     isServices && pendingSittingCount > 0 -> pendingSittingCount.toString()
+                    isSolidarity && solidarityWalkCount > 0 -> solidarityWalkCount.toString()
                     else -> null
                 },
                 badgeDanger = isSos && hasLostDogAlert,
+                searchKeywords = if (isSolidarity) "spa refuge bénévolat marche solidaire adoption parrainage" else "",
                 isActive = currentTab == MainNavTab.DUO_WALKS && selectedCommunityTab == tab,
                 onClick = {
                     onDismiss()
@@ -264,7 +277,7 @@ fun CenterMenuFullScreenDialog(
         }
     }
 
-    val toolActions = remember(isSupervisor, isProAccount, hasPet) {
+    val toolActions = remember(isSupervisor, isProAccount, hasPet, shelterDirectoryCount, shelterAdoptableCount, solidarityWalkCount) {
         buildList {
             add(
                 CenterMenuGridAction(
@@ -324,13 +337,21 @@ fun CenterMenuFullScreenDialog(
                     )
                 )
             }
+            val spaBadgeCount = shelterAdoptableCount + solidarityWalkCount
             add(
                 CenterMenuGridAction(
                     id = "spa_shelter",
-                    emoji = "🐾",
-                    title = "Adopter en Refuge (SPA)",
-                    subtitle = "Chiens en Ille-et-Vilaine",
-                    accentColor = DogCoralDark,
+                    emoji = "🏡",
+                    title = "Refuges SPA & Adoption",
+                    subtitle = when {
+                        shelterAdoptableCount > 0 && shelterDirectoryCount > 0 -> "$shelterAdoptableCount chien(s) • $shelterDirectoryCount refuge(s)"
+                        shelterAdoptableCount > 0 -> "$shelterAdoptableCount chien(s) à adopter"
+                        shelterDirectoryCount > 0 -> "$shelterDirectoryCount refuge(s) • Bénévolat & SPA"
+                        else -> "Adoption, bénévolat & Google Maps"
+                    },
+                    accentColor = Color(0xFF2E7D32),
+                    badgeText = if (spaBadgeCount > 0) spaBadgeCount.toString() else null,
+                    searchKeywords = "spa refuge adoption bénévolat chenil ille-et-vilaine rennes famille accueil",
                     onClick = {
                         onDismiss()
                         onOpenShelterShowcase()
@@ -404,7 +425,9 @@ fun CenterMenuFullScreenDialog(
     val filterList: (List<CenterMenuGridAction>) -> List<CenterMenuGridAction> = { list ->
         if (q.isBlank()) list
         else list.filter {
-            it.title.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true)
+            it.title.contains(q, ignoreCase = true) ||
+                it.subtitle.contains(q, ignoreCase = true) ||
+                it.searchKeywords.contains(q, ignoreCase = true)
         }
     }
 
