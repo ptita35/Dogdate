@@ -116,7 +116,7 @@ fun SosPoisonEmergencyView(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("btn_call_poison_center")
                 ) {
                     Icon(Icons.Default.PhoneInTalk, contentDescription = null, tint = Color.White)

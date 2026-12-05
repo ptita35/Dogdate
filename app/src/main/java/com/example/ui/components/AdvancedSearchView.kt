@@ -576,6 +576,7 @@ fun AdvancedSearchView(
 /**
  * Carte de profil canin dans la liste des résultats en temps réel.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RealtimeDogProfileCard(
     profile: DatingProfile,
@@ -734,16 +735,18 @@ fun RealtimeDogProfileCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Boutons d'actions rapides sur chaque fiche
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 OutlinedButton(
                     onClick = onOpenDetails,
                     shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(36.dp)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .heightIn(min = 42.dp)
                 ) {
                     Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -754,8 +757,10 @@ fun RealtimeDogProfileCard(
                     onClick = onProposeWalk,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = DogTealContainer, contentColor = DogTealDark),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(36.dp)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .heightIn(min = 42.dp)
                 ) {
                     Text("🐾 Balade", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
@@ -763,7 +768,9 @@ fun RealtimeDogProfileCard(
                 FilledTonalIconButton(
                     onClick = onAddToFavorites,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = DogAmberLight, contentColor = DogAmberDark),
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .size(42.dp)
                 ) {
                     Icon(Icons.Default.Star, contentDescription = "Favori secret", modifier = Modifier.size(18.dp))
                 }
@@ -772,8 +779,10 @@ fun RealtimeDogProfileCard(
                     onClick = onLike,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.height(36.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .heightIn(min = 42.dp)
                 ) {
                     Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
                     Spacer(modifier = Modifier.width(4.dp))

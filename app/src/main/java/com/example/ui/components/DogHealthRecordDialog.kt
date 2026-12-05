@@ -619,7 +619,7 @@ fun DogHealthRecordDialog(
                                                 ),
                                                 shape = RoundedCornerShape(8.dp),
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                                modifier = Modifier.height(30.dp)
+                                                modifier = Modifier.heightIn(min = 36.dp)
                                             ) {
                                                 Icon(if (reminder.isCompleted) Icons.Default.Check else Icons.Default.Done, contentDescription = null, modifier = Modifier.size(13.dp))
                                                 Spacer(modifier = Modifier.width(4.dp))
@@ -632,8 +632,8 @@ fun DogHealthRecordDialog(
                                                         onTriggerTestNotification(reminder)
                                                         Toast.makeText(context, "🔔 Notification locale envoyée !", Toast.LENGTH_SHORT).show()
                                                     },
-                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                                    modifier = Modifier.height(30.dp)
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                                    modifier = Modifier.heightIn(min = 36.dp)
                                                 ) {
                                                     Text("Tester l'alerte 🔔", fontSize = 10.sp)
                                                 }

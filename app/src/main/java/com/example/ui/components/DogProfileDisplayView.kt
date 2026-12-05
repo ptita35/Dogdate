@@ -454,7 +454,7 @@ fun DogProfileCard(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("btn_propose_walk_from_dog_card")
                             ) {
                                 Icon(
@@ -476,7 +476,7 @@ fun DogProfileCard(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("btn_like_from_dog_card")
                             ) {
                                 Text("❤️ Aimer ${dog.name}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DogCoralDark)

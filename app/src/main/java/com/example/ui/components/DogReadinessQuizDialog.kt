@@ -548,9 +548,10 @@ fun DogReadinessQuizDialog(
                                     Text(
                                         text = "Test Anti-SPA · Adoption",
                                         fontSize = 16.sp,
+                                        lineHeight = 20.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
@@ -560,9 +561,10 @@ fun DogReadinessQuizDialog(
                                             QuizStage.RESULT -> "Votre bilan personnalisé"
                                         },
                                         fontSize = 11.sp,
+                                        lineHeight = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = headerAccent,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }

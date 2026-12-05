@@ -435,8 +435,9 @@ fun BetaFeedbackDialog(
                                             text = "Questionnaire Bêta Test",
                                             fontWeight = FontWeight.Black,
                                             fontSize = 16.sp,
+                                            lineHeight = 20.sp,
                                             color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Surface(
@@ -459,9 +460,10 @@ fun BetaFeedbackDialog(
                                             "Étape ${currentStepIndex + 1}/${steps.size} · ${currentStep.title}"
                                         },
                                         fontSize = 11.sp,
+                                        lineHeight = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = DogCoralDark,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -529,9 +531,11 @@ fun BetaFeedbackDialog(
                                     Text(
                                         text = step.shortLabel,
                                         fontSize = 11.sp,
+                                        lineHeight = 13.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -701,8 +705,11 @@ fun BetaFeedbackDialog(
                                         text = "Suivant : ${steps[currentStepIndex + 1].shortLabel}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        lineHeight = 16.sp,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Icon(
@@ -740,7 +747,9 @@ fun BetaFeedbackDialog(
                                         text = if (canSubmit) "Envoyer mon avis 🧪" else "Note requise (Étape 1)",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
-                                        maxLines = 1,
+                                        lineHeight = 16.sp,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }

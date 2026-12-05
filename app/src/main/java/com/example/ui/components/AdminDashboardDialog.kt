@@ -297,8 +297,9 @@ fun AdminDashboardDialog(
                                 Text(
                                     text = "$adminEmail • DogDate Rennes",
                                     fontSize = 11.sp,
+                                    lineHeight = 14.sp,
                                     color = Color(0xFFCBD5E1),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }

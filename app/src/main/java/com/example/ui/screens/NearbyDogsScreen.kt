@@ -36,7 +36,7 @@ import com.example.ui.theme.*
  * Écran affichant une liste de profils de chiens compatibles autour de l'utilisateur
  * en utilisant la fonction utilitaire de géolocalisation Firestore.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NearbyDogsScreen(
     nearbyProfiles: List<DatingProfile>,
@@ -329,6 +329,7 @@ fun NearbyDogsScreen(
  * Carte élégante affichant un chien compatible avec ses photos (selfie duo, maître, chien),
  * sa distance exacte Haversine, son pourcentage de compatibilité et actions rapides.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NearbyDogCard(
     profile: DatingProfile,
@@ -494,9 +495,10 @@ fun NearbyDogCard(
                                     "Sans animal • Adore les animaux"
                                 },
                                 fontSize = 12.sp,
+                                lineHeight = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -526,6 +528,7 @@ fun NearbyDogCard(
                             Text(
                                 text = "Toutous (${profile.dogs.size}) : ${profile.dogs.joinToString(" • ") { "${it.name} (${it.displayAge}, ${it.displayBreed})" }}",
                                 fontSize = 11.sp,
+                                lineHeight = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = DogTealDark
                             )
@@ -536,10 +539,13 @@ fun NearbyDogCard(
                 // Maître détails & intention
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Surface(
                             shape = CircleShape,
                             color = DogCoralLight,
@@ -554,11 +560,13 @@ fun NearbyDogCard(
                             Text(
                                 text = "${profile.human.name} (${profile.human.profession})",
                                 fontSize = 13.sp,
+                                lineHeight = 17.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "${profile.human.datingIntent.emoji} ${profile.human.datingIntent.label}",
                                 fontSize = 11.sp,
+                                lineHeight = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -567,7 +575,8 @@ fun NearbyDogCard(
                     // Spot de balade favori
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.widthIn(max = 140.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -583,8 +592,9 @@ fun NearbyDogCard(
                             Text(
                                 text = profile.human.favoriteSpots.firstOrNull()?.substringBefore(" -") ?: "Rennes",
                                 fontSize = 10.sp,
+                                lineHeight = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -592,36 +602,32 @@ fun NearbyDogCard(
                 }
 
                 // Caractéristiques clés (ou préférence animaux si sans animal)
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (profile.human.hasPet) {
                         SuggestionChip(
                             onClick = {},
-                            label = { Text("⚖️ ${profile.dog.size.label}", fontSize = 10.sp) },
-                            modifier = Modifier.weight(1f)
+                            label = { Text("⚖️ ${profile.dog.size.label}", fontSize = 10.sp) }
                         )
                         SuggestionChip(
                             onClick = {},
-                            label = { Text("${profile.dog.energy.emoji} ${profile.dog.energy.label.substringBefore(" /")}", fontSize = 10.sp) },
-                            modifier = Modifier.weight(1f)
+                            label = { Text("${profile.dog.energy.emoji} ${profile.dog.energy.label.substringBefore(" /")}", fontSize = 10.sp) }
                         )
                         SuggestionChip(
                             onClick = {},
-                            label = { Text("👶 ${if (profile.dog.goodWithKids) "Enfants OK" else "Adultes"}", fontSize = 10.sp) },
-                            modifier = Modifier.weight(1f)
+                            label = { Text("👶 ${if (profile.dog.goodWithKids) "Enfants OK" else "Adultes"}", fontSize = 10.sp) }
                         )
                     } else {
                         SuggestionChip(
                             onClick = {},
-                            label = { Text("💚 Aime les animaux", fontSize = 10.sp) },
-                            modifier = Modifier.weight(1f)
+                            label = { Text("💚 Aime les animaux", fontSize = 10.sp) }
                         )
                         SuggestionChip(
                             onClick = {},
-                            label = { Text("${profile.human.petPartnerPreference.emoji} ${profile.human.petPartnerPreference.shortLabel}", fontSize = 10.sp) },
-                            modifier = Modifier.weight(1.3f)
+                            label = { Text("${profile.human.petPartnerPreference.emoji} ${profile.human.petPartnerPreference.shortLabel}", fontSize = 10.sp) }
                         )
                     }
                 }

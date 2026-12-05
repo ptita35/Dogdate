@@ -586,8 +586,9 @@ fun CollectiveWalkPollsAndAlbumSection(
                             Text(
                                 text = "${ph.authorName} & ${ph.dogName}",
                                 fontSize = 10.sp,
+                                lineHeight = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                         }

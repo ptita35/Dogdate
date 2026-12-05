@@ -98,8 +98,9 @@ fun FlashWalkQuickBanner(
                             "Signalez aux profils à moins de 2 km que vous sortez !"
                         },
                         fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 2
                     )
                 }
             }

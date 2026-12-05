@@ -1789,13 +1789,12 @@ private fun RennesParksMapContent(
                                 color = Color(0xFFFFF9C4),
                                 border = BorderStroke(1.dp, Color(0xFFFBC02D))
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text("🎗️ ${selected.dog.yellowRibbon.emoji} ${selected.dog.yellowRibbon.label}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7F6000))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("• ${selected.dog.yellowRibbon.description}", fontSize = 10.sp, color = Color(0xFF7F6000), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("🎗️ ${selected.dog.yellowRibbon.emoji} ${selected.dog.yellowRibbon.label}", fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7F6000))
+                                    Text(selected.dog.yellowRibbon.description, fontSize = 10.sp, lineHeight = 13.sp, color = Color(0xFF7F6000), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1920,7 +1919,8 @@ private fun RennesParksMapContent(
                                         text = "${gp.profile.human.name} & ${gp.profile.dog.name}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
-                                        maxLines = 1,
+                                        lineHeight = 15.sp,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
@@ -1939,17 +1939,18 @@ private fun RennesParksMapContent(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Button(
                                     onClick = { onProposeWalk(gp.profile) },
                                     shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(30.dp)
+                                        .heightIn(min = 36.dp)
                                 ) {
-                                    Text("Rencontrer", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("Rencontrer", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                 }
                                 IconButton(
                                     onClick = {
@@ -1960,7 +1961,7 @@ private fun RennesParksMapContent(
                                             label = "${gp.profile.human.name} & ${gp.profile.dog.name}"
                                         )
                                     },
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
                                         Icons.Default.Navigation,
@@ -2273,7 +2274,8 @@ private fun RennesParksMapContent(
                                     text = spot.name,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
-                                    maxLines = 1,
+                                    lineHeight = 18.sp,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -2333,34 +2335,34 @@ private fun RennesParksMapContent(
                             AssistChip(
                                 onClick = {},
                                 label = { Text("🐾 Sans laisse", fontSize = 10.sp) },
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.heightIn(min = 32.dp)
                             )
                         } else {
                             AssistChip(
                                 onClick = {},
                                 label = { Text("🦮 Laisse requise", fontSize = 10.sp) },
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.heightIn(min = 32.dp)
                             )
                         }
                         if (spot.isEnclosed) {
                             AssistChip(
                                 onClick = {},
                                 label = { Text("🛡️ Clôturé", fontSize = 10.sp) },
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.heightIn(min = 32.dp)
                             )
                         }
                         if (spot.hasWaterPoint) {
                             AssistChip(
                                 onClick = {},
                                 label = { Text("💧 Point d'eau", fontSize = 10.sp) },
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.heightIn(min = 32.dp)
                             )
                         }
                         if (spot.hasAgility) {
                             AssistChip(
                                 onClick = {},
                                 label = { Text("🎪 Agility", fontSize = 10.sp) },
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.heightIn(min = 32.dp)
                             )
                         }
                     }
@@ -2676,6 +2678,7 @@ private fun CollectiveWalksContent(
 // ==============================================================================
 // 3. VUE VIGILANCE, DANGERS & SOS CHIEN PERDU
 // ==============================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SafetyAlertsContent(
     dangerAlerts: List<DangerAlert>,
@@ -2781,7 +2784,10 @@ private fun SafetyAlertsContent(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Button(
                             onClick = {
                                 val intent = Intent(Intent.ACTION_DIAL).apply {
@@ -2791,8 +2797,8 @@ private fun SafetyAlertsContent(
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
                             shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp).testTag("btn_map_call_capae")
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 40.dp).testTag("btn_map_call_capae")
                         ) {
                             Icon(Icons.Default.PhoneInTalk, contentDescription = null, modifier = Modifier.size(13.dp))
                             Spacer(modifier = Modifier.width(3.dp))
@@ -2803,8 +2809,8 @@ private fun SafetyAlertsContent(
                             onClick = onOpenPoisonGuide,
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, Color(0xFFC62828)),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp).testTag("btn_map_poison_guide")
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 40.dp).testTag("btn_map_poison_guide")
                         ) {
                             Text("Guide 📖", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                         }
@@ -3134,7 +3140,7 @@ fun DogSpotDetailDialog(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                         Text(spot.type.emoji, fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(spot.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(spot.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = {
@@ -3308,7 +3314,8 @@ fun CollectiveGroupChatDialog(
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             color = DogTealDark,
-                            maxLines = 1,
+                            maxLines = 2,
+                            lineHeight = 18.sp,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -3993,7 +4000,8 @@ fun WalkLogbookContent(
                                 text = "📍 ${log.spotName}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                maxLines = 1,
+                                maxLines = 2,
+                                lineHeight = 18.sp,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -4131,11 +4139,14 @@ fun WalkLogbookContent(
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Supprimer de l'historique", tint = MaterialTheme.colorScheme.error)
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             OutlinedButton(
                                 onClick = { onEditReview(log) },
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.height(34.dp)
+                                modifier = Modifier.heightIn(min = 40.dp)
                             ) {
                                 Icon(Icons.Default.StarRate, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -4189,7 +4200,7 @@ fun WalkLogbookContent(
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
-                                modifier = Modifier.height(34.dp)
+                                modifier = Modifier.heightIn(min = 40.dp)
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -4619,8 +4630,9 @@ private fun CanineWeatherCard(
                         Text(
                             text = weather.pollenDustAlert,
                             fontSize = 9.sp,
+                            lineHeight = 12.sp,
                             color = Color(0xFF388E3C),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -4654,8 +4666,9 @@ private fun CanineWeatherCard(
                         Text(
                             text = "Apigné, Vilaine, Gayeulles",
                             fontSize = 9.sp,
+                            lineHeight = 12.sp,
                             color = if (weather.cyanobacteriaWarning) Color(0xFFC62828) else Color(0xFF0288D1),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -4663,19 +4676,21 @@ private fun CanineWeatherCard(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "💧 Hydratation : ${weather.recommendedWaterMl} ml d'eau conseillés pour 45 min",
                     fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = DogTealSecondary
+                    color = DogTealSecondary,
+                    modifier = Modifier.weight(1f)
                 )
 
                 TextButton(
                     onClick = { isExpanded = !isExpanded },
-                    modifier = Modifier.height(28.dp)
+                    modifier = Modifier.heightIn(min = 36.dp)
                 ) {
                     Text(
                         text = if (isExpanded) "Masquer checklist ✕" else "Checklist balade 📋",
@@ -5109,8 +5124,8 @@ private fun ServicesAndCommunityHelpContent(
                                             OutlinedButton(
                                                 onClick = { appointmentToReview = booking },
                                                 shape = RoundedCornerShape(8.dp),
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                                modifier = Modifier.height(28.dp)
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                modifier = Modifier.heightIn(min = 36.dp)
                                             ) {
                                                 Text("⭐ Avis", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = DogAmberDark)
                                             }
@@ -5366,7 +5381,7 @@ private fun ServicesAndCommunityHelpContent(
                                             containerColor = if (offer.isActive) MaterialTheme.colorScheme.surfaceVariant else Color(0xFF0F766E),
                                             contentColor = if (offer.isActive) MaterialTheme.colorScheme.onSurface else Color.White
                                         ),
-                                        modifier = Modifier.height(36.dp)
+                                        modifier = Modifier.heightIn(min = 40.dp)
                                     ) {
                                         Text(
                                             text = if (offer.isActive) "Mettre en pause" else "Réactiver",
@@ -5859,7 +5874,7 @@ private fun ServicesAndCommunityHelpContent(
                                 AssistChip(
                                     onClick = {},
                                     label = { Text(tag, fontSize = 10.sp) },
-                                    modifier = Modifier.height(26.dp)
+                                    modifier = Modifier.heightIn(min = 30.dp)
                                 )
                             }
                         }
@@ -5889,7 +5904,7 @@ private fun ServicesAndCommunityHelpContent(
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                                modifier = Modifier.height(34.dp)
+                                modifier = Modifier.heightIn(min = 40.dp)
                             ) {
                                 Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))

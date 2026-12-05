@@ -230,7 +230,7 @@ fun AiMessageAssistantDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("generate_ai_message_button")
                 ) {
                     if (isGenerating) {

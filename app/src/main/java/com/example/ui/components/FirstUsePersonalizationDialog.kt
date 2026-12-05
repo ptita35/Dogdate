@@ -136,16 +136,18 @@ fun FirstUsePersonalizationDialog(
                                     Text(
                                         text = "Personnalisez votre DogDate",
                                         fontSize = 18.sp,
+                                        lineHeight = 22.sp,
                                         fontWeight = FontWeight.Black,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "Réglage rapide de bienvenue (modifiable à tout moment)",
                                         fontSize = 11.5.sp,
+                                        lineHeight = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -211,9 +213,10 @@ fun FirstUsePersonalizationDialog(
                                         Text(
                                             text = "${step.index + 1}. ${step.label}",
                                             fontSize = 12.sp,
+                                            lineHeight = 14.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
@@ -388,8 +391,9 @@ fun FirstUsePersonalizationDialog(
                                                         text = "Logo sélectionné : ${chosenLogo.title.substringAfter(": ")}",
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 13.sp,
+                                                        lineHeight = 16.sp,
                                                         color = DogCoralDark,
-                                                        maxLines = 1,
+                                                        maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
@@ -509,8 +513,9 @@ fun FirstUsePersonalizationDialog(
                         Text(
                             text = "Sélection actuelle : ${chosenLayout.shortLabel} • ${chosenLogo.title.substringAfter(": ")}",
                             fontSize = 11.sp,
+                            lineHeight = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
 

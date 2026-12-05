@@ -167,16 +167,18 @@ fun ProWorkspaceScreen(
                                                 "${userProfile.firstName.ifBlank { "Mon" }} Pet-Sitting Pro"
                                             },
                                             fontSize = 18.sp,
+                                            lineHeight = 22.sp,
                                             fontWeight = FontWeight.Black,
                                             color = Color.White,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "Carnet de RDV & Gestion Pet-Sitting • ${userProfile.locality}",
                                             fontSize = 11.sp,
+                                            lineHeight = 14.sp,
                                             color = Color.White.copy(alpha = 0.85f),
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }

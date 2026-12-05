@@ -179,7 +179,7 @@ fun HygieneCareView(
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                                     shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(32.dp).testTag("btn_done_${item.type.name.lowercase()}")
+                                    modifier = Modifier.heightIn(min = 38.dp).testTag("btn_done_${item.type.name.lowercase()}")
                                 ) {
                                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(13.dp))
                                     Spacer(modifier = Modifier.width(3.dp))

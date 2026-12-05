@@ -209,7 +209,7 @@ fun MatchCelebrationDialog(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("match_propose_walk_button")
                 ) {
                     Icon(imageVector = Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null)
@@ -229,7 +229,7 @@ fun MatchCelebrationDialog(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("match_send_message_button")
                 ) {
                     Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = null)

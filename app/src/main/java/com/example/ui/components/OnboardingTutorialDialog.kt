@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -157,9 +158,10 @@ fun OnboardingTutorialDialog(
                                         Text(
                                             text = "Guide DogDate",
                                             fontSize = 17.sp,
+                                            lineHeight = 21.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         if (isProAccount) {
@@ -176,9 +178,10 @@ fun OnboardingTutorialDialog(
                                             "Étape ${currentStepIndex + 1}/${steps.size} · ${currentStep.title}"
                                         },
                                         fontSize = 11.sp,
+                                        lineHeight = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = currentStep.themeColor,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -403,7 +406,7 @@ fun OnboardingTutorialDialog(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Précédent", fontSize = 12.sp, maxLines = 1)
+                                        Text("Précédent", fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
                                     }
                                 }
 
@@ -427,8 +430,11 @@ fun OnboardingTutorialDialog(
                                             text = "Suivant : ${steps[currentStepIndex + 1].shortLabel}",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            lineHeight = 16.sp,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Icon(
@@ -492,18 +498,18 @@ private fun Step1WelcomeModesContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(152.dp)
+                .heightIn(min = 152.dp)
                 .clip(RoundedCornerShape(20.dp))
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_dog_walk_hero),
                 contentDescription = "Balades et rencontres DogDate à Rennes",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.matchParentSize()
             )
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
@@ -516,7 +522,7 @@ private fun Step1WelcomeModesContent(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(14.dp)
+                    .padding(top = 56.dp, start = 14.dp, end = 14.dp, bottom = 14.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -1231,9 +1237,11 @@ private fun QuickStartMiniPill(
             Text(
                 text = label,
                 fontSize = 10.sp,
+                lineHeight = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = color,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

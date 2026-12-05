@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -383,8 +384,10 @@ fun MyProfileScreen(
                                         text = label,
                                         color = Color(0xFFCBD5E1),
                                         fontSize = 9.5.sp,
+                                        lineHeight = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
                                     )
                                 }
                             }
@@ -420,8 +423,10 @@ fun MyProfileScreen(
                                         text = title,
                                         color = Color.White,
                                         fontSize = 10.sp,
+                                        lineHeight = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
                                     )
                                 }
                             }
@@ -1047,7 +1052,14 @@ fun MyProfileScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Site Web", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(
+                                "Site Web",
+                                fontSize = 12.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2
+                            )
                         }
                         Button(
                             onClick = {
@@ -1079,7 +1091,14 @@ fun MyProfileScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Retour test App+Site", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(
+                                "Retour test App+Site",
+                                fontSize = 11.5.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2
+                            )
                         }
                     }
                 }
@@ -1849,7 +1868,7 @@ fun MyProfileScreen(
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DogCoralPrimary),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(40.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("btn_view_full_dog_profile_m3")
                             ) {
                                 Text("🐾 Voir la fiche profil Material 3 de ${userProfile.dogName.ifBlank { "mon toutou" }}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1870,22 +1889,27 @@ fun MyProfileScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
                                     Text(if (userProfile.isDogVaccinated) "💉" else "⚠️", fontSize = 18.sp)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
                                         Text(
                                             text = if (userProfile.isDogVaccinated) "Carnet de Santé & Vaccins à jour" else "Carnet de Santé (Rappels à prévoir)",
                                             fontSize = 12.sp,
+                                            lineHeight = 16.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (userProfile.isDogVaccinated) Color(0xFF2E7D32) else Color(0xFFE65100)
                                         )
                                         Text(
                                             text = "Puce : ${userProfile.dogIcadNumber} • Poids : ${userProfile.dogWeightKg} kg",
                                             fontSize = 10.sp,
+                                            lineHeight = 13.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -1896,7 +1920,7 @@ fun MyProfileScreen(
                                         healthRecordInitialTab = HealthDialogTab.CARNET
                                         isMyDogHealthRecordOpen = true
                                     },
-                                    modifier = Modifier.height(30.dp)
+                                    modifier = Modifier.heightIn(min = 40.dp)
                                 ) {
                                     Text("Gérer 🩺", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -2213,10 +2237,10 @@ fun MyProfileScreen(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = DogCoralPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("open_logo_selection_from_profile_button")
                 ) {
-                    Text("🎨 Choisir parmi les 7 propositions de logos DogDate", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("🎨 Choisir parmi les 7 propositions de logos DogDate", fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
             }
         } // Fin APPARENCE logo

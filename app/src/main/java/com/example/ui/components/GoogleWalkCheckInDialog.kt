@@ -356,8 +356,8 @@ fun GoogleWalkCheckInDialog(
                                             permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                                         }
                                     },
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(28.dp)
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 36.dp)
                                 ) {
                                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(3.dp))

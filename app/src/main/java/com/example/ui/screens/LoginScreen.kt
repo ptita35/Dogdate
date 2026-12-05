@@ -1028,7 +1028,7 @@ fun LoginScreen(
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("email_auth_submit_button")
                         ) {
                             if (isEmailLoading) {

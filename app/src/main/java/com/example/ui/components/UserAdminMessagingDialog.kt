@@ -240,15 +240,17 @@ fun UserAdminMessagingDialog(
                                     text = "Messagerie Administration",
                                     fontWeight = FontWeight.Black,
                                     fontSize = 16.sp,
-                                    maxLines = 1,
+                                    lineHeight = 20.sp,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Support officiel : dogdate@netc.fr",
                                     fontSize = 11.sp,
+                                    lineHeight = 14.sp,
                                     color = DogTealDark,
                                     fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }

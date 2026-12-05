@@ -1,6 +1,6 @@
 # 🐾 DogDate — Balades, Rencontres & Communauté Canine
 
-**DogDate** est une application Android pensée pour les propriétaires de chiens, les passionnés d'animaux et les pet-sitters autour de **Rennes Métropole**. Elle permet d'organiser des balades adaptées au caractère de chaque chien, de découvrir les parcs du secteur, de suivre la routine bien-être au quotidien et d'échanger en toute simplicité.
+**DogDate** est une application Android pensée pour les propriétaires de chiens, les passionnés d'animaux et les pet-sitters autour de **Rennes Métropole**. Elle réunit dans une même application l'organisation de balades adaptées au caractère de chaque chien, la découverte des parcs locaux, le suivi santé et bien-être au quotidien, la sécurité en promenade et l'entraide locale.
 
 - 🌐 **Site Web DogDate** : [Accéder au site en ligne](https://ais-pre-e5ygfuls7h5k35strea3zh-574165838451.europe-west2.run.app)
 - 📦 **Dépôt GitHub** : [github.com/ptita35/Dogdate](https://github.com/ptita35/Dogdate)
@@ -8,13 +8,99 @@
 
 ---
 
-## ✨ Ce que propose l'application
+## ✨ Toutes les fonctionnalités de l'application
 
-- **3 profils au choix** : *Maître avec chien* (un ou plusieurs chiens), *Sans animal* (pour accompagner des balades), ou *Pro Pet-Sitter* (planning et rendez-vous).
-- **Rencontres & Balades Duo** : mise en avant de l'entente canine, des styles de jeu, du Ruban Jaune et de la disponibilité immédiate (*Balade Éclair*).
-- **Carte locale & Entraide** : parcs canins, fontaines, parcours GPS, alertes terrain, clubs de quartier, troc et refuges locaux.
-- **Outils du quotidien** : routine journalière avec chronomètre, calculateurs pratiques (ration, eau, âge équivalent), fiches bien-être et carnet santé.
-- **Sécurité en promenade** : mode *Une main*, minuteur de sécurité avec proche de confiance et alerte *SOS Animal perdu*.
+### 1. Comptes, Authentification & 3 Modes de Profil
+- **Connexion sécurisée** : connexion via **Google Sign-In** (Credential Manager) ou par **email et mot de passe** (Firebase Auth), avec vérification de majorité (18+).
+- **3 profils adaptés à chaque usage** :
+  - **Maître avec chien** : fiche complète du maître et gestion multi-chiens avec sélection du chien actif pour la balade du moment.
+  - **Sans animal** : profil pour les passionnés souhaitant accompagner des balades (avec filtre partenaire et quiz de préparation à l'adoption).
+  - **Compte Pro Pet-Sitter** : fiche professionnelle dédiée (nom de structure, spécialités, services, tarifs et accès direct à l'espace pro).
+- **Confiance & Gestion de profil** :
+  - Badge **Maître Certifié 🛡️** (vérification par selfie avec mot manuscrit, pré-analyse IA et validation).
+  - Mode **Incognito / Pause** pour masquer temporairement son profil sans perdre ses échanges.
+  - Galerie photo multi-catégories (*Selfie Duo*, *Maître*, *Chien(s)*), questions/prompts de profil, créneaux horaires favoris et liens vers les réseaux sociaux.
+
+### 2. Découverte, Swipe, Recherche Avancée & Proximité
+- **Cartes de découverte (Swipe)** : Like, Pass, Super Woof (Coup de cœur), **Annuler le dernier swipe** (*Undo*), réactions directes sur photo et fiche détaillée complète du duo.
+- **Compatibilité canine détaillée** :
+  - Score de compatibilité affiché sur les profils.
+  - **5 Styles de Jeu** : *Sprinter*, *Lutteur*, *Calme Renifleur*, *Timide & Doux*, *Balle / Jouet*.
+  - Indicateur **Ruban Jaune** (sensibilité, sociabilité et besoin d'espace).
+  - Entente détaillée (mâles, femelles, grands chiens, petits chiens, enfants) et statut de stérilisation.
+- **Favoris Secrets ⭐** : enregistrement en favori avec envoi différé programmable (de 2 jours à 1 semaine) accompagné d'un message d'accroche sans notification ni pression.
+- **Recherche avancée & Filtres multicritères** : tri et filtrage par race, âge, taille, niveau d'énergie, distance maximale, secteur/quartier de Rennes Métropole et présence ou non d'animal.
+- **Onglet À Proximité** : détection géolocalisée des profils autour de soi avec rayon ajustable en temps réel.
+- **Balade Éclair ⚡** : signalement de disponibilité immédiate (1h ou 2h) dans un rayon de 2 km pour trouver un binôme sur l'instant.
+
+### 3. Messagerie, Matchs & Planification Duo
+- **Espace 3 sections** : *Messagerie*, *Affinités (Matchs)* et *Favoris*, avec recherche instantanée par maître, chien, secteur ou contenu de message.
+- **Chat en temps réel** : envoi de messages et de photos, invitation à une **balade en duo** (avec ajout possible au calendrier Android) et check-list de première rencontre.
+- **Assistant IA d'accroche** : suggestions de messages personnalisés selon 4 tons (*Compliment Canin*, *Balade à Rennes*, *Humour & Fun*, *De toutou à toutou*) et consignes libres.
+
+### 4. Carte Interactive, Parcs & Communauté (7 onglets)
+- **Carte & Parcs** :
+  - Filtres carte (*En balade maintenant*, *Balades de Meute*, *Maîtres à proximité*, *Parcs & Espaces*, *Tous les repères*).
+  - Check-in en direct dans les parcs, gestion des parcs favoris et lancement d'itinéraire via **Google Maps**.
+  - **Générateur de boucle de promenade** personnalisée, **traceur GPS de balade en direct** et repères **spots couverts pour jours de pluie**.
+  - **Passeport des Parcs** avec badges à débloquer et **signalements terrain façon Waze** (points d'eau, affluence, dangers, etc.).
+- **Balades Collectives** : création et inscription à des sorties en groupe (places limitées, compatibilité Ruban Jaune), chat de la meute, sondages de créneaux et album photo partagé.
+- **Balades en Duo** : suggestions de lieux selon la météo et la distance, agenda des sorties et compte-rendu / avis certifié post-balade assisté par IA.
+- **Clubs & Troc** : clubs canins de quartier, troc et dons d'accessoires, marches solidaires et défis mensuels.
+- **Garde & Pros** : demandes d'entraide entre membres (dont garde de soirée avec système de points), annuaire des professionnels canins locaux, réservation et suivi via comptes-rendus de garde en direct.
+- **Journal de bord** : historique des balades, avis, album souvenirs photo et journal de croissance (poids, taille, étapes clés).
+- **Vigilance & Urgences** : météo canine en direct, index pollen, alertes cyanobactéries, besoin en hydratation recommandé, **test des 7 secondes sur le bitume** et signalements / confirmations de dangers terrain.
+
+### 5. Sécurité en Promenade & Urgences
+- **Mode « Laisse en main » (Une main)** : interface simplifiée à grands boutons utilisable tout en tenant la laisse (check-in rapide, signalement danger, sortie effectuée, retour en sécurité, statut vocal rapide).
+- **Minuteur de dernière sortie** : suivi du temps écoulé depuis la dernière promenade.
+- **Balade en sécurité** : session partagée avec un proche de confiance, heure de retour prévue et alerte SMS / notification en cas de retard.
+- **SOS Chien Perdu / Trouvé** : alerte géolocalisée dans un rayon configurable et générateur d'affiche d'urgence prête à partager (WhatsApp, SMS, presse-papier).
+- **Urgences Vétérinaires & Anti-Poison** : appel direct en 1 clic vers le **CAPAE-Ouest** (`02 40 68 77 40`) et le **CNITV Lyon**, annuaire des urgences vétérinaires 24/7 à Rennes et fiches toxicologiques.
+
+### 6. Santé, Nutrition, Éducation & Calculateurs Canins
+- **Carnet de Santé complet (6 onglets)** :
+  - *Passeport & Soins* : numéro de puce I-CAD, vaccins, vermifuge, antiparasitaires, coordonnées vétérinaire et allergies.
+  - *Poids & Ration* : suivi de courbe de poids et ration journalière.
+  - *Suivi des Chaleurs* : calendrier et estimation des cycles.
+  - *Hygiène* : suivi des soins (dents, griffes, oreilles, brossage).
+  - *Rappels Automatiques* : alertes programmées avec notifications Android.
+  - *Anti-Poison* : accès rapide aux numéros d'urgence et substances à risque.
+- **Hub Bien-être, Alimentation & Éducation (5 onglets)** :
+  - Scanner **« Peut-il manger ça ? »** (base locale + **analyse IA par nom ou photo**).
+  - **Langage du chien & Signaux d'apaisement** (dont **analyse IA photo/posture**).
+  - Programme d'**Éducation douce** interactif à cocher.
+  - **Carnet & Fiche de Garde** numérique partageable avec un proche ou pet-sitter.
+  - Check-list **Valise de voyage** du chien.
+- **Hub Routine & Calculateurs Canins (3 onglets)** :
+  - Routine quotidienne personnalisable avec **Chrono Activité & Flair** (alertes vibration et notification).
+  - Calculateurs pratiques : **ration alimentaire**, **eau quotidienne** et **âge équivalent humain**.
+  - Fiches bien-être et organisation de garde en soirée.
+
+### 7. Refuges SPA, Adoption & Quiz
+- **Espace Refuges SPA & Adoption (3 onglets)** :
+  - *À adopter* : animaux des refuges partenaires avec filtres (*calme*, *ok chats*, *ok chiens*, *ok enfants*, *gabarit*, *favoris*).
+  - *Refuges* : recherche des refuges locaux en temps réel via Google Maps.
+  - *Bénévolat & Marches solidaires* : initiatives locales et formulaire direct d'adoption, de bénévolat ou de partenariat refuge.
+- **2 Quiz interactifs** :
+  - **Test Anti-SPA** (*« Suis-je fait pour avoir un chien ? »*) pour évaluer sa disponibilité et son cadre de vie.
+  - **Quiz « Quel chien est fait pour moi ? »** pour orienter vers le profil et le gabarit adaptés.
+
+### 8. Espace Pro Pet-Sitter
+- **Gestion des rendez-vous** : suivi par statut (*Demandés*, *Confirmés / En cours*, *Terminés*) et création de rendez-vous clients.
+- **Gestion des offres & disponibilités** : publication ou mise en pause d'offres (balade 30 min, visite, garde, créneaux libres, gabarits acceptés) et blocage de créneaux indisponibles.
+- **Suivi client en direct** : envoi de comptes-rendus de garde avec photo, messagerie clients et accès au mode *Une main*.
+
+### 9. Personnalisation, Widget, Notifications & Accessibilité
+- **4 dispositions de navigation au choix** : *Classique · Bouton central*, *Épuré · 4 onglets*, *Flottante · Pilule arrondie* et *Direct · Parcs en 1 clic*, plus un menu déroulant sur le logo et un menu plein écran avec barre de recherche.
+- **7 logos DogDate personnalisables** synchronisés avec l'icône de l'application sur l'écran d'accueil Android.
+- **Thème Clair / Mode Sombre** complet et **adaptation accessibilité** aux différentes tailles et graisses de police du système Android.
+- **Widget Android d'écran d'accueil** : affichage rapide du statut vaccinal, du prochain rappel santé et de la météo canine.
+- **4 canaux de notifications** : Swipes/Likes, Messages & Matchs, Alertes SOS Chien Perdu et Rappels Santé / Minuteur d'activité.
+
+### 10. Support, Retours & Console Superviseur
+- **Accompagnement utilisateur** : guide d'utilisation interactif, assistant support IA, messagerie directe avec l'administration (`dogdate@netc.fr`) et questionnaire Bêta Test intégré.
+- **Console Superviseur Admin (7 onglets)** : pilotage KPI, support utilisateurs, validation des certifications Maître, gestion des membres, diffusion d'annonces, modération assistée par IA et suivi des balades en direct.
 
 ---
 

@@ -589,8 +589,8 @@ fun GrowthJournalAndSouvenirsSection(
                                     modifier = Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(10.dp))
                                 )
                             }
-                            Text("🐾 ${log.partnerHumanName} & ${log.partnerDogName}", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                            Text("📍 ${log.spotName}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            Text("🐾 ${log.partnerHumanName} & ${log.partnerDogName}", fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2)
+                            Text("📍 ${log.spotName}", fontSize = 10.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                             Text("📅 ${log.dateDisplay}", fontSize = 10.sp, color = DogCoralDark)
                         }
                     }

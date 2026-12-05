@@ -234,8 +234,10 @@ private fun MatchesListView(
                 Text(
                     text = if (adminHasUnread) "💬 Messagerie 🔴" else "💬 Messagerie",
                     fontSize = 11.sp,
+                    lineHeight = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
                 )
             }
             SegmentedButton(
@@ -248,8 +250,10 @@ private fun MatchesListView(
                 Text(
                     text = "🐾 Affinités (${regularMatches.size})",
                     fontSize = 11.sp,
+                    lineHeight = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
                 )
             }
             SegmentedButton(
@@ -262,8 +266,10 @@ private fun MatchesListView(
                 Text(
                     text = "⭐ Favoris (${favorites.size})",
                     fontSize = 11.sp,
+                    lineHeight = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
                 )
             }
         }
@@ -277,9 +283,9 @@ private fun MatchesListView(
                 onValueChange = { searchQuery = it },
                 placeholder = {
                     Text(
-                        text = "Rechercher un maître, un chien, un secteur ou un message...",
+                        text = "Rechercher maître, chien, secteur...",
                         fontSize = 12.sp,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 },
@@ -627,9 +633,10 @@ private fun MatchesListView(
                                         Text(
                                             text = lastMessage?.text ?: "Vous avez matché ! Dites bonjour 🐾",
                                             fontSize = 13.sp,
+                                            lineHeight = 17.sp,
                                             color = if (match.hasUnread) DogCoralPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontWeight = if (match.hasUnread) FontWeight.SemiBold else FontWeight.Normal,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
 
@@ -891,8 +898,9 @@ private fun MatchesListView(
                                                 Text(
                                                     text = "🌳 ${human.favoriteSpots.first()}",
                                                     fontSize = 11.sp,
+                                                    lineHeight = 14.sp,
                                                     color = DogTealDark,
-                                                    maxLines = 1,
+                                                    maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }

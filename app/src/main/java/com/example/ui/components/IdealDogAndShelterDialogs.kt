@@ -309,8 +309,9 @@ fun NeighborhoodCoWalkAndCreditsSection(
                     Text(
                         text = "Dernier mouvement : ${transactions.first().title} (${if (transactions.first().deltaPoints >= 0) "+" else ""}${transactions.first().deltaPoints} pts)",
                         fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

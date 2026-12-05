@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -225,8 +226,9 @@ fun DogDateLogoTopBar(
                             Text(
                                 text = "${menuLayoutStyle.emoji} ${menuLayoutStyle.shortLabel} • Touchez le logo",
                                 fontSize = 10.sp,
+                                lineHeight = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -238,8 +240,8 @@ fun DogDateLogoTopBar(
                     onDismissRequest = { isLogoMenuOpen = false },
                     offset = DpOffset(x = 0.dp, y = 4.dp),
                     modifier = Modifier
-                        .widthIn(min = 278.dp, max = 328.dp)
-                        .heightIn(max = 520.dp)
+                        .widthIn(min = 284.dp, max = 356.dp)
+                        .heightIn(max = 560.dp)
                         .testTag("logo_dropdown_menu")
                 ) {
                     Column(
@@ -704,13 +706,14 @@ private fun LogoDirectMenuItem(
                     Text(
                         text = title,
                         fontSize = 13.sp,
+                        lineHeight = 17.sp,
                         fontWeight = if (isActive || highlightDanger) FontWeight.Bold else FontWeight.SemiBold,
                         color = when {
                             highlightDanger -> Color(0xFFD32F2F)
                             isActive -> DogCoralPrimary
                             else -> MaterialTheme.colorScheme.onSurface
                         },
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -767,8 +770,9 @@ private fun LogoExpandableSubmenuHeader(
                 Text(
                     text = subtitle,
                     fontSize = 10.sp,
+                    lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -795,7 +799,7 @@ private fun LogoSubmenuChildItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .padding(start = 34.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
     ) {
         Row(
@@ -807,9 +811,10 @@ private fun LogoSubmenuChildItem(
             Text(
                 text = title,
                 fontSize = 12.5.sp,
+                lineHeight = 16.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = if (isSelected) DogCoralPrimary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -924,8 +929,10 @@ fun DogDateBottomNavigationBar(
                         Text(
                             text = "Parcs",
                             fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            textAlign = TextAlign.Center,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     },
@@ -1007,8 +1014,10 @@ fun DogDateBottomNavigationBar(
                                 Text(
                                     text = "Menu",
                                     fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    textAlign = TextAlign.Center,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
@@ -1187,9 +1196,11 @@ private fun FloatingPillTabButton(
             Text(
                 text = label,
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
+                textAlign = TextAlign.Center,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1222,7 +1233,7 @@ private fun RowScope.EssentialPrimaryNavItem(
                 }
             },
             label = {
-                Text("Rendez-vous", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Rendez-vous", fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             },
             colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = Color(0xFF0F766E),
@@ -1245,7 +1256,7 @@ private fun RowScope.EssentialPrimaryNavItem(
                 )
             },
             label = {
-                Text("Découverte", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Découverte", fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             },
             colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = DogCoralPrimary,
@@ -1272,7 +1283,7 @@ private fun RowScope.EssentialNearbyNavItem(
             )
         },
         label = {
-            Text("À proximité", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("À proximité", fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         },
         colors = NavigationBarItemDefaults.colors(
             selectedIconColor = DogTealSecondary,
@@ -1313,8 +1324,10 @@ private fun RowScope.EssentialChatsNavItem(
             Text(
                 text = if (isProAccount) "Clients" else "Messages",
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
+                textAlign = TextAlign.Center,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         },
@@ -1360,8 +1373,10 @@ private fun RowScope.EssentialProfileNavItem(
                     else -> "Profil"
                 },
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
+                textAlign = TextAlign.Center,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         },

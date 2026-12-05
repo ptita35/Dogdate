@@ -952,9 +952,10 @@ fun ProfileDetailDialog(
                         Text(
                             text = "Coup de cœur",
                             fontSize = 11.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = SuperWoofBlue,
-                            maxLines = 1
+                            maxLines = 2
                         )
                     }
 

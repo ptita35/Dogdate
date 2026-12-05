@@ -42,6 +42,7 @@ import coil.compose.AsyncImage
 
 import com.example.model.WalkTimeSlot
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SwipeCard(
     profile: DatingProfile,
@@ -469,18 +470,17 @@ fun SwipeCard(
             ) {
                 // Prénom + Âge mis en avant
                 Text(
-                    text = "${profile.human.name}, ${profile.human.age} ans",
+                    text = "${profile.human.name}, ${profile.human.age} ans ${profile.human.gender.emoji}",
                     color = Color.White,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = profile.human.gender.emoji,
-                    fontSize = 22.sp
+                    fontSize = 26.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
 
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.weight(0.1f))
 
                 // Réaction directe sur une photo ou un détail
                 if (onReactToPhoto != null) {
@@ -532,14 +532,16 @@ fun SwipeCard(
             Spacer(modifier = Modifier.height(4.dp))
 
             // 2. SECTEUR / QUARTIER (Gayeulles, Maurepas, Centre, etc.)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = Color.Black.copy(alpha = 0.55f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -551,17 +553,19 @@ fun SwipeCard(
                             text = "Secteur : ${profile.human.city}",
                             color = Color.White,
                             fontSize = 13.sp,
+                            lineHeight = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
                 if (profile.human.profession.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "• ${profile.human.profession}",
                         color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                 }
             }
@@ -590,8 +594,9 @@ fun SwipeCard(
                                 text = "Sans animal • Adore les animaux",
                                 color = Color.White,
                                 fontSize = 14.sp,
+                                lineHeight = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -607,37 +612,39 @@ fun SwipeCard(
                                     text = "${d.name}, ${d.displayAge}, ${d.displayBreed} ${d.breed.emoji}",
                                     color = Color.White,
                                     fontSize = 13.sp,
+                                    lineHeight = 17.sp,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     } else {
                         // 1 Chien : Nom toutou, Âge toutou, Race toutou + Ruban Jaune
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("🐕", fontSize = 17.sp)
-                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "${profile.dog.name}, ${profile.dog.displayAge}, ${profile.dog.displayBreed} ${profile.dog.breed.emoji}",
+                                text = "🐕 ${profile.dog.name}, ${profile.dog.displayAge}, ${profile.dog.displayBreed} ${profile.dog.breed.emoji}",
                                 color = Color.White,
                                 fontSize = 14.sp,
+                                lineHeight = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = Color(profile.dog.yellowRibbon.badgeBgColorHex)
+                                color = Color(profile.dog.yellowRibbon.badgeBgColorHex),
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             ) {
                                 Text(
                                     text = "${profile.dog.yellowRibbon.emoji} ${profile.dog.yellowRibbon.label}",
                                     fontSize = 10.sp,
+                                    lineHeight = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(profile.dog.yellowRibbon.ribbonColorHex),
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -650,8 +657,9 @@ fun SwipeCard(
                         text = "${profile.human.petPartnerPreference.emoji} Recherche : ${profile.human.petPartnerPreference.shortLabel}",
                         color = Color.White.copy(alpha = 0.88f),
                         fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
 
@@ -661,8 +669,9 @@ fun SwipeCard(
                             text = "🕒 Horaires compatibles : ${sharedSlots.joinToString(" • ") { it.shortLabel }}",
                             color = Color(0xFFA7F3D0),
                             fontSize = 11.sp,
+                            lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -673,7 +682,8 @@ fun SwipeCard(
                             text = "💬 « ${firstPrompt.question} » : ${firstPrompt.answer}",
                             color = Color.White.copy(alpha = 0.92f),
                             fontSize = 11.sp,
-                            maxLines = 1,
+                            lineHeight = 14.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
