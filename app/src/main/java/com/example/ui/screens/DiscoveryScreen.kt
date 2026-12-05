@@ -9,8 +9,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.Icons
@@ -25,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -37,6 +40,7 @@ import com.example.model.DogSortOption
 import com.example.model.FilterCriteria
 import com.example.ui.UserProfileData
 import com.example.ui.components.AdvancedSearchView
+import com.example.ui.components.AppExperienceMode
 import com.example.ui.components.AppLogoCatalog
 import com.example.ui.components.FlashWalkQuickBanner
 import com.example.ui.components.FlashWalkToggleDialog
@@ -44,7 +48,7 @@ import com.example.ui.components.PhotoReactionDialog
 import com.example.ui.components.SwipeCard
 import com.example.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DiscoveryScreen(
     currentProfile: DatingProfile?,
@@ -83,6 +87,8 @@ fun DiscoveryScreen(
     onSetAdvancedSearchActive: (Boolean) -> Unit = {},
     canUndoSwipe: Boolean = false,
     onUndoSwipe: () -> Unit = {},
+    appExperienceMode: AppExperienceMode = AppExperienceMode.BASIC,
+    onSetExperienceMode: (AppExperienceMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeLogo = remember(selectedLogoId) {
@@ -97,8 +103,11 @@ fun DiscoveryScreen(
         onSetAdvancedSearchActive(active)
     }
     var isFlashWalkDialogOpen by remember { mutableStateOf(false) }
+    var isLegendDialogOpen by remember { mutableStateOf(false) }
     var photoReactionTarget by remember { mutableStateOf<DatingProfile?>(null) }
     val haptic = LocalHapticFeedback.current
+    val fontScale = LocalDensity.current.fontScale
+    val isSimplified = appExperienceMode == AppExperienceMode.SIMPLIFIED
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -125,150 +134,184 @@ fun DiscoveryScreen(
                     .weight(1f)
             )
         } else {
-            // Compact Status & Quick-Switch Pill Row (remplace les 5 bannières empilées)
-            val hasTopPills = userProfile.isIncognitoPaused ||
-                (userProfile.hasPet && userProfile.allDogs.size > 1) ||
-                userProfile.isFlashWalkActive() ||
-                isLocationActive ||
-                filterCriteria.activeFilterCount > 0
-
-            if (hasTopPills) {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (userProfile.isIncognitoPaused) {
-                        item(key = "pill_pause") {
-                            InputChip(
-                                selected = true,
-                                onClick = { onToggleIncognitoPause(false, "") },
-                                label = {
-                                    Text(
-                                        text = "🌙 Pause • Réactiver",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                },
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Réactiver la carte",
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                },
-                                colors = InputChipDefaults.inputChipColors(
-                                    selectedContainerColor = DogAmberLight,
-                                    selectedLabelColor = DogAmberDark
-                                ),
-                                modifier = Modifier.testTag("incognito_paused_banner")
+            // Compact Status, Mode & Legend Pill Row
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                item(key = "pill_legend") {
+                    AssistChip(
+                        onClick = { isLegendDialogOpen = true },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Help,
+                                contentDescription = null,
+                                tint = DogCoralPrimary,
+                                modifier = Modifier.size(15.dp)
                             )
-                        }
-                    }
-
-                    if (userProfile.hasPet && userProfile.allDogs.size > 1) {
-                        val activeId = userProfile.activeWalkDog?.id ?: userProfile.allDogs.first().id
-                        items(userProfile.allDogs, key = { "dog_pill_${it.id}" }) { d ->
-                            FilterChip(
-                                selected = d.id == activeId,
-                                onClick = { onSelectActiveWalkDog(d.id) },
-                                label = {
-                                    Text(
-                                        text = "🦮 ${d.name}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                        },
+                        label = {
+                            Text(
+                                text = "Légende",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                        }
-                    }
+                        },
+                        modifier = Modifier.testTag("discovery_legend_button")
+                    )
+                }
 
-                    if (userProfile.isFlashWalkActive()) {
-                        item(key = "pill_flash_walk") {
-                            AssistChip(
-                                onClick = { isFlashWalkDialogOpen = true },
-                                label = {
-                                    Text(
-                                        text = "⚡ Balade Éclair active",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = DogAmberLight.copy(alpha = 0.65f),
-                                    labelColor = DogAmberDark
+                if (isSimplified) {
+                    item(key = "pill_simplified_mode") {
+                        AssistChip(
+                            onClick = { onSetExperienceMode(AppExperienceMode.BASIC) },
+                            label = {
+                                Text(
+                                    text = "🧭 Mode Simplifié (Passer en complet)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogTealDark
                                 )
-                            )
-                        }
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = DogTealContainer.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier.testTag("discovery_switch_basic_chip")
+                        )
                     }
+                }
 
-                    if (isLocationActive) {
-                        item(key = "pill_gps") {
-                            AssistChip(
-                                onClick = onOpenNearby,
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.NearMe,
-                                        contentDescription = null,
-                                        tint = DogTealDark,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = "GPS actif",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DogTealDark
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = DogTealContainer.copy(alpha = 0.65f)
+                if (userProfile.isIncognitoPaused) {
+                    item(key = "pill_pause") {
+                        InputChip(
+                            selected = true,
+                            onClick = { onToggleIncognitoPause(false, "") },
+                            label = {
+                                Text(
+                                    text = "🌙 Pause • Réactiver",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
-                            )
-                        }
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Réactiver la carte",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            colors = InputChipDefaults.inputChipColors(
+                                selectedContainerColor = DogAmberLight,
+                                selectedLabelColor = DogAmberDark
+                            ),
+                            modifier = Modifier.testTag("incognito_paused_banner")
+                        )
                     }
+                }
 
-                    if (filterCriteria.activeFilterCount > 0) {
-                        item(key = "pill_filters") {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = DogCoralLight.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, DogCoralPrimary.copy(alpha = 0.35f))
+                if (!isSimplified && userProfile.hasPet && userProfile.allDogs.size > 1) {
+                    val activeId = userProfile.activeWalkDog?.id ?: userProfile.allDogs.first().id
+                    items(userProfile.allDogs, key = { "dog_pill_${it.id}" }) { d ->
+                        FilterChip(
+                            selected = d.id == activeId,
+                            onClick = { onSelectActiveWalkDog(d.id) },
+                            label = {
+                                Text(
+                                    text = "🦮 ${d.name}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        )
+                    }
+                }
+
+                if (!isSimplified && userProfile.isFlashWalkActive()) {
+                    item(key = "pill_flash_walk") {
+                        AssistChip(
+                            onClick = { isFlashWalkDialogOpen = true },
+                            label = {
+                                Text(
+                                    text = "⚡ Balade Éclair active",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = DogAmberLight.copy(alpha = 0.65f),
+                                labelColor = DogAmberDark
+                            )
+                        )
+                    }
+                }
+
+                if (!isSimplified && isLocationActive) {
+                    item(key = "pill_gps") {
+                        AssistChip(
+                            onClick = onOpenNearby,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.NearMe,
+                                    contentDescription = null,
+                                    tint = DogTealDark,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = "GPS actif",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogTealDark
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = DogTealContainer.copy(alpha = 0.65f)
+                            )
+                        )
+                    }
+                }
+
+                if (filterCriteria.activeFilterCount > 0) {
+                    item(key = "pill_filters") {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = DogCoralLight.copy(alpha = 0.7f),
+                            border = BorderStroke(1.dp, DogCoralPrimary.copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(start = 10.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(start = 10.dp)
+                                Icon(
+                                    imageVector = Icons.Default.FilterList,
+                                    contentDescription = null,
+                                    tint = DogCoralDark,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "${filterCriteria.activeFilterCount} filtre(s) • < ${filterCriteria.maxDistanceKm.toInt()} km",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogCoralDark,
+                                    modifier = Modifier.clickable { onOpenFilters() }
+                                )
+                                IconButton(
+                                    onClick = onResetFilters,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("reset_filters_pill_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.FilterList,
-                                        contentDescription = null,
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Réinitialiser les filtres",
                                         tint = DogCoralDark,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "${filterCriteria.activeFilterCount} filtre(s) • < ${filterCriteria.maxDistanceKm.toInt()} km",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DogCoralDark,
-                                        modifier = Modifier.clickable { onOpenFilters() }
-                                    )
-                                    IconButton(
-                                        onClick = onResetFilters,
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .testTag("reset_filters_pill_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "Réinitialiser les filtres",
-                                            tint = DogCoralDark,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -347,7 +390,7 @@ fun DiscoveryScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = if (filterCriteria.activeFilterCount > 0) "Aucun profil ne correspond à vos filtres" else "Aucun profil de chien pour le moment",
+                            text = if (filterCriteria.activeFilterCount > 0) "Aucun profil ne correspond à vos filtres" else "Aucun nouveau profil pour le moment",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -358,9 +401,9 @@ fun DiscoveryScreen(
 
                         Text(
                             text = if (filterCriteria.activeFilterCount > 0) {
-                                "Élargissez vos critères (énergie, compatibilité enfants, tempérament ou distance) pour trouver des partenaires de balades canines."
+                                "Élargissez vos critères (distance, âge ou compatibilité animale) pour rencontrer d'autres passionné(e)s près de chez vous."
                             } else {
-                                "Soyez parmi les premiers à inscrire votre toutou sur DogDate ! Dès que d'autres maîtres rejoindront votre secteur, ils apparaîtront ici."
+                                "Complétez votre profil pour rencontrer d'autres personnes qui partagent l'amour des chiens et des animaux dans votre secteur !"
                             },
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -457,17 +500,21 @@ fun DiscoveryScreen(
                     }
                 }
             }
-            Row(
+            val useTwoRowActions = !isSimplified && fontScale >= 1.2f
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Top
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = if (isSimplified) 4 else if (useTwoRowActions) 3 else 6
             ) {
                 // 0. Undo Button (Retour sur le dernier profil)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.testTag("action_undo_container")
+                    modifier = Modifier
+                        .widthIn(min = if (isSimplified) 72.dp else 56.dp)
+                        .testTag("action_undo_container")
                 ) {
                     Box(
                         modifier = Modifier.size(50.dp),
@@ -499,8 +546,10 @@ fun DiscoveryScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Retour",
-                        fontSize = 10.sp,
+                        fontSize = if (isSimplified) 12.sp else 10.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
                         color = if (canUndoSwipe) DogAmberDark else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                     )
                 }
@@ -508,7 +557,9 @@ fun DiscoveryScreen(
                 // 1. Pass Button (Croix) + Texte "Passer"
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.testTag("action_pass_container")
+                    modifier = Modifier
+                        .widthIn(min = if (isSimplified) 72.dp else 56.dp)
+                        .testTag("action_pass_container")
                 ) {
                     Box(
                         modifier = Modifier.size(54.dp),
@@ -539,59 +590,70 @@ fun DiscoveryScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Passer",
-                        fontSize = 11.sp,
+                        fontSize = if (isSimplified) 12.sp else 11.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
                         color = PassRed
                     )
                 }
 
-                // 2. Bouton Coup de cœur (Étoile bleue)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.testTag("action_super_woof_container")
-                ) {
-                    Box(
-                        modifier = Modifier.size(54.dp),
-                        contentAlignment = Alignment.Center
+                // 2. Bouton Coup de cœur (masqué en Mode Simplifié pour éviter de s'y perdre)
+                if (!isSimplified) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .widthIn(min = 56.dp)
+                            .testTag("action_super_woof_container")
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            shadowElevation = 5.dp,
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.size(48.dp)
+                        Box(
+                            modifier = Modifier.size(54.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onSuperWoof(currentProfile)
-                                },
-                                modifier = Modifier.testTag("action_super_woof_button")
+                            Surface(
+                                shape = CircleShape,
+                                shadowElevation = 5.dp,
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Star,
-                                    contentDescription = "Coup de cœur",
-                                    tint = SuperWoofBlue,
-                                    modifier = Modifier.size(26.dp)
-                                )
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onSuperWoof(currentProfile)
+                                    },
+                                    modifier = Modifier.testTag("action_super_woof_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Star,
+                                        contentDescription = "Coup de cœur",
+                                        tint = SuperWoofBlue,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
                             }
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Coup de cœur",
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            color = SuperWoofBlue
+                        )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Coup de cœur",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SuperWoofBlue
-                    )
                 }
 
                 // 3. Like Button (Cœur) + Texte "Aimer"
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.testTag("action_like_container")
+                    modifier = Modifier
+                        .widthIn(min = if (isSimplified) 72.dp else 56.dp)
+                        .testTag("action_like_container")
                 ) {
                     Box(
-                        modifier = Modifier.size(54.dp),
+                        modifier = Modifier.size(56.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(
@@ -619,53 +681,63 @@ fun DiscoveryScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Aimer",
-                        fontSize = 11.sp,
+                        fontSize = if (isSimplified) 12.sp else 11.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
                         color = DogCoralPrimary
                     )
                 }
 
-                // 4. Favoris Button (Étoile jaune) + Texte "Favori"
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.testTag("action_favorite_container")
-                ) {
-                    Box(
-                        modifier = Modifier.size(54.dp),
-                        contentAlignment = Alignment.Center
+                // 4. Favoris Button (masqué en Mode Simplifié)
+                if (!isSimplified) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .widthIn(min = 56.dp)
+                            .testTag("action_favorite_container")
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            shadowElevation = 5.dp,
-                            color = if (currentProfile.isFavorited) DogAmberLight else MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.size(48.dp)
+                        Box(
+                            modifier = Modifier.size(54.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            IconButton(
-                                onClick = { onAddToFavorites(currentProfile) },
-                                modifier = Modifier.testTag("action_favorite_button")
+                            Surface(
+                                shape = CircleShape,
+                                shadowElevation = 5.dp,
+                                color = if (currentProfile.isFavorited) DogAmberLight else MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Star,
-                                    contentDescription = "Favori",
-                                    tint = MatchGold,
-                                    modifier = Modifier.size(26.dp)
-                                )
+                                IconButton(
+                                    onClick = { onAddToFavorites(currentProfile) },
+                                    modifier = Modifier.testTag("action_favorite_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Star,
+                                        contentDescription = "Favori",
+                                        tint = MatchGold,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
                             }
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Favori",
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            color = DogAmberDark
+                        )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Favori",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = DogAmberDark
-                    )
                 }
 
                 // 5. Full Profile Info Button (i) + Texte "Détails"
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.testTag("action_info_container")
+                    modifier = Modifier
+                        .widthIn(min = if (isSimplified) 72.dp else 56.dp)
+                        .testTag("action_info_container")
                 ) {
                     Box(
                         modifier = Modifier.size(54.dp),
@@ -693,8 +765,10 @@ fun DiscoveryScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Détails",
-                        fontSize = 11.sp,
+                        fontSize = if (isSimplified) 12.sp else 11.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -728,6 +802,52 @@ fun DiscoveryScreen(
         }
     }
 
+    if (isLegendDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { isLegendDialogOpen = false },
+            title = {
+                Text(
+                    text = "Légende Découverte & Badges",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    DiscoveryLegendRow("❤️", "Aimer (ou glisser à droite)", "Montre votre intérêt à la personne. Si c'est réciproque, vous pouvez discuter.")
+                    DiscoveryLegendRow("✕", "Passer (ou glisser à gauche)", "Passe discrètement au profil suivant.")
+                    DiscoveryLegendRow("↩️", "Retour", "Revient sur le profil que vous venez de passer ou d'aimer.")
+                    if (!isSimplified) {
+                        DiscoveryLegendRow("⭐ (bleu)", "Coup de cœur", "Envoie une marque d'intérêt prioritaire à cette personne.")
+                        DiscoveryLegendRow("⭐ (or)", "Favori secret", "Sauvegarde le profil et programme un envoi discret sans pression.")
+                        DiscoveryLegendRow("💬", "Réagir sur une photo", "Envoie un compliment ou brise-glace ciblé sur sa photo.")
+                    }
+                    DiscoveryLegendRow("ℹ️", "Détails", "Ouvre la fiche complète de la personne et de son compagnon.")
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DiscoveryLegendRow("🛡️", "Maître Certifié", "Identité confirmée par photo de vérification.")
+                    DiscoveryLegendRow("⚡", "Dispo balade", "Membre disponible pour sortir dans l'heure (< 2 km).")
+                    DiscoveryLegendRow("🟢 / 🟠 / 🟡", "Ruban du chien", "Vert : très sociable · Orange : prudent · Jaune : demande de l'espace.")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { isLegendDialogOpen = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                    modifier = Modifier.testTag("close_discovery_legend_button")
+                ) {
+                    Text("Compris", fontWeight = FontWeight.Bold)
+                }
+            },
+            modifier = Modifier.testTag("discovery_legend_dialog")
+        )
+    }
+
     if (isFlashWalkDialogOpen) {
         FlashWalkToggleDialog(
             currentNote = userProfile.flashWalkNote,
@@ -745,5 +865,25 @@ fun DiscoveryScreen(
             },
             onDismiss = { photoReactionTarget = null }
         )
+    }
+}
+
+@Composable
+private fun DiscoveryLegendRow(icon: String, title: String, description: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(text = icon, fontSize = 18.sp, modifier = Modifier.padding(top = 2.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(
+                text = description,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

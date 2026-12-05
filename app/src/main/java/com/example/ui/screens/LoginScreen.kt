@@ -56,6 +56,8 @@ import com.example.R
 import com.example.data.DogDatingData
 import com.example.data.GitHubSignInResult
 import com.example.data.GoogleAuthHelper
+import com.example.data.GoogleSignInResult
+import com.example.data.PendingOAuthResult
 import com.example.model.*
 import com.example.ui.DogDatingViewModel
 import com.example.ui.UserProfileData
@@ -333,13 +335,17 @@ fun LoginScreen(
     }
 
     LaunchedEffect(Unit) {
-        when (val pending = GoogleAuthHelper.checkPendingGitHubSignIn()) {
-            is GitHubSignInResult.Success -> handleExternalOAuthSuccess(
+        when (val pending = GoogleAuthHelper.checkPendingOAuthSignIn()) {
+            is PendingOAuthResult.GoogleSuccess -> handleExternalOAuthSuccess(
+                user = pending.user,
+                providerName = "Google"
+            )
+            is PendingOAuthResult.GitHubSuccess -> handleExternalOAuthSuccess(
                 user = pending.user,
                 providerName = "GitHub",
                 fallbackDisplayName = pending.githubUsername
             )
-            is GitHubSignInResult.Error -> errorMessage = pending.message
+            is PendingOAuthResult.Error -> errorMessage = pending.message
             else -> Unit
         }
     }
@@ -370,21 +376,21 @@ fun LoginScreen(
             .verticalScroll(rememberScrollState())
             .testTag("login_screen")
     ) {
-        // En-tête Hero
+        // En-tête Hero (hauteur flexible pour grandes polices système)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
+                .heightIn(min = 220.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_dog_walk_hero),
                 contentDescription = "DogDate Rennes",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.matchParentSize()
             )
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(
                         Brush.verticalGradient(
                             listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.88f))
@@ -429,7 +435,7 @@ fun LoginScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(20.dp)
+                    .padding(start = 20.dp, end = 20.dp, top = 74.dp, bottom = 20.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -437,9 +443,9 @@ fun LoginScreen(
                 ) {
                     Text(
                         text = if (currentStep == LoginScreenStep.AUTHENTICATION) {
-                            "🐾 ÉTAPE 1/2 • CONNEXION"
+                            "❤️ ÉTAPE 1/2 • CONNEXION"
                         } else {
-                            "🐾 ÉTAPE 2/2 • INFOS PUBLIQUES"
+                            "🐾 ÉTAPE 2/2 • VOTRE PROFIL"
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -452,20 +458,23 @@ fun LoginScreen(
                     text = if (currentStep == LoginScreenStep.AUTHENTICATION) {
                         "Bienvenue sur DogDate"
                     } else {
-                        "Validez vos informations"
+                        "Présentez-vous pour vos rencontres"
                     },
-                    fontSize = 26.sp,
+                    fontSize = 25.sp,
+                    lineHeight = 30.sp,
                     fontWeight = FontWeight.Black,
                     color = Color.White
                 )
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (currentStep == LoginScreenStep.AUTHENTICATION) {
-                        "Connectez-vous avec Google, GitHub ou votre e-mail"
+                        "Rencontrez des personnes qui partagent votre amour des chiens et des animaux"
                     } else {
-                        "Ces informations seront visibles par les maîtres à Rennes"
+                        "Ces informations aident les autres membres à vous découvrir"
                     },
                     fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.9f)
+                    lineHeight = 18.sp,
+                    color = Color.White.copy(alpha = 0.92f)
                 )
             }
         }
@@ -540,80 +549,29 @@ fun LoginScreen(
                         // Bouton Google officiel
                         Button(
                             onClick = {
+                                if (isGoogleLoading) return@Button
                                 isGoogleLoading = true
                                 errorMessage = null
                                 coroutineScope.launch {
-                                    val user = GoogleAuthHelper.signInWithGoogle(context)
-                                    isGoogleLoading = false
-                                    if (user != null) {
-                                        val email = user.email ?: ""
-                                        authenticatedProvider = "Google"
-                                        inputEmail = email
-
-                                        val prefs = context.getSharedPreferences("dog_dating_prefs", android.content.Context.MODE_PRIVATE)
-                                        val savedEmail = prefs.getString("prof_email", "") ?: ""
-                                        val savedFirst = prefs.getString("prof_first_name", "") ?: ""
-                                        val savedDog = prefs.getString("prof_dog_name", "") ?: ""
-                                        val savedPhone = prefs.getString("prof_phone", "") ?: ""
-                                        val isAdmin = BackgroundEmailHelper.isAuthenticatedSupervisor(user)
-                                        if (!isAdmin) {
-                                            val banStatus = onCheckBanned?.invoke(email, phoneNumber.ifBlank { savedPhone })
-                                            if (banStatus != null && banStatus.isBanned) {
-                                                GoogleAuthHelper.signOut()
-                                                errorMessage = "Accès refusé : votre compte, adresse e-mail ou numéro est banni définitivement (${banStatus.reason})."
-                                                return@launch
-                                            }
+                                    when (val result = GoogleAuthHelper.signInWithGoogle(context)) {
+                                        is GoogleSignInResult.Success -> {
+                                            isGoogleLoading = false
+                                            handleExternalOAuthSuccess(
+                                                user = result.user,
+                                                providerName = "Google"
+                                            )
                                         }
-
-                                        if ((savedEmail.equals(email, ignoreCase = true) && savedFirst.isNotBlank()) ||
-                                            (currentData.email.equals(email, ignoreCase = true) && currentData.firstName.isNotBlank()) ||
-                                            isAdmin
-                                        ) {
-                                            Toast.makeText(context, "Ravi de vous revoir ! Connexion automatique avec Google ✨", Toast.LENGTH_SHORT).show()
-                                            val existingAccount = if (isAdmin) {
-                                                UserProfileData(
-                                                    email = email,
-                                                    firstName = "Superviseur",
-                                                    lastName = "DogDate",
-                                                    dogName = "",
-                                                    hasPet = false,
-                                                    isProAccount = false,
-                                                    locality = "Rennes Métropole",
-                                                    authProvider = "Google",
-                                                    isAdmin = true,
-                                                    isAccountCreated = true
-                                                )
-                                            } else if (currentData.email.equals(email, ignoreCase = true) && currentData.firstName.isNotBlank()) {
-                                                currentData.copy(authProvider = "Google", isAdmin = false)
-                                            } else {
-                                                UserProfileData(
-                                                    email = email,
-                                                    firstName = if (savedFirst.isNotBlank()) savedFirst else (user.displayName?.split(" ")?.firstOrNull() ?: "Maître"),
-                                                    lastName = prefs.getString("prof_last_name", "") ?: (user.displayName?.split(" ")?.drop(1)?.joinToString(" ") ?: ""),
-                                                    dogName = if (savedDog.isNotBlank()) savedDog else "Mon Chien",
-                                                    locality = prefs.getString("prof_locality", "Rennes Métropole") ?: "Rennes Métropole",
-                                                    authProvider = "Google",
-                                                    isAdmin = false,
-                                                    isAccountCreated = true
-                                                )
-                                            }
-                                            onLogin(existingAccount)
-                                            return@launch
+                                        is GoogleSignInResult.Cancelled -> {
+                                            isGoogleLoading = false
                                         }
-
-                                        val displayName = user.displayName ?: ""
-                                        if (displayName.isNotBlank()) {
-                                            val parts = displayName.split(" ")
-                                            if (firstName.isBlank()) firstName = parts.firstOrNull() ?: ""
-                                            if (lastName.isBlank() && parts.size > 1) lastName = parts.lastOrNull() ?: ""
+                                        is GoogleSignInResult.NoCredential -> {
+                                            isGoogleLoading = false
+                                            errorMessage = result.message
                                         }
-                                        Toast.makeText(context, "Connecté avec Google (${user.email})", Toast.LENGTH_SHORT).show()
-                                        currentStep = LoginScreenStep.PROFILE_SETUP
-                                    } else {
-                                        // Mode interactif sans blocage : permet de configurer le profil
-                                        authenticatedProvider = "Google"
-                                        Toast.makeText(context, "Authentification Google prête. Validez votre profil !", Toast.LENGTH_SHORT).show()
-                                        currentStep = LoginScreenStep.PROFILE_SETUP
+                                        is GoogleSignInResult.Error -> {
+                                            isGoogleLoading = false
+                                            errorMessage = result.message
+                                        }
                                     }
                                 }
                             },

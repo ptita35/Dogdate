@@ -9,8 +9,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -25,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -70,7 +73,9 @@ fun SwipeCard(
     var currentPhotoIndex by remember(profile.id) { mutableStateOf(0) }
     val cardPhotos = profile.allCardPhotos
 
-    Box(
+    val fontScale = LocalDensity.current.fontScale
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
@@ -114,6 +119,9 @@ fun SwipeCard(
             .clickable { currentOnOpenDetails() } // Click anywhere on the card to view full details!
             .testTag("swipe_card_${profile.id}")
     ) {
+        val maxCardHeight = maxHeight
+        val bottomPanelMaxHeight = (maxCardHeight * if (fontScale >= 1.2f) 0.56f else 0.50f).coerceAtLeast(210.dp)
+
         // Main Photo (Selfie Duo / Maître / Toutou)
         if (cardPhotos.isNotEmpty()) {
             val validIndex = currentPhotoIndex.coerceIn(0, cardPhotos.size - 1)
@@ -156,20 +164,17 @@ fun SwipeCard(
             }
         }
 
-        // Dark gradient overlay for readability
+        // Dark gradient overlay keeping upper photo vivid while anchoring bottom text
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.55f),
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.55f),
-                            Color.Black.copy(alpha = 0.94f)
-                        ),
-                        startY = 0f,
-                        endY = Float.POSITIVE_INFINITY
+                        0.0f to Color.Black.copy(alpha = 0.42f),
+                        0.28f to Color.Transparent,
+                        0.52f to Color.Black.copy(alpha = 0.25f),
+                        0.72f to Color.Black.copy(alpha = 0.72f),
+                        1.0f to Color.Black.copy(alpha = 0.94f)
                     )
                 )
         )
@@ -216,16 +221,16 @@ fun SwipeCard(
                 }
             }
 
-            // Boutons discret Précédent / Suivant pour parcourir les photos
+            // Boutons discrets Précédent / Suivant pour parcourir les photos
             IconButton(
                 onClick = {
                     currentPhotoIndex = if (currentPhotoIndex > 0) currentPhotoIndex - 1 else photoCount - 1
                 },
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 6.dp)
+                    .align(Alignment.TopStart)
+                    .padding(start = 6.dp, top = (maxCardHeight * 0.26f).coerceAtLeast(88.dp))
                     .size(48.dp)
-                    .background(Color.Black.copy(alpha = 0.28f), CircleShape)
+                    .background(Color.Black.copy(alpha = 0.30f), CircleShape)
                     .testTag("swipe_card_prev_photo")
             ) {
                 Icon(
@@ -241,10 +246,10 @@ fun SwipeCard(
                     currentPhotoIndex = (currentPhotoIndex + 1) % photoCount
                 },
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 6.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(end = 6.dp, top = (maxCardHeight * 0.26f).coerceAtLeast(88.dp))
                     .size(48.dp)
-                    .background(Color.Black.copy(alpha = 0.28f), CircleShape)
+                    .background(Color.Black.copy(alpha = 0.30f), CircleShape)
                     .testTag("swipe_card_next_photo")
             ) {
                 Icon(
@@ -256,15 +261,124 @@ fun SwipeCard(
             }
         }
 
+        // Top Badges: Distance + Certified Master + Pro + Flash Walk + Dating Intent (FlowRow prevents overlap at large fontScale)
+        FlowRow(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = if (photoCount > 1) 52.dp else 14.dp
+                ),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color.Black.copy(alpha = 0.62f),
+                contentColor = Color.White
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = DogCoralPrimary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${String.format("%.1f", profile.human.distanceKm)} km",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // Dating Intent Badge (priorité rencontre humaine)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(profile.human.datingIntent.badgeColorHex),
+                contentColor = Color.White
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = profile.human.datingIntent.emoji, fontSize = 12.sp)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = profile.human.datingIntent.label,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            if (profile.human.isCertifiedMaster) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = DogTealSecondary,
+                    contentColor = Color.White
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("🛡️", fontSize = 11.sp)
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text("Certifié", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (profile.human.isProAccount) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF0F766E),
+                    contentColor = Color.White
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("💼", fontSize = 11.sp)
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text("Pro", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (profile.human.isFlashWalkActive() && profile.human.distanceKm <= 2.0) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = DogAmberTertiary,
+                    contentColor = Color.White
+                ) {
+                    Text(
+                        text = "⚡ Dispo balade",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        }
+
         // Dynamic LIKE / PASS drag stamps
-        if (offsetX.value > 45f) {
+        if (offsetX.value > 60f) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = LikeGreen.copy(alpha = 0.22f * dragProgress),
-                border = BorderStroke(3.dp, LikeGreen.copy(alpha = dragProgress)),
+                color = LikeGreen.copy(alpha = 0.90f * dragProgress),
+                border = BorderStroke(2.dp, Color.White.copy(alpha = dragProgress)),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 22.dp, top = 64.dp)
+                    .padding(start = 24.dp, top = 84.dp)
                     .graphicsLayer {
                         rotationZ = -14f
                         alpha = dragProgress
@@ -274,161 +388,7 @@ fun SwipeCard(
                     }
             ) {
                 Text(
-                    text = "J'ADORE 🐾",
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 22.sp,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                )
-            }
-        } else if (offsetX.value < -45f) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = PassRed.copy(alpha = 0.22f * dragProgress),
-                border = BorderStroke(3.dp, PassRed.copy(alpha = dragProgress)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 22.dp, top = 64.dp)
-                    .graphicsLayer {
-                        rotationZ = 14f
-                        alpha = dragProgress
-                        val s = 0.85f + 0.15f * dragProgress
-                        scaleX = s
-                        scaleY = s
-                    }
-            ) {
-                Text(
-                    text = "PASSER",
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 22.sp,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                )
-            }
-        }
-
-        // Top Badges: Distance + Certified Master + Dating Intent
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Distance pill + Certified badge
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.Black.copy(alpha = 0.6f),
-                    contentColor = Color.White
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = null,
-                            tint = DogCoralPrimary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "à ${String.format("%.1f", profile.human.distanceKm)} km",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                // Badge Maître Certifié
-                if (profile.human.isCertifiedMaster) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = DogTealSecondary,
-                        contentColor = Color.White
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🛡️", fontSize = 12.sp)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Certifié", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                // Badge Compte Pro (Pet-Sitting)
-                if (profile.human.isProAccount) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF0F766E),
-                        contentColor = Color.White
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("💼", fontSize = 12.sp)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Pro", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                // Badge Flash Walk (< 2 km)
-                if (profile.human.isFlashWalkActive() && profile.human.distanceKm <= 2.0) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = DogAmberTertiary,
-                        contentColor = Color.White
-                    ) {
-                        Text(
-                            text = "⚡ Dispo balade",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-
-            // Dating Intent Badge (Recherche Conjoint(e) / Amour)
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(profile.human.datingIntent.badgeColorHex),
-                contentColor = Color.White
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = profile.human.datingIntent.emoji, fontSize = 12.sp)
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = profile.human.datingIntent.label,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-
-        // Swipe Stamps (LIKE / PASSER)
-        if (offsetX.value > 60f) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = LikeGreen.copy(alpha = 0.92f),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 24.dp, top = 70.dp)
-                    .graphicsLayer { rotationZ = -15f }
-            ) {
-                Text(
-                    text = "J'AIME ❤️🐾",
+                    text = "J'AIME ❤️",
                     color = Color.White,
                     fontWeight = FontWeight.Black,
                     fontSize = 22.sp,
@@ -438,11 +398,18 @@ fun SwipeCard(
         } else if (offsetX.value < -60f) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = PassRed.copy(alpha = 0.92f),
+                color = PassRed.copy(alpha = 0.90f * dragProgress),
+                border = BorderStroke(2.dp, Color.White.copy(alpha = dragProgress)),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 24.dp, top = 70.dp)
-                    .graphicsLayer { rotationZ = 15f }
+                    .padding(end = 24.dp, top = 84.dp)
+                    .graphicsLayer {
+                        rotationZ = 14f
+                        alpha = dragProgress
+                        val s = 0.85f + 0.15f * dragProgress
+                        scaleX = s
+                        scaleY = s
+                    }
             ) {
                 Text(
                     text = "PASSER ✕",
@@ -455,83 +422,78 @@ fun SwipeCard(
         }
 
         // =======================================================
-        // BOTTOM INFO AREA: MIS EN AVANT DU CONJOINT(E) + CHIEN EN DESSOUS EN PLUS PETIT
+        // BOTTOM INFO AREA: PRIORITÉ À LA RENCONTRE HUMAINE + COMPAGNON EN DESSOUS
+        // Hauteur plafonnée et scrollable pour préserver la photo et éviter toute coupure
         // =======================================================
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(20.dp)
+                .heightIn(max = bottomPanelMaxHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
-            // 1. PRÉNOM ET ÂGE DU CONJOINT(E) MIS EN AVANT EN GRAND
+            // 1. PRÉNOM, ÂGE & BOUTONS D'ACTION RAPIDE
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                // Prénom + Âge mis en avant
                 Text(
                     text = "${profile.human.name}, ${profile.human.age} ans ${profile.human.gender.emoji}",
                     color = Color.White,
-                    fontSize = 26.sp,
-                    lineHeight = 30.sp,
+                    fontSize = 24.sp,
+                    lineHeight = 28.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f)
                 )
 
-                Spacer(modifier = Modifier.weight(0.1f))
-
-                // Réaction directe sur une photo ou un détail
                 if (onReactToPhoto != null) {
                     IconButton(
                         onClick = onReactToPhoto,
                         modifier = Modifier
-                            .size(48.dp)
-                            .background(DogCoralPrimary.copy(alpha = 0.85f), CircleShape)
+                            .size(44.dp)
+                            .background(DogCoralPrimary.copy(alpha = 0.88f), CircleShape)
                             .testTag("card_react_photo_button_${profile.id}")
                     ) {
-                        Text("💬", fontSize = 18.sp)
+                        Text("💬", fontSize = 17.sp)
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
                 }
 
-                // Favorite button (envoi programmé sans stress)
                 IconButton(
                     onClick = onAddToFavorites,
                     modifier = Modifier
-                        .size(48.dp)
-                        .background(Color.White.copy(alpha = 0.3f), CircleShape)
+                        .size(44.dp)
+                        .background(Color.White.copy(alpha = 0.28f), CircleShape)
                         .testTag("card_favorite_button_${profile.id}")
                 ) {
                     Text(
                         text = if (profile.isFavorited) "⭐" else "☆",
-                        fontSize = 20.sp
+                        fontSize = 18.sp
                     )
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
-
-                // Detail info icon button
                 IconButton(
                     onClick = onOpenDetails,
                     modifier = Modifier
-                        .size(48.dp)
-                        .background(Color.White.copy(alpha = 0.3f), CircleShape)
+                        .size(44.dp)
+                        .background(Color.White.copy(alpha = 0.28f), CircleShape)
                         .testTag("card_info_button_${profile.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = "Voir le profil complet",
                         tint = Color.White,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // 2. SECTEUR / QUARTIER (Gayeulles, Maurepas, Centre, etc.)
+            // 2. SECTEUR, PROFESSION & AFFINITÉ HUMAINE
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -540,20 +502,20 @@ fun SwipeCard(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = Color.Black.copy(alpha = 0.55f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                     modifier = Modifier.align(Alignment.CenterVertically)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("📍", fontSize = 12.sp)
-                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("📍", fontSize = 11.sp)
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Secteur : ${profile.human.city}",
+                            text = profile.human.city,
                             color = Color.White,
-                            fontSize = 13.sp,
-                            lineHeight = 16.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -562,7 +524,7 @@ fun SwipeCard(
                 if (profile.human.profession.isNotBlank()) {
                     Text(
                         text = "• ${profile.human.profession}",
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = Color.White.copy(alpha = 0.90f),
                         fontSize = 12.sp,
                         lineHeight = 15.sp,
                         modifier = Modifier.align(Alignment.CenterVertically)
@@ -570,13 +532,30 @@ fun SwipeCard(
                 }
             }
 
+            // Bio ou accroche humaine rapide
+            val firstPrompt = profile.human.prompts.firstOrNull()
+            val humanTeaser = firstPrompt?.let { "💬 « ${it.question} » : ${it.answer}" }
+                ?: profile.human.bio.takeIf { it.isNotBlank() }
+
+            if (!humanTeaser.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = humanTeaser,
+                    color = Color.White.copy(alpha = 0.95f),
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 3. SITUATION ANIMAUX & COMPAGNON
+            // 3. POINT COMMUN ANIMAL (EN SECOND PLAN CONCIS)
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color.Black.copy(alpha = 0.60f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                color = Color.Black.copy(alpha = 0.58f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -588,50 +567,40 @@ fun SwipeCard(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("💚", fontSize = 16.sp)
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("💚", fontSize = 15.sp)
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Sans animal • Adore les animaux",
+                                text = "Sans animal • Passionné(e) d'animaux",
                                 color = Color.White,
-                                fontSize = 14.sp,
-                                lineHeight = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                fontSize = 12.5.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     } else if (profile.dogs.size > 1) {
                         profile.dogs.forEach { d ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("🐕", fontSize = 15.sp)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "${d.name}, ${d.displayAge}, ${d.displayBreed} ${d.breed.emoji}",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = "🐾 Compagnon : ${d.name}, ${d.displayAge} (${d.displayBreed} ${d.breed.emoji})",
+                                color = Color.White,
+                                fontSize = 12.5.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     } else {
-                        // 1 Chien : Nom toutou, Âge toutou, Race toutou + Ruban Jaune
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "🐕 ${profile.dog.name}, ${profile.dog.displayAge}, ${profile.dog.displayBreed} ${profile.dog.breed.emoji}",
+                                text = "🐾 Compagnon : ${profile.dog.name}, ${profile.dog.displayAge}, ${profile.dog.displayBreed} ${profile.dog.breed.emoji}",
                                 color = Color.White,
-                                fontSize = 14.sp,
-                                lineHeight = 18.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.align(Alignment.CenterVertically)
@@ -653,20 +622,10 @@ fun SwipeCard(
                         }
                     }
 
-                    Text(
-                        text = "${profile.human.petPartnerPreference.emoji} Recherche : ${profile.human.petPartnerPreference.shortLabel}",
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
                     val sharedSlots = profile.human.walkTimeSlots.intersect(userWalkTimeSlots.toSet())
                     if (sharedSlots.isNotEmpty()) {
                         Text(
-                            text = "🕒 Horaires compatibles : ${sharedSlots.joinToString(" • ") { it.shortLabel }}",
+                            text = "🕒 Dispos communes : ${sharedSlots.joinToString(" • ") { it.shortLabel }}",
                             color = Color(0xFFA7F3D0),
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
@@ -675,42 +634,19 @@ fun SwipeCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-
-                    val firstPrompt = profile.human.prompts.firstOrNull()
-                    if (firstPrompt != null) {
-                        Text(
-                            text = "💬 « ${firstPrompt.question} » : ${firstPrompt.answer}",
-                            color = Color.White.copy(alpha = 0.92f),
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // 4. AFFORDANCE POUR CLIQUER ET VOIR TOUT
-            val allDogsNames = if (profile.dogs.size > 1) profile.dogs.joinToString(" & ") { it.name } else profile.dog.name
-            val detailTargetLabel = if (profile.human.hasPet && allDogsNames.isNotBlank()) {
-                "${profile.human.name} & $allDogsNames"
-            } else {
-                profile.human.name
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "👆 Touchez la carte pour tous les détails de $detailTargetLabel",
-                    color = Color.White.copy(alpha = 0.75f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
+            // 4. INDICATION TACTILE DISCRÈTE
+            Text(
+                text = "👆 Touchez la carte pour découvrir ${profile.human.name}",
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
         }
     }
 }

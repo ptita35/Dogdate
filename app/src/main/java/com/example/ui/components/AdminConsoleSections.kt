@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import com.example.model.AdminInboxItem
 import com.example.model.DatingProfile
 import com.example.model.DogWalkCheckIn
@@ -546,6 +547,7 @@ private fun BetaMetricMiniPill(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AdminInboxTicketCard(
     item: AdminInboxItem,
@@ -556,12 +558,17 @@ fun AdminInboxTicketCard(
     onUpdateStatus: (item: AdminInboxItem, newStatus: String, processed: Boolean) -> Unit,
     onMonitorAuthor: ((AdminInboxItem) -> Unit)? = null,
     onOpenModerationForAuthor: ((AdminInboxItem) -> Unit)? = null,
+    onSuggestAiReply: (suspend (AdminInboxItem, String) -> Result<String>)? = null,
     photoPreview: @Composable (photoUri: String?, photoBase64: String?) -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val sdf = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE) }
     var isReplyBoxExpanded by remember(item.id) { mutableStateOf(false) }
     var replyText by remember(item.id) { mutableStateOf("") }
+    var aiReplyHint by remember(item.id) { mutableStateOf("") }
+    var isGeneratingAiReply by remember(item.id) { mutableStateOf(false) }
+    var aiReplyError by remember(item.id) { mutableStateOf<String?>(null) }
 
     val isDelivered = item.deliveryChannel == "GMAIL_API"
     val deliveryLabel = when (item.deliveryChannel) {
@@ -775,7 +782,7 @@ fun AdminInboxTicketCard(
                 }
             }
 
-            // Zone de réponse directe intégrée dans la carte (sans modèles automatiques)
+            // Zone de réponse directe intégrée dans la carte (avec suggestion IA à la demande)
             if (isReplyBoxExpanded) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -783,13 +790,61 @@ fun AdminInboxTicketCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (onSuggestAiReply != null) {
+                            OutlinedTextField(
+                                value = aiReplyHint,
+                                onValueChange = { aiReplyHint = it },
+                                label = { Text("Consigne IA optionnelle (ton, précision...)", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("admin_ai_reply_hint_${item.id}")
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    isGeneratingAiReply = true
+                                    aiReplyError = null
+                                    coroutineScope.launch {
+                                        val res = onSuggestAiReply(item, aiReplyHint.trim())
+                                        isGeneratingAiReply = false
+                                        res.onSuccess { suggested ->
+                                            replyText = suggested
+                                        }.onFailure { err ->
+                                            aiReplyError = err.message ?: "Impossible de générer une suggestion IA pour le moment."
+                                        }
+                                    }
+                                },
+                                enabled = !isGeneratingAiReply,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("admin_suggest_ai_reply_${item.id}")
+                            ) {
+                                if (isGeneratingAiReply) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Rédaction IA en cours...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                } else {
+                                    Text("✨ Proposer réponse IA", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (!aiReplyError.isNullOrBlank()) {
+                                Text(
+                                    text = aiReplyError!!,
+                                    fontSize = 11.sp,
+                                    color = PassRed,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
 
                         OutlinedTextField(
                             value = replyText,
                             onValueChange = { replyText = it },
                             label = { Text("Réponse directe à ${item.userName}", fontSize = 11.sp) },
                             minLines = 2,
-                            maxLines = 4,
+                            maxLines = 6,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("admin_inline_reply_input_${item.id}")
@@ -801,9 +856,9 @@ fun AdminInboxTicketCard(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .weight(0.4f)
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
-                                Text("Annuler", fontSize = 11.sp)
+                                Text("Annuler", fontSize = 11.5.sp)
                             }
                             Button(
                                 onClick = {
@@ -813,18 +868,19 @@ fun AdminInboxTicketCard(
                                     }
                                     onReplyDirectInApp(item, replyText.trim())
                                     replyText = ""
+                                    aiReplyHint = ""
                                     isReplyBoxExpanded = false
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .weight(0.6f)
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("admin_inline_reply_send_${item.id}")
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Envoyer dans l'app 🚀", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Envoyer 🚀", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -889,46 +945,46 @@ fun AdminInboxTicketCard(
                 }
             }
 
-            // Changement rapide de statut & actions superviseur sur l'auteur
-            Row(
+            // Changement rapide de statut & actions superviseur sur l'auteur (adaptatif grandes polices)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (item.senderUserId.isNotBlank() && onMonitorAuthor != null) {
-                        TextButton(
-                            onClick = { onMonitorAuthor(item) },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text("👁️ Surveiller", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C))
-                        }
-                    }
-                    if (onOpenModerationForAuthor != null) {
-                        TextButton(
-                            onClick = { onOpenModerationForAuthor(item) },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text("🚨 Modération", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                        }
+                if (item.senderUserId.isNotBlank() && onMonitorAuthor != null) {
+                    TextButton(
+                        onClick = { onMonitorAuthor(item) },
+                        modifier = Modifier.heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("👁️ Surveiller", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (item.ticketStatus != "EN_COURS" && !item.isProcessed) {
-                        TextButton(
-                            onClick = { onUpdateStatus(item, "EN_COURS", false) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text("🔎 En cours", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
-                        }
+                if (onOpenModerationForAuthor != null) {
+                    TextButton(
+                        onClick = { onOpenModerationForAuthor(item) },
+                        modifier = Modifier.heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("🚨 Modération", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                     }
-                    if (item.ticketStatus != "RESOLU") {
-                        TextButton(
-                            onClick = { onUpdateStatus(item, "RESOLU", true) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text("✅ Marquer résolu", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
-                        }
+                }
+                if (item.ticketStatus != "EN_COURS" && !item.isProcessed) {
+                    TextButton(
+                        onClick = { onUpdateStatus(item, "EN_COURS", false) },
+                        modifier = Modifier.heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("🔎 En cours", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                    }
+                }
+                if (item.ticketStatus != "RESOLU") {
+                    TextButton(
+                        onClick = { onUpdateStatus(item, "RESOLU", true) },
+                        modifier = Modifier.heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("✅ Résolu", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                     }
                 }
             }

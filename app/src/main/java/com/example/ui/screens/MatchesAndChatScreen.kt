@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -139,6 +140,7 @@ object ChatFilterHelper {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MatchesListView(
     matches: List<MatchItem>,
@@ -155,6 +157,7 @@ private fun MatchesListView(
     var selectedSection by remember(isProAccount) { mutableStateOf(0) } // 0: Messagerie, 1: Matchs, 2: Favoris secrets
     var searchQuery by remember { mutableStateOf("") }
     var matchPendingDelete by remember { mutableStateOf<MatchItem?>(null) }
+    var isLegendVisible by remember { mutableStateOf(false) }
 
     val adminMatch = remember(matches) {
         matches.find { it.id == "match_admin_official" || it.profile.id == "admin_official_support" }
@@ -176,17 +179,18 @@ private fun MatchesListView(
             .testTag("matches_list_view")
     ) {
         // Top Header
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
                     text = if (isProAccount) "Messagerie Clients 💼" else "Messages & Favoris",
-                    fontSize = 24.sp,
+                    fontSize = 23.sp,
+                    lineHeight = 28.sp,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -194,24 +198,64 @@ private fun MatchesListView(
                     text = if (isProAccount) {
                         "Échanges directs avec les propriétaires d'animaux"
                     } else {
-                        "Messagerie, affinités mutuelles et favoris secrets"
+                        "Discussions, affinités mutuelles et favoris secrets"
                     },
                     fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (unreadCount > 0) {
-                Surface(
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalButton(
+                    onClick = { isLegendVisible = !isLegendVisible },
                     shape = RoundedCornerShape(12.dp),
-                    color = DogCoralPrimary
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .testTag("messages_legend_button")
                 ) {
-                    Text(
-                        text = "$unreadCount non lu${if (unreadCount > 1) "s" else ""}",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    Icon(imageVector = Icons.Default.HelpOutline, contentDescription = "Légende", modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Légende", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                if (unreadCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = DogCoralPrimary
+                    ) {
+                        Text(
+                            text = "$unreadCount non lu${if (unreadCount > 1) "s" else ""}",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = isLegendVisible) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .testTag("messages_legend_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("Légende Messagerie", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = DogCoralDark)
+                    Text("• ⚡ Canal Officiel : annonces de l'équipe DogDate et suivi de vos tickets support", fontSize = 11.5.sp, lineHeight = 15.sp)
+                    Text("• 🐾 Affinités : personnes avec un intérêt mutuel pour discuter et vous rencontrer", fontSize = 11.5.sp, lineHeight = 15.sp)
+                    Text("• ⭐ Favoris secrets : profils mis de côté pour un envoi différé sans pression", fontSize = 11.5.sp, lineHeight = 15.sp)
+                    Text("• 🛡️ Balade Sécurité & 📋 Mémo : disponibles en haut de chaque conversation", fontSize = 11.5.sp, lineHeight = 15.sp)
                 }
             }
         }

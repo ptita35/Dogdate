@@ -63,6 +63,7 @@ private data class CenterMenuGridAction(
 fun CenterMenuFullScreenDialog(
     selectedLogoId: String,
     menuLayoutStyle: MenuLayoutStyle,
+    appExperienceMode: AppExperienceMode = AppExperienceMode.BASIC,
     currentTab: MainNavTab,
     selectedCommunityTab: CommunityTab,
     isAdvancedSearchMode: Boolean,
@@ -81,6 +82,7 @@ fun CenterMenuFullScreenDialog(
     onSelectMainTab: (MainNavTab) -> Unit,
     onSelectAdvancedSearch: (Boolean) -> Unit,
     onSelectCommunityTab: (CommunityTab) -> Unit,
+    onSetExperienceMode: (AppExperienceMode) -> Unit = {},
     onOpenFilters: () -> Unit,
     onOpenHealthTools: () -> Unit,
     onOpenDailyTools: () -> Unit,
@@ -208,9 +210,9 @@ fun CenterMenuFullScreenDialog(
             add(
                 CenterMenuGridAction(
                     id = "profile",
-                    emoji = if (isSupervisor) "🛡️" else if (isProAccount) "💼" else "👤",
-                    title = if (isSupervisor) "Espace Superviseur" else if (isProAccount) "Mon Espace Pro" else "Mon Profil",
-                    subtitle = if (isSupervisor) "Administration" else "Compte, chiens & réglages",
+                    emoji = if (isSupervisor) "🛡️" else if (isProAccount) "💼" else "⚙️",
+                    title = if (isSupervisor) "Espace Superviseur" else if (isProAccount) "Mon Espace Pro" else "Paramètres / Profil",
+                    subtitle = if (isSupervisor) "Administration" else "Compte, préférences & réglages",
                     accentColor = if (isSupervisor) Color(0xFFF59E0B) else DogCoralPrimary,
                     isActive = currentTab == MainNavTab.PROFILE,
                     onClick = {
@@ -421,6 +423,7 @@ fun CenterMenuFullScreenDialog(
         )
     }
 
+    val isSimplifiedMode = appExperienceMode == AppExperienceMode.SIMPLIFIED
     val q = searchQuery.trim()
     val filterList: (List<CenterMenuGridAction>) -> List<CenterMenuGridAction> = { list ->
         if (q.isBlank()) list
@@ -558,10 +561,69 @@ fun CenterMenuFullScreenDialog(
                                 .testTag("center_menu_search_input")
                         )
 
+                        // Bascule Mode Basique (Complet) vs Mode Simplifié (Essentiel)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSimplifiedMode) Color(0xFFE8F5E9) else DogCoralLight.copy(alpha = 0.35f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSimplifiedMode) Color(0xFF2E7D32) else DogCoralPrimary.copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    onSetExperienceMode(
+                                        if (isSimplifiedMode) AppExperienceMode.BASIC else AppExperienceMode.SIMPLIFIED
+                                    )
+                                }
+                                .testTag("center_menu_toggle_experience_mode")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(appExperienceMode.emoji, fontSize = 18.sp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = appExperienceMode.title,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = if (isSimplifiedMode) {
+                                                "Touchez pour afficher toutes les fonctionnalités (Mode Basique)"
+                                            } else {
+                                                "Touchez pour activer le Mode Simplifié (plus épuré)"
+                                            },
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (isSimplifiedMode) "Complet →" else "Simplifier →",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSimplifiedMode) Color(0xFF2E7D32) else DogCoralDark
+                                )
+                            }
+                        }
+
                         // Barre Sommaire rapide & bascule Vue Sommaire / Grille
                         val fPrimary = filterList(primaryActions)
-                        val fCommunity = filterList(communityActions)
-                        val fTools = filterList(toolActions)
+                        val fCommunity = if (isSimplifiedMode) emptyList() else filterList(communityActions)
+                        val fTools = if (isSimplifiedMode) emptyList() else filterList(toolActions)
                         val fPrefs = filterList(preferenceActions)
 
                         LazyRow(
@@ -653,8 +715,8 @@ fun CenterMenuFullScreenDialog(
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     val fPrimary = filterList(primaryActions)
-                    val fCommunity = filterList(communityActions)
-                    val fTools = filterList(toolActions)
+                    val fCommunity = if (isSimplifiedMode) emptyList() else filterList(communityActions)
+                    val fTools = if (isSimplifiedMode) emptyList() else filterList(toolActions)
                     val fPrefs = filterList(preferenceActions)
 
                     if (fPrimary.isEmpty() && fCommunity.isEmpty() && fTools.isEmpty() && fPrefs.isEmpty()) {

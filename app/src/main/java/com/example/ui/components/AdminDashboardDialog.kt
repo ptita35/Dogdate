@@ -57,6 +57,7 @@ import com.example.utils.BackgroundEmailHelper
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -94,9 +95,13 @@ fun AdminDashboardDialog(
     onRunSurveillanceAiAudit: (userId: String) -> Unit = {},
     onBanUser: (profile: DatingProfile, reason: String) -> Unit = { _, _ -> },
     onCleanupDemoProfiles: () -> Unit = {},
+    onSuggestAiSupportReply: (suspend (AdminInboxItem, String) -> Result<String>)? = null,
+    onSuggestAiPrivateMessage: (suspend (recipientName: String, dogName: String, city: String, topicHint: String) -> Result<Pair<String, String>>)? = null,
+    onSuggestAiAnnouncement: (suspend (topicHint: String) -> Result<Pair<String, String>>)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var currentTab by remember(initialTab) { mutableStateOf(initialTab) }
     var inboxItems by remember { mutableStateOf(BackgroundEmailHelper.loadInboxItems(context)) }
     var aiAdviceMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -1073,6 +1078,100 @@ fun AdminDashboardDialog(
                                 }
                             }
 
+                            // Proposition IA de rédaction (Message privé ciblé OU Annonce globale)
+                            if (onSuggestAiPrivateMessage != null || onSuggestAiAnnouncement != null) {
+                                var aiDraftHint by remember(selectedTargetUserId) { mutableStateOf("") }
+                                var isGeneratingAiDraft by remember { mutableStateOf(false) }
+                                var aiDraftError by remember { mutableStateOf<String?>(null) }
+                                val targetProfile = remember(selectedTargetUserId, profiles) {
+                                    profiles.find { it.id == selectedTargetUserId || (it.human.email.isNotBlank() && it.human.email == selectedTargetUserId) }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = DogTealSecondary.copy(alpha = 0.08f),
+                                    border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.35f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = if (selectedTargetUserId != null) "✨ Assistant IA : Message privé" else "✨ Assistant IA : Annonce communautaire",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            color = DogTealDark
+                                        )
+                                        OutlinedTextField(
+                                            value = aiDraftHint,
+                                            onValueChange = { aiDraftHint = it },
+                                            label = {
+                                                Text(
+                                                    text = if (selectedTargetUserId != null) "Thème du message privé (optionnel)" else "Thème de l'annonce (optionnel)",
+                                                    fontSize = 11.sp
+                                                )
+                                            },
+                                            singleLine = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("admin_ai_broadcast_hint_input")
+                                        )
+                                        Button(
+                                            onClick = {
+                                                isGeneratingAiDraft = true
+                                                aiDraftError = null
+                                                coroutineScope.launch {
+                                                    val res = if (selectedTargetUserId != null && onSuggestAiPrivateMessage != null) {
+                                                        val rName = targetProfile?.human?.name ?: selectedTargetUserId ?: "Membre"
+                                                        val dName = targetProfile?.dog?.name ?: ""
+                                                        val cName = targetProfile?.human?.city ?: ""
+                                                        onSuggestAiPrivateMessage(rName, dName, cName, aiDraftHint.trim())
+                                                    } else if (onSuggestAiAnnouncement != null) {
+                                                        onSuggestAiAnnouncement(aiDraftHint.trim())
+                                                    } else {
+                                                        Result.failure(IllegalStateException("Service IA indisponible"))
+                                                    }
+                                                    isGeneratingAiDraft = false
+                                                    res.onSuccess { (title, body) ->
+                                                        broadcastTitle = title
+                                                        broadcastMessage = body
+                                                    }.onFailure { err ->
+                                                        aiDraftError = err.message ?: "Erreur lors de la proposition IA."
+                                                    }
+                                                }
+                                            },
+                                            enabled = !isGeneratingAiDraft,
+                                            colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("admin_suggest_ai_broadcast_button")
+                                        ) {
+                                            if (isGeneratingAiDraft) {
+                                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Génération IA...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            } else {
+                                                Text(
+                                                    text = if (selectedTargetUserId != null) "✨ Proposer message privé IA" else "✨ Proposer annonce IA",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                        if (!aiDraftError.isNullOrBlank()) {
+                                            Text(
+                                                text = aiDraftError!!,
+                                                fontSize = 11.sp,
+                                                color = PassRed,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             OutlinedTextField(
                                 value = broadcastTitle,
                                 onValueChange = { broadcastTitle = it },
@@ -1086,7 +1185,7 @@ fun AdminDashboardDialog(
                                 value = broadcastMessage,
                                 onValueChange = { broadcastMessage = it },
                                 label = { Text("Message officiel") },
-                                placeholder = { Text("Écrivez le message officiel pour les maîtres...") },
+                                placeholder = { Text("Écrivez le message officiel pour les membres...") },
                                 minLines = 4,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1367,6 +1466,7 @@ fun AdminDashboardDialog(
                                             onOpenModerationForAuthor = {
                                                 currentTab = AdminTab.REPORTS
                                             },
+                                            onSuggestAiReply = onSuggestAiSupportReply,
                                             photoPreview = { photoUri, photoBase64 ->
                                                 Box(
                                                     modifier = Modifier

@@ -72,6 +72,7 @@ import com.example.ui.components.DogDateLogoTopBar
 import com.example.ui.components.DogDateBottomNavigationBar
 import com.example.ui.components.CenterMenuFullScreenDialog
 import com.example.ui.components.FirstUsePersonalizationDialog
+import com.example.ui.components.WelcomeAppRecapDialog
 import com.example.ui.components.MenuLayoutPickerDialog
 import com.example.ui.components.MenuLayoutStyle
 import com.example.ui.screens.CommunityTab
@@ -104,7 +105,7 @@ enum class MainNavTab(val label: String) {
     NEARBY("À proximité"),
     DUO_WALKS("Explorer"),
     CHATS("Messages"),
-    PROFILE("Profil")
+    PROFILE("Paramètres / Profil")
 }
 
 class MainActivity : ComponentActivity() {
@@ -167,6 +168,14 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             currentTab = MainNavTab.PRO_AGENDA
         } else if (!uiState.userProfile.isProAccount && currentTab == MainNavTab.PRO_AGENDA) {
             currentTab = MainNavTab.DISCOVERY
+        }
+    }
+
+    LaunchedEffect(uiState.appExperienceMode) {
+        if (uiState.appExperienceMode == com.example.ui.components.AppExperienceMode.SIMPLIFIED &&
+            currentTab == MainNavTab.DUO_WALKS
+        ) {
+            currentTab = if (uiState.userProfile.isProAccount) MainNavTab.PRO_AGENDA else MainNavTab.DISCOVERY
         }
     }
 
@@ -361,6 +370,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                     DogDateLogoTopBar(
                         selectedLogoId = uiState.selectedLogoId,
                         menuLayoutStyle = uiState.menuLayoutStyle,
+                        appExperienceMode = uiState.appExperienceMode,
                         currentTab = currentTab,
                         selectedCommunityTab = selectedCommunityTab,
                         isAdvancedSearchMode = isAdvancedSearchMode,
@@ -378,9 +388,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onSelectAdvancedSearch = { active -> isAdvancedSearchMode = active },
                         onSelectCommunityTab = { cTab -> selectedCommunityTab = cTab },
                         onSelectMenuLayout = { style -> viewModel.setMenuLayoutStyle(style) },
+                        onSetExperienceMode = { mode -> viewModel.setAppExperienceMode(mode) },
                         onOpenMenuLayoutPicker = { isMenuLayoutPickerOpen = true },
                         onOpenFilters = { viewModel.openFilterDialog() },
-                        onOpenAccount = { viewModel.openCreateAccountDialog() },
                         onOpenHealthTools = { healthHubInitialTab = HealthHubTab.TOXICITY },
                         onOpenDailyTools = { dailyToolsInitialTab = DailyToolsTab.ROUTINE },
                         onOpenFlashWalk = { isFlashWalkModalOpen = true },
@@ -398,6 +408,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                 if (uiState.activeChatMatch == null) {
                     DogDateBottomNavigationBar(
                         menuLayoutStyle = uiState.menuLayoutStyle,
+                        appExperienceMode = uiState.appExperienceMode,
                         currentTab = currentTab,
                         isProAccount = isProAccount,
                         isSupervisor = isSupervisor,
@@ -498,7 +509,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         isAdvancedSearchActive = isAdvancedSearchMode,
                         onSetAdvancedSearchActive = { isAdvancedSearchMode = it },
                         canUndoSwipe = uiState.swipeHistory.isNotEmpty(),
-                        onUndoSwipe = { viewModel.undoLastSwipe() }
+                        onUndoSwipe = { viewModel.undoLastSwipe() },
+                        appExperienceMode = uiState.appExperienceMode,
+                        onSetExperienceMode = { viewModel.setAppExperienceMode(it) }
                     )
                 }
 
@@ -775,7 +788,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onOpenMenuLayoutPicker = { isMenuLayoutPickerOpen = true },
                         onOpenAdminSupportCenter = { initialTab, initialCategory ->
                             adminMessagingState = initialTab to initialCategory
-                        }
+                        },
+                        appExperienceMode = uiState.appExperienceMode,
+                        onSetExperienceMode = { viewModel.setAppExperienceMode(it) }
                     )
                 }
             }
@@ -863,7 +878,17 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         )
     }
 
-    // Modal 5bis: Personnalisation à la première utilisation (Disposition du menu & Logo)
+    // Modal 5ter: Récapitulatif & explication à la toute première ouverture (avant création de compte)
+    if (uiState.isWelcomeRecapOpen) {
+        WelcomeAppRecapDialog(
+            initialExperienceMode = uiState.appExperienceMode,
+            onContinue = { selectedMode ->
+                viewModel.dismissWelcomeRecap(selectedMode)
+            }
+        )
+    }
+
+    // Modal 5bis: Personnalisation après création du compte (Disposition du menu & Logo)
     if (uiState.isFirstUsePersonalizationOpen) {
         FirstUsePersonalizationDialog(
             initialLogoId = uiState.selectedLogoId,
@@ -876,7 +901,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
     }
 
     // Modal 6: Onboarding Tutorial (Premier lancement ou révision)
-    if (!uiState.isFirstUsePersonalizationOpen && uiState.isTutorialOpen) {
+    if (!uiState.isWelcomeRecapOpen && !uiState.isFirstUsePersonalizationOpen && uiState.isTutorialOpen) {
         OnboardingTutorialDialog(
             onDismiss = { viewModel.closeTutorial() },
             isProAccount = uiState.userProfile.isProAccount
@@ -955,6 +980,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             onRunSurveillanceAiAudit = { userId -> viewModel.runFullSurveillanceAiAudit(userId) },
             onBanUser = { profile, reason -> viewModel.banUserAdmin(profile, reason) },
             onCleanupDemoProfiles = { viewModel.cleanupDemoProfilesAdmin() },
+            onSuggestAiSupportReply = { item, hint -> viewModel.suggestAdminSupportReply(item, hint) },
+            onSuggestAiPrivateMessage = { name, dog, city, hint -> viewModel.suggestAdminPrivateMessage(name, dog, city, hint) },
+            onSuggestAiAnnouncement = { hint -> viewModel.suggestAdminAnnouncement(hint) },
             onDismiss = { viewModel.closeAdminDialog() }
         )
     }
@@ -1281,6 +1309,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         CenterMenuFullScreenDialog(
             selectedLogoId = uiState.selectedLogoId,
             menuLayoutStyle = uiState.menuLayoutStyle,
+            appExperienceMode = uiState.appExperienceMode,
             currentTab = currentTab,
             selectedCommunityTab = selectedCommunityTab,
             isAdvancedSearchMode = isAdvancedSearchMode,
@@ -1299,6 +1328,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             onSelectMainTab = { targetTab -> currentTab = targetTab },
             onSelectAdvancedSearch = { active -> isAdvancedSearchMode = active },
             onSelectCommunityTab = { cTab -> selectedCommunityTab = cTab },
+            onSetExperienceMode = { mode -> viewModel.setAppExperienceMode(mode) },
             onOpenFilters = { viewModel.openFilterDialog() },
             onOpenHealthTools = { healthHubInitialTab = HealthHubTab.TOXICITY },
             onOpenDailyTools = { dailyToolsInitialTab = DailyToolsTab.ROUTINE },

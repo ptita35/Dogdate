@@ -202,11 +202,12 @@ fun ProfileDetailDialog(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color.Black.copy(alpha = 0.7f)
+                            color = Color.Black.copy(alpha = 0.72f)
                         ) {
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = "${profile.human.name}, ${profile.human.age} ans",
@@ -214,15 +215,13 @@ fun ProfileDetailDialog(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
                                 val allDogNames = if (profile.dogs.size > 1) profile.dogs.joinToString(" & ") { it.name } else profile.dog.name
-                                val heroSuffix = if (profile.human.hasPet && allDogNames.isNotBlank()) "• 🐕 $allDogNames" else "• 💚 Aime les animaux"
+                                val heroSuffix = if (profile.human.hasPet && allDogNames.isNotBlank()) "• 🐾 $allDogNames" else "• 💚 Aime les animaux"
                                 Text(
                                     text = heroSuffix,
                                     color = DogCoralLight,
                                     fontSize = 13.sp
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "⭐ ${profile.human.trustRating} / 5",
                                     color = DogAmberTertiary,
@@ -298,15 +297,17 @@ fun ProfileDetailDialog(
                     // 1. LA PERSONNE & RECHERCHE CONJOINT(E) (MIS EN AVANT EN PREMIER)
                     // ==========================================
                     Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = "${profile.human.name}, ${profile.human.age} ans",
                                         fontSize = 24.sp,
+                                        lineHeight = 29.sp,
                                         fontWeight = FontWeight.Black,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -314,7 +315,10 @@ fun ProfileDetailDialog(
                                     Text(profile.human.gender.emoji, fontSize = 20.sp)
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
                                     Text(
                                         text = "📍 Secteur : ${profile.human.city}",
                                         fontSize = 13.sp,
@@ -323,7 +327,7 @@ fun ProfileDetailDialog(
                                     )
                                     if (profile.human.profession.isNotBlank()) {
                                         Text(
-                                            text = " • ${profile.human.profession}",
+                                            text = "• ${profile.human.profession}",
                                             fontSize = 13.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -490,9 +494,10 @@ fun ProfileDetailDialog(
                         // Actions rapides : Réaction directe sur photo & Co-balade Découverte
                         if (onReactToPhoto != null || (onProposeDiscoveryWalk != null && !currentUserHasPet && profile.human.hasPet && profile.human.openForDiscoveryWalk)) {
                             Spacer(modifier = Modifier.height(10.dp))
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (onReactToPhoto != null) {
                                     OutlinedButton(
@@ -502,11 +507,12 @@ fun ProfileDetailDialog(
                                         },
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
-                                            .weight(1f)
+                                            .weight(1f, fill = true)
+                                            .widthIn(min = 140.dp)
                                             .heightIn(min = 48.dp)
                                             .testTag("detail_react_photo_button")
                                     ) {
-                                        Text("💬 Réagir à la photo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("💬 Réagir à la photo", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                     }
                                 }
                                 if (onProposeDiscoveryWalk != null && !currentUserHasPet && profile.human.hasPet && profile.human.openForDiscoveryWalk) {
@@ -518,11 +524,12 @@ fun ProfileDetailDialog(
                                         colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
-                                            .weight(1f)
+                                            .weight(1f, fill = true)
+                                            .widthIn(min = 140.dp)
                                             .heightIn(min = 48.dp)
                                             .testTag("detail_discovery_walk_button")
                                     ) {
-                                        Text("💚 Co-balade", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("💚 Co-balade", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                     }
                                 }
                             }
@@ -748,33 +755,37 @@ fun ProfileDetailDialog(
                                             .padding(14.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Row(
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             Text("Race de l'animal :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text("${d.breed.emoji} ${d.displayBreed}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         }
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                        Row(
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             Text("Gabarit & Poids :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text("${d.size.label} (${d.size.weightInfo})", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                        Row(
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             Text("Niveau d'énergie :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text("${d.energy.emoji} ${d.energy.label}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                        Row(
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             Text("Sociable avec les congénères :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text(
@@ -784,10 +795,10 @@ fun ProfileDetailDialog(
                                             )
                                         }
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                        Row(
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text("Style de jeu :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Surface(
@@ -841,9 +852,10 @@ fun ProfileDetailDialog(
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Text("Caractère & Tempérament :", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     Spacer(modifier = Modifier.height(6.dp))
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         d.temperament.forEach { tag ->
                                             Surface(
@@ -895,13 +907,13 @@ fun ProfileDetailDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                // Bottom Action buttons with labels (Passer / Super Like / Favori / Aimer)
-                Row(
+                // Bottom Action buttons with labels (Passer / Coup de cœur / Favori / Aimer)
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.Top
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Pass
                     Column(

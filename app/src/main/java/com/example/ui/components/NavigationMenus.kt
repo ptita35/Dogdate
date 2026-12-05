@@ -81,6 +81,36 @@ enum class MenuLayoutStyle(
     }
 }
 
+/**
+ * Niveau de richesse de l'interface :
+ * - BASIC : mode complet actuel avec toutes les fonctionnalités et outils avancés
+ * - SIMPLIFIED : mode essentiel épuré pour naviguer sans se perdre
+ */
+enum class AppExperienceMode(
+    val title: String,
+    val shortLabel: String,
+    val subtitle: String,
+    val emoji: String
+) {
+    BASIC(
+        title = "Mode Basique (Complet)",
+        shortLabel = "Basique",
+        subtitle = "Toutes les fonctionnalités de l'app : carte, clubs, outils santé, troc et filtres avancés",
+        emoji = "🧩"
+    ),
+    SIMPLIFIED(
+        title = "Mode Simplifié (Essentiel)",
+        shortLabel = "Simplifié",
+        subtitle = "L'essentiel en grand format : Découverte, À proximité, Messages et Paramètres / Profil",
+        emoji = "🌿"
+    );
+
+    companion object {
+        fun fromStorageKey(key: String?): AppExperienceMode =
+            entries.firstOrNull { it.name == key } ?: BASIC
+    }
+}
+
 private enum class LogoSubmenuSection {
     COMMUNITY,
     TOOLS,
@@ -92,10 +122,12 @@ private enum class LogoSubmenuSection {
  * En-tête unifié avec le Logo DogDate transformé en menu déroulant interactif
  * (accès directs + sous-menus dépliables) et actions rapides (Disposition, Compte, Filtres).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DogDateLogoTopBar(
     selectedLogoId: String,
     menuLayoutStyle: MenuLayoutStyle,
+    appExperienceMode: AppExperienceMode = AppExperienceMode.BASIC,
     currentTab: MainNavTab,
     selectedCommunityTab: CommunityTab,
     isAdvancedSearchMode: Boolean,
@@ -113,9 +145,9 @@ fun DogDateLogoTopBar(
     onSelectAdvancedSearch: (Boolean) -> Unit,
     onSelectCommunityTab: (CommunityTab) -> Unit,
     onSelectMenuLayout: (MenuLayoutStyle) -> Unit,
+    onSetExperienceMode: (AppExperienceMode) -> Unit = {},
     onOpenMenuLayoutPicker: () -> Unit,
     onOpenFilters: () -> Unit,
-    onOpenAccount: () -> Unit,
     onOpenHealthTools: () -> Unit,
     onOpenDailyTools: () -> Unit,
     onOpenFlashWalk: () -> Unit,
@@ -132,6 +164,7 @@ fun DogDateLogoTopBar(
     }
     var isLogoMenuOpen by remember { mutableStateOf(false) }
     var expandedSubmenu by remember { mutableStateOf<LogoSubmenuSection?>(null) }
+    val isSimplified = appExperienceMode == AppExperienceMode.SIMPLIFIED
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -168,41 +201,61 @@ fun DogDateLogoTopBar(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                     ) {
+                        // 3 lignes explicites en haut à gauche pour signaler le menu
                         Surface(
-                            shape = RoundedCornerShape(11.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            color = DogCoralPrimary.copy(alpha = 0.12f),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("top_left_menu_hamburger_icon")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Menu,
+                                    contentDescription = "Ouvrir le menu principal",
+                                    tint = DogCoralPrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
                             color = Color(activeLogo.primaryColorHex),
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Image(
                                 painter = painterResource(id = activeLogo.drawableResId),
-                                contentDescription = "Menu principal DogDate (ouvrir le menu)",
+                                contentDescription = "Logo DogDate",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            FlowRow(
+                                verticalArrangement = Arrangement.Center,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
                                     text = "DogDate",
-                                    fontSize = 19.sp,
+                                    fontSize = 18.sp,
+                                    lineHeight = 22.sp,
                                     fontWeight = FontWeight.Black,
-                                    color = DogCoralPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = DogCoralPrimary
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Rennes",
                                     fontSize = 11.sp,
+                                    lineHeight = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = DogTealSecondary,
-                                    maxLines = 1
+                                    modifier = Modifier.align(Alignment.CenterVertically)
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = DogCoralPrimary.copy(alpha = 0.14f)
+                                    color = DogCoralPrimary.copy(alpha = 0.14f),
+                                    modifier = Modifier.align(Alignment.CenterVertically)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -224,7 +277,11 @@ fun DogDateLogoTopBar(
                                 }
                             }
                             Text(
-                                text = "${menuLayoutStyle.emoji} ${menuLayoutStyle.shortLabel} • Touchez le logo",
+                                text = if (isSimplified) {
+                                    "🌿 Mode Simplifié • Touchez ici"
+                                } else {
+                                    "${menuLayoutStyle.emoji} ${menuLayoutStyle.shortLabel} • Touchez le menu"
+                                },
                                 fontSize = 10.sp,
                                 lineHeight = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -304,11 +361,25 @@ fun DogDateLogoTopBar(
 
                         HorizontalDivider()
 
+                        // Bascule rapide entre Mode Basique (Complet) et Mode Simplifié (Essentiel)
+                        LogoDirectMenuItem(
+                            emoji = if (isSimplified) "🧩" else "🌿",
+                            title = if (isSimplified) "Passer en Mode Basique (Complet)" else "Passer en Mode Simplifié (Essentiel)",
+                            onClick = {
+                                isLogoMenuOpen = false
+                                onSetExperienceMode(
+                                    if (isSimplified) AppExperienceMode.BASIC else AppExperienceMode.SIMPLIFIED
+                                )
+                            }
+                        )
+
+                        HorizontalDivider()
+
                         // ==========================
                         // SECTION 1 : ACCÈS DIRECTS
                         // ==========================
                         Text(
-                            text = "⚡ ACCÈS DIRECTS",
+                            text = if (isSimplified) "🌿 NAVIGATION ESSENTIELLE" else "⚡ ACCÈS DIRECTS",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             color = DogCoralPrimary,
@@ -326,16 +397,18 @@ fun DogDateLogoTopBar(
                                     onSelectMainTab(MainNavTab.DISCOVERY)
                                 }
                             )
-                            LogoDirectMenuItem(
-                                emoji = "🔍",
-                                title = "Recherche avancée",
-                                isActive = currentTab == MainNavTab.DISCOVERY && isAdvancedSearchMode,
-                                onClick = {
-                                    isLogoMenuOpen = false
-                                    onSelectAdvancedSearch(true)
-                                    onSelectMainTab(MainNavTab.DISCOVERY)
-                                }
-                            )
+                            if (!isSimplified) {
+                                LogoDirectMenuItem(
+                                    emoji = "🔍",
+                                    title = "Recherche avancée",
+                                    isActive = currentTab == MainNavTab.DISCOVERY && isAdvancedSearchMode,
+                                    onClick = {
+                                        isLogoMenuOpen = false
+                                        onSelectAdvancedSearch(true)
+                                        onSelectMainTab(MainNavTab.DISCOVERY)
+                                    }
+                                )
+                            }
                         } else {
                             LogoDirectMenuItem(
                                 emoji = "📅",
@@ -350,7 +423,7 @@ fun DogDateLogoTopBar(
 
                         LogoDirectMenuItem(
                             emoji = "📍",
-                            title = "Profils à proximité",
+                            title = "À proximité (Autour de moi)",
                             isActive = currentTab == MainNavTab.NEARBY,
                             onClick = {
                                 isLogoMenuOpen = false
@@ -360,7 +433,7 @@ fun DogDateLogoTopBar(
 
                         LogoDirectMenuItem(
                             emoji = "💬",
-                            title = if (isProAccount) "Messagerie Clients" else "Messages & Affinités",
+                            title = if (isProAccount) "Messagerie Clients" else "Messages & Matchs",
                             badgeText = if (unreadMatchCount > 0) unreadMatchCount.toString() else null,
                             isActive = currentTab == MainNavTab.CHATS,
                             onClick = {
@@ -370,27 +443,49 @@ fun DogDateLogoTopBar(
                         )
 
                         LogoDirectMenuItem(
-                            emoji = "🚨",
-                            title = if (hasLostDogAlert) "SOS Chien Perdu (Alerte active)" else "SOS Chien Perdu & Vigilance",
-                            highlightDanger = hasLostDogAlert,
-                            isActive = currentTab == MainNavTab.DUO_WALKS && selectedCommunityTab == CommunityTab.SAFETY_ALERTS,
+                            emoji = if (isSupervisor) "🛡️" else "⚙️",
+                            title = if (isSupervisor) "Espace Superviseur" else "Paramètres / Profil",
+                            isActive = currentTab == MainNavTab.PROFILE,
                             onClick = {
                                 isLogoMenuOpen = false
-                                onSelectCommunityTab(CommunityTab.SAFETY_ALERTS)
-                                onSelectMainTab(MainNavTab.DUO_WALKS)
+                                onSelectMainTab(MainNavTab.PROFILE)
                             }
                         )
 
-                        LogoDirectMenuItem(
-                            emoji = "🏡",
-                            title = "Refuges SPA & Adoption",
-                            badgeText = (shelterAdoptableCount + solidarityWalkCount).takeIf { it > 0 }?.toString(),
-                            onClick = {
-                                isLogoMenuOpen = false
-                                onOpenShelterShowcase()
-                            }
-                        )
+                        if (!isSimplified) {
+                            LogoDirectMenuItem(
+                                emoji = "🚨",
+                                title = if (hasLostDogAlert) "SOS Chien Perdu (Alerte active)" else "SOS Chien Perdu & Vigilance",
+                                highlightDanger = hasLostDogAlert,
+                                isActive = currentTab == MainNavTab.DUO_WALKS && selectedCommunityTab == CommunityTab.SAFETY_ALERTS,
+                                onClick = {
+                                    isLogoMenuOpen = false
+                                    onSelectCommunityTab(CommunityTab.SAFETY_ALERTS)
+                                    onSelectMainTab(MainNavTab.DUO_WALKS)
+                                }
+                            )
 
+                            LogoDirectMenuItem(
+                                emoji = "🏡",
+                                title = "Refuges SPA & Adoption",
+                                badgeText = (shelterAdoptableCount + solidarityWalkCount).takeIf { it > 0 }?.toString(),
+                                onClick = {
+                                    isLogoMenuOpen = false
+                                    onOpenShelterShowcase()
+                                }
+                            )
+                        } else {
+                            LogoDirectMenuItem(
+                                emoji = "❓",
+                                title = "Guide d'utilisation",
+                                onClick = {
+                                    isLogoMenuOpen = false
+                                    onOpenTutorial()
+                                }
+                            )
+                        }
+
+                        if (!isSimplified) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                         // ==========================
@@ -612,44 +707,30 @@ fun DogDateLogoTopBar(
                                 )
                             }
                         }
+                        }
                     }
                 }
             }
 
-            // Actions rapides à droite : Disposition du menu, Compte, Filtres
+            // Actions rapides à droite : Disposition du menu (mode Basique uniquement) et Filtres (sans icône profil)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(
-                    onClick = onOpenMenuLayoutPicker,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    ),
-                    modifier = Modifier.testTag("top_menu_layout_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DashboardCustomize,
-                        contentDescription = "Changer la disposition du menu",
-                        tint = DogTealSecondary
-                    )
-                }
-
-                if (!isSupervisor) {
-                    Spacer(modifier = Modifier.width(4.dp))
+                if (!isSimplified) {
                     FilledTonalIconButton(
-                        onClick = onOpenAccount,
+                        onClick = onOpenMenuLayoutPicker,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = DogCoralLight
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
                         ),
-                        modifier = Modifier.testTag("top_account_button")
+                        modifier = Modifier.testTag("top_menu_layout_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AccountCircle,
-                            contentDescription = "Mon Compte",
-                            tint = DogCoralDark
+                            imageVector = Icons.Outlined.DashboardCustomize,
+                            contentDescription = "Changer la disposition du menu",
+                            tint = DogTealSecondary
                         )
                     }
+                    Spacer(modifier = Modifier.width(4.dp))
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
                 FilledTonalIconButton(
                     onClick = onOpenFilters,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -835,6 +916,7 @@ private fun LogoSubmenuChildItem(
 @Composable
 fun DogDateBottomNavigationBar(
     menuLayoutStyle: MenuLayoutStyle,
+    appExperienceMode: AppExperienceMode = AppExperienceMode.BASIC,
     currentTab: MainNavTab,
     isProAccount: Boolean,
     isSupervisor: Boolean,
@@ -847,7 +929,12 @@ fun DogDateBottomNavigationBar(
     onSelectAdvancedSearch: (Boolean) -> Unit,
     centerDropdownContent: @Composable ColumnScope.() -> Unit = {}
 ) {
-    when (menuLayoutStyle) {
+    val effectiveStyle = if (appExperienceMode == AppExperienceMode.SIMPLIFIED) {
+        MenuLayoutStyle.ESSENTIEL_EPURE
+    } else {
+        menuLayoutStyle
+    }
+    when (effectiveStyle) {
         MenuLayoutStyle.PILULE_FLOTTANTE -> {
             FloatingPillBottomBar(
                 currentTab = currentTab,
@@ -1131,7 +1218,7 @@ private fun FloatingPillBottomBar(
                     label = when {
                         isSupervisor -> "Admin"
                         isProAccount -> "Pro"
-                        else -> "Profil"
+                        else -> "Param. /\nProfil"
                     },
                     icon = when {
                         isSupervisor -> Icons.Default.Shield
@@ -1361,7 +1448,7 @@ private fun RowScope.EssentialProfileNavItem(
                 contentDescription = when {
                     isSupervisor -> "Superviseur"
                     isProAccount -> "Espace Pro"
-                    else -> "Profil"
+                    else -> "Paramètres et Profil"
                 }
             )
         },
@@ -1370,10 +1457,10 @@ private fun RowScope.EssentialProfileNavItem(
                 text = when {
                     isSupervisor -> "Superviseur"
                     isProAccount -> "Espace Pro"
-                    else -> "Profil"
+                    else -> "Param. /\nProfil"
                 },
                 fontSize = 10.sp,
-                lineHeight = 12.sp,
+                lineHeight = 11.5.sp,
                 textAlign = TextAlign.Center,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
@@ -1512,10 +1599,10 @@ fun MenuLayoutMiniPreview(
     isSelected: Boolean
 ) {
     val previewItems = when (style) {
-        MenuLayoutStyle.BARRE_CENTRE -> listOf("❤️", "📍", "⊞ Menu", "💬", "👤")
-        MenuLayoutStyle.ESSENTIEL_EPURE -> listOf("❤️ Découv.", "📍 Proximité", "💬 Messages", "👤 Profil")
-        MenuLayoutStyle.PILULE_FLOTTANTE -> listOf("❤️", "📍", "🌳", "💬", "👤")
-        MenuLayoutStyle.DIRECT_PARCS -> listOf("❤️", "📍", "🌳 Parcs", "💬", "👤")
+        MenuLayoutStyle.BARRE_CENTRE -> listOf("❤️", "📍", "⊞ Menu", "💬", "⚙️")
+        MenuLayoutStyle.ESSENTIEL_EPURE -> listOf("❤️ Découv.", "📍 Proximité", "💬 Messages", "⚙️ Param. / Profil")
+        MenuLayoutStyle.PILULE_FLOTTANTE -> listOf("❤️", "📍", "🌳", "💬", "⚙️")
+        MenuLayoutStyle.DIRECT_PARCS -> listOf("❤️", "📍", "🌳 Parcs", "💬", "⚙️")
     }
     val shape = if (style == MenuLayoutStyle.PILULE_FLOTTANTE) RoundedCornerShape(22.dp) else RoundedCornerShape(10.dp)
     Surface(

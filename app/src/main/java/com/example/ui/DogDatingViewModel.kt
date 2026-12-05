@@ -188,8 +188,10 @@ data class DogDatingUiState(
     val userLatitude: Double? = null,
     val userLongitude: Double? = null,
     val isLocationPermissionGranted: Boolean = false,
+    val isWelcomeRecapOpen: Boolean = false,
     val isFirstUsePersonalizationOpen: Boolean = false,
     val isTutorialOpen: Boolean = false,
+    val appExperienceMode: com.example.ui.components.AppExperienceMode = com.example.ui.components.AppExperienceMode.BASIC,
     val shouldRequestPermissionsAfterRegistration: Boolean = false,
     val isDarkMode: Boolean? = null,
     val aiSupportTargetPage: String? = null, // "LOGIN" or "PROFILE" when open
@@ -408,9 +410,13 @@ class DogDatingViewModel(
         DogDatingNotificationHelper.initChannels(application)
         val prefs = application.getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
         val hasSeenTutorial = prefs.getBoolean("has_seen_tutorial", false)
+        val hasSeenWelcomeRecap = prefs.getBoolean("has_seen_welcome_recap", false)
         val savedLogo = prefs.getString("selected_app_logo", "crest_dating") ?: "crest_dating"
         val savedMenuLayout = com.example.ui.components.MenuLayoutStyle.fromStorageKey(
             prefs.getString("menu_layout_style", null)
+        )
+        val savedExperienceMode = com.example.ui.components.AppExperienceMode.fromStorageKey(
+            prefs.getString("app_experience_mode", null)
         )
         LauncherIconHelper.applyLauncherIcon(application, savedLogo)
         val savedIsLoggedIn = prefs.getBoolean("is_logged_in", false)
@@ -470,6 +476,7 @@ class DogDatingViewModel(
             it.copy(
                 selectedLogoId = savedLogo,
                 menuLayoutStyle = savedMenuLayout,
+                appExperienceMode = savedExperienceMode,
                 isLoggedIn = savedIsLoggedIn,
                 firebaseUserId = savedUserId,
                 firebaseAuthEmail = savedUserEmail,
@@ -482,9 +489,11 @@ class DogDatingViewModel(
             )
         }
         val hasPersonalizedInitialUi = prefs.getBoolean("has_personalized_initial_ui", false)
-        if (!hasPersonalizedInitialUi) {
+        if (!hasSeenWelcomeRecap && !savedIsLoggedIn) {
+            _uiState.update { it.copy(isWelcomeRecapOpen = true) }
+        } else if (savedIsLoggedIn && !isSavedSupervisor && !hasPersonalizedInitialUi) {
             _uiState.update { it.copy(isFirstUsePersonalizationOpen = true) }
-        } else if (!hasSeenTutorial && !savedIsLoggedIn) {
+        } else if (savedIsLoggedIn && !hasSeenTutorial && !isSavedSupervisor) {
             _uiState.update { it.copy(isTutorialOpen = true) }
         }
         checkExistingFirebaseSession()
@@ -2967,6 +2976,7 @@ class DogDatingViewModel(
             saveUserProfileToPrefs(prefs, completedAccount)
 
             val alreadySeenTutorial = prefs.getBoolean("has_seen_tutorial", false)
+            val hasPersonalizedInitialUi = prefs.getBoolean("has_personalized_initial_ui", false)
             _uiState.update {
                 it.copy(
                     userProfile = completedAccount,
@@ -2974,7 +2984,8 @@ class DogDatingViewModel(
                     firebaseUserId = userId,
                     currentIndex = 0,
                     isFirebaseSyncing = true,
-                    isTutorialOpen = !isAdminUser && !alreadySeenTutorial,
+                    isFirstUsePersonalizationOpen = !isAdminUser && !hasPersonalizedInitialUi,
+                    isTutorialOpen = !isAdminUser && hasPersonalizedInitialUi && !alreadySeenTutorial,
                     shouldRequestPermissionsAfterRegistration = !isAdminUser,
                     areSwipeRemindersEnabled = if (isAdminUser) false else it.areSwipeRemindersEnabled,
                     loginBanErrorMessage = null,
@@ -3119,6 +3130,7 @@ class DogDatingViewModel(
             saveUserProfileToPrefs(prefs, completedAccount)
 
             val alreadySeenTutorial = prefs.getBoolean("has_seen_tutorial", false)
+            val hasPersonalizedInitialUi = prefs.getBoolean("has_personalized_initial_ui", false)
             _uiState.update {
                 it.copy(
                     userProfile = completedAccount,
@@ -3127,7 +3139,8 @@ class DogDatingViewModel(
                     isFirebaseSyncing = false,
                     firebaseUserId = userId,
                     currentIndex = 0,
-                    isTutorialOpen = !isAdminUser && !alreadySeenTutorial,
+                    isFirstUsePersonalizationOpen = !isAdminUser && !hasPersonalizedInitialUi,
+                    isTutorialOpen = !isAdminUser && hasPersonalizedInitialUi && !alreadySeenTutorial,
                     shouldRequestPermissionsAfterRegistration = !isAdminUser,
                     areSwipeRemindersEnabled = if (isAdminUser) false else it.areSwipeRemindersEnabled,
                     loginBanErrorMessage = null,
@@ -3194,6 +3207,30 @@ class DogDatingViewModel(
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
         prefs.edit().putString("menu_layout_style", style.name).apply()
         _uiState.update { it.copy(menuLayoutStyle = style) }
+    }
+
+    fun setAppExperienceMode(mode: com.example.ui.components.AppExperienceMode) {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("app_experience_mode", mode.name).apply()
+        _uiState.update { it.copy(appExperienceMode = mode) }
+    }
+
+    fun openWelcomeRecap() {
+        _uiState.update { it.copy(isWelcomeRecapOpen = true) }
+    }
+
+    fun dismissWelcomeRecap(selectedMode: com.example.ui.components.AppExperienceMode) {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean("has_seen_welcome_recap", true)
+            .putString("app_experience_mode", selectedMode.name)
+            .apply()
+        _uiState.update {
+            it.copy(
+                isWelcomeRecapOpen = false,
+                appExperienceMode = selectedMode
+            )
+        }
     }
 
     fun completeFirstUsePersonalization(
@@ -4610,6 +4647,44 @@ class DogDatingViewModel(
         val historyPairs = history.map { (if (it.sender == "USER") "Utilisateur" else "Support IA") to it.text }
         val result = geminiService.generateSupportResponse(question, page, historyPairs)
         return result.getOrDefault("Je ne peux pas répondre directement à cette demande pour le moment. Vous pouvez nous envoyer un mail directement à dogdate@netc.fr : notre équipe vous répondra rapidement !")
+    }
+
+    suspend fun suggestAdminSupportReply(
+        item: AdminInboxItem,
+        supervisorHint: String
+    ): Result<String> {
+        val threadContext = item.threadMessages.takeLast(6).joinToString("\n") { msg ->
+            "${if (msg.senderRole == "ADMIN") "Superviseur" else item.userName}: ${msg.text}"
+        }
+        return geminiService.generateAdminSupportReply(
+            userName = item.userName,
+            dogName = item.dogName,
+            subject = item.subject,
+            userMessage = item.message,
+            category = com.example.ui.components.UserAdminMessagingHelper.categoryLabel(item.category),
+            threadContext = threadContext,
+            supervisorHint = supervisorHint
+        )
+    }
+
+    suspend fun suggestAdminPrivateMessage(
+        recipientName: String,
+        dogName: String,
+        city: String,
+        topicHint: String
+    ): Result<Pair<String, String>> {
+        return geminiService.generateAdminPrivateMessage(
+            recipientName = recipientName,
+            dogName = dogName,
+            city = city,
+            topicHint = topicHint
+        )
+    }
+
+    suspend fun suggestAdminAnnouncement(
+        topicHint: String
+    ): Result<Pair<String, String>> {
+        return geminiService.generateAdminAnnouncement(topicHint = topicHint)
     }
 
     // ==========================================

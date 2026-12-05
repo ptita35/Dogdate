@@ -538,23 +538,25 @@ private fun Step1WelcomeModesContent(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Des balades complices pour votre toutou et de vraies rencontres",
+                    text = "Des rencontres entre personnes partageant l'amour des chiens et des animaux",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
-                    lineHeight = 19.sp
+                    lineHeight = 20.sp
                 )
             }
         }
 
-        // Résumé en 3 gestes simples
-        Row(
+        // Résumé en 3 gestes simples (adaptatif pour grande police)
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = 3
         ) {
-            QuickStartMiniPill("1️⃣", "Créez votre duo", DogCoralPrimary, Modifier.weight(1f))
-            QuickStartMiniPill("2️⃣", "Explorez & matchez", Color(0xFFD81B60), Modifier.weight(1f))
-            QuickStartMiniPill("3️⃣", "Baladez en sécurité", DogTealSecondary, Modifier.weight(1f))
+            QuickStartMiniPill("1️⃣", "Créez votre profil", DogCoralPrimary, Modifier.weight(1f, fill = true).widthIn(min = 90.dp))
+            QuickStartMiniPill("2️⃣", "Matchez à deux", Color(0xFFD81B60), Modifier.weight(1f, fill = true).widthIn(min = 90.dp))
+            QuickStartMiniPill("3️⃣", "Partagez un moment", DogTealSecondary, Modifier.weight(1f, fill = true).widthIn(min = 90.dp))
         }
 
         TutorialSectionLabel(text = "3 FAÇONS D'UTILISER DOGDATE", color = DogCoralPrimary)
@@ -564,8 +566,8 @@ private fun Step1WelcomeModesContent(
             iconColor = DogCoralPrimary,
             iconBg = DogCoralPrimary.copy(alpha = 0.14f),
             badge = "AVEC CHIEN",
-            title = "🐕 Maître avec animal",
-            description = "Présentez votre compagnon (ou plusieurs chiens dans le même foyer), son style de jeu et trouvez des duos compatibles près de chez vous."
+            title = "❤️ Rencontres avec votre chien",
+            description = "Faites des rencontres amoureuses ou amicales autour de votre passion canine commune, puis partagez vos premières sorties en duo."
         )
 
         TutorialActionCard(
@@ -573,8 +575,8 @@ private fun Step1WelcomeModesContent(
             iconColor = Color(0xFFD81B60),
             iconBg = Color(0xFFD81B60).copy(alpha = 0.14f),
             badge = "SANS ANIMAL",
-            title = "🤝 Sans animal & Co-balades « Découverte »",
-            description = "Pas de chien mais passionné(e) d'animaux ? Accompagnez un maître lors d'une promenade ou faites des rencontres autour de cette passion."
+            title = "🤝 Sans animal & Amoureux des chiens",
+            description = "Pas de chien mais passionné(e) d'animaux ? Rencontrez des célibataires ou amis partageant les mêmes valeurs et rejoignez des balades."
         )
 
         TutorialActionCard(

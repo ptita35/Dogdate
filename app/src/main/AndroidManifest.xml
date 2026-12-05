@@ -30,8 +30,8 @@
             android:name=".MainActivityCrestDating"
             android:enabled="true"
             android:exported="true"
-            android:icon="@drawable/ic_logo_crest_dating"
-            android:roundIcon="@drawable/ic_logo_crest_dating"
+            android:icon="@mipmap/ic_launcher_crest_dating"
+            android:roundIcon="@mipmap/ic_launcher_crest_dating"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -44,8 +44,8 @@
             android:name=".MainActivityDuoHeart"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_logo_duo_heart"
-            android:roundIcon="@drawable/ic_logo_duo_heart"
+            android:icon="@mipmap/ic_launcher_duo_heart"
+            android:roundIcon="@mipmap/ic_launcher_duo_heart"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -58,8 +58,8 @@
             android:name=".MainActivityPlayfulDog"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_logo_playful_dog"
-            android:roundIcon="@drawable/ic_logo_playful_dog"
+            android:icon="@mipmap/ic_launcher_playful_dog"
+            android:roundIcon="@mipmap/ic_launcher_playful_dog"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -72,8 +72,8 @@
             android:name=".MainActivityWalkSunset"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_logo_walk_sunset"
-            android:roundIcon="@drawable/ic_logo_walk_sunset"
+            android:icon="@mipmap/ic_launcher_walk_sunset"
+            android:roundIcon="@mipmap/ic_launcher_walk_sunset"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -86,8 +86,8 @@
             android:name=".MainActivityGeomHeart"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_logo_geom_heart"
-            android:roundIcon="@drawable/ic_logo_geom_heart"
+            android:icon="@mipmap/ic_launcher_geom_heart"
+            android:roundIcon="@mipmap/ic_launcher_geom_heart"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -100,8 +100,8 @@
             android:name=".MainActivityPawHighfive"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_logo_paw_highfive"
-            android:roundIcon="@drawable/ic_logo_paw_highfive"
+            android:icon="@mipmap/ic_launcher_paw_highfive"
+            android:roundIcon="@mipmap/ic_launcher_paw_highfive"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -114,8 +114,8 @@
             android:name=".MainActivityFrenchieHeart"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_logo_frenchie_heart"
-            android:roundIcon="@drawable/ic_logo_frenchie_heart"
+            android:icon="@mipmap/ic_launcher_frenchie_heart"
+            android:roundIcon="@mipmap/ic_launcher_frenchie_heart"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>

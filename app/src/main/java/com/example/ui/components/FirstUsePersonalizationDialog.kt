@@ -136,19 +136,15 @@ fun FirstUsePersonalizationDialog(
                                     Text(
                                         text = "Personnalisez votre DogDate",
                                         fontSize = 18.sp,
-                                        lineHeight = 22.sp,
+                                        lineHeight = 23.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Réglage rapide de bienvenue (modifiable à tout moment)",
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "Bienvenue ! Maintenant que votre compte est prêt, choisissez votre menu et votre icône.",
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -198,7 +194,7 @@ fun FirstUsePersonalizationDialog(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 44.dp)
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable { currentStep = step }
                                         .testTag("personalization_tab_${step.name}")
@@ -213,11 +209,9 @@ fun FirstUsePersonalizationDialog(
                                         Text(
                                             text = "${step.index + 1}. ${step.label}",
                                             fontSize = 12.sp,
-                                            lineHeight = 14.sp,
+                                            lineHeight = 15.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
@@ -512,11 +506,9 @@ fun FirstUsePersonalizationDialog(
                     ) {
                         Text(
                             text = "Sélection actuelle : ${chosenLayout.shortLabel} • ${chosenLogo.title.substringAfter(": ")}",
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Row(
@@ -529,7 +521,7 @@ fun FirstUsePersonalizationDialog(
                                     onClick = { currentStep = PersonalizationStep.MENU_LAYOUT },
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
-                                        .weight(0.36f)
+                                        .weight(0.38f)
                                         .heightIn(min = 48.dp)
                                         .testTag("personalization_prev_button")
                                 ) {
@@ -547,12 +539,12 @@ fun FirstUsePersonalizationDialog(
                                     colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
-                                        .weight(0.64f)
+                                        .weight(0.62f)
                                         .heightIn(min = 48.dp)
                                         .testTag("personalization_confirm_button")
                                 ) {
                                     Text(
-                                        text = "Appliquer et continuer ✨",
+                                        text = "Appliquer ✨",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     )

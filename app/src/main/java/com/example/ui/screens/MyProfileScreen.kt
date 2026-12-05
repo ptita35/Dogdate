@@ -65,6 +65,7 @@ import com.example.ui.components.FlashWalkToggleDialog
 import com.example.ui.components.LastWalkTimerCard
 import com.example.ui.components.ParkPassportDialog
 import com.example.ui.components.WalkTimeSlotsAndPromptsSection
+import com.example.ui.components.AppExperienceMode
 import com.example.utils.SocialMediaHelper
 import com.example.data.DogDatingData
 
@@ -134,6 +135,8 @@ fun MyProfileScreen(
     menuLayoutStyle: com.example.ui.components.MenuLayoutStyle = com.example.ui.components.MenuLayoutStyle.BARRE_CENTRE,
     onOpenMenuLayoutPicker: () -> Unit = {},
     onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
+    appExperienceMode: AppExperienceMode = AppExperienceMode.BASIC,
+    onSetExperienceMode: (AppExperienceMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -249,21 +252,25 @@ fun MyProfileScreen(
             .testTag("my_profile_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Top Header
-        Row(
+        // Top Header (adaptatif aux grandes polices système)
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 200.dp)
+            ) {
                 Text(
                     text = when {
-                        isSupervisor -> "Espace Superviseur 🛡️"
-                        userProfile.isProAccount -> "Mon Espace Pro & Compte"
-                        userProfile.hasPet -> "Mon Compte & Mon Chien"
-                        else -> "Mon Compte & Profil"
+                        isSupervisor -> "Paramètres / Espace Superviseur 🛡️"
+                        userProfile.isProAccount -> "Paramètres / Profil Pro"
+                        else -> "Paramètres / Profil"
                     },
                     fontSize = 22.sp,
+                    lineHeight = 27.sp,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -271,9 +278,10 @@ fun MyProfileScreen(
                     text = when {
                         isSupervisor -> "Administration et supervision de la communauté DogDate"
                         userProfile.isProAccount -> "Gérez votre activité Pet-Sitting, vos RDV et votre fiche pro"
-                        else -> "Gérez vos informations de compte et de balades"
+                        else -> "Vos réglages, votre profil de rencontre et vos infos compagnon"
                     },
                     fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -283,7 +291,9 @@ fun MyProfileScreen(
                     onClick = onOpenCreateAccount,
                     colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("edit_account_button")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("edit_account_button")
                 ) {
                     Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -353,10 +363,11 @@ fun MyProfileScreen(
                         }
                     }
 
-                    // Bandeau KPI temps réel
-                    Row(
+                    // Bandeau KPI temps réel (FlowRow pour grandes polices)
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
                             Triple("Membres", "$adminTotalMembers", Color(0xFF38BDF8)),
@@ -368,10 +379,12 @@ fun MyProfileScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFF1E293B),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 72.dp)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
@@ -383,11 +396,10 @@ fun MyProfileScreen(
                                     Text(
                                         text = label,
                                         color = Color(0xFFCBD5E1),
-                                        fontSize = 9.5.sp,
-                                        lineHeight = 12.sp,
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
@@ -395,9 +407,10 @@ fun MyProfileScreen(
                     }
 
                     // Raccourcis directs par onglet
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val shortcuts = listOf(
                             Triple("📊 Pilotage", com.example.ui.components.AdminTab.OVERVIEW, Color(0xFF38BDF8)),
@@ -412,21 +425,21 @@ fun MyProfileScreen(
                                 border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .widthIn(min = 76.dp)
                                     .heightIn(min = 48.dp)
                                     .clickable { onOpenAdminTab(tab) }
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
                                 ) {
                                     Text(
                                         text = title,
                                         color = Color.White,
-                                        fontSize = 10.sp,
-                                        lineHeight = 12.sp,
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
@@ -469,7 +482,423 @@ fun MyProfileScreen(
             }
         }
 
-        // Onglets organisés pour éviter un défilement interminable
+        // ==========================================
+        // SÉLECTEUR DE MODE : BASIQUE (COMPLET) VS SIMPLIFIÉ (ESSENTIEL)
+        // ==========================================
+        if (!isSupervisor) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (appExperienceMode == AppExperienceMode.SIMPLIFIED) {
+                        DogTealContainer.copy(alpha = 0.35f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    }
+                ),
+                border = BorderStroke(
+                    1.dp,
+                    if (appExperienceMode == AppExperienceMode.SIMPLIFIED) DogTealSecondary else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("experience_mode_selector_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("🧭", fontSize = 20.sp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Mode d'affichage de l'application",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Choisissez entre toutes les fonctionnalités ou une interface épurée très simple.",
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val basicSelected = appExperienceMode == AppExperienceMode.BASIC
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (basicSelected) DogCoralPrimary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(
+                                if (basicSelected) 2.dp else 1.dp,
+                                if (basicSelected) DogCoralPrimary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 135.dp)
+                                .heightIn(min = 56.dp)
+                                .clickable { onSetExperienceMode(AppExperienceMode.BASIC) }
+                                .testTag("mode_basic_option")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "🌟 Mode Basique",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = if (basicSelected) DogCoralPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Complet : carte, clubs, carnet santé & outils",
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        val simplifiedSelected = appExperienceMode == AppExperienceMode.SIMPLIFIED
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (simplifiedSelected) DogTealSecondary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(
+                                if (simplifiedSelected) 2.dp else 1.dp,
+                                if (simplifiedSelected) DogTealSecondary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 135.dp)
+                                .heightIn(min = 56.dp)
+                                .clickable { onSetExperienceMode(AppExperienceMode.SIMPLIFIED) }
+                                .testTag("mode_simplified_option")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "🤍 Mode Simplifié",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = if (simplifiedSelected) DogTealDark else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Essentiel & lisible : rencontres, proximité, messages",
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // FICHE COMPLÈTE DU CHIEN (MATERIAL 3)
+        // ==========================================
+        dogToViewInDetail?.let { dog ->
+            DogProfileDialog(
+                dog = dog,
+                ownerName = userProfile.firstName,
+                ownerCity = userProfile.locality,
+                onDismiss = { dogToViewInDetail = null }
+            )
+        }
+
+        if (!isSupervisor && appExperienceMode == AppExperienceMode.SIMPLIFIED) {
+            // ==========================================
+            // VUE MODE SIMPLIFIÉ (ESSENTIEL & LISIBLE)
+            // ==========================================
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("simplified_profile_summary_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "👤 Votre profil de rencontre",
+                        fontWeight = FontWeight.Black,
+                        fontSize = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    val ageLabel = if (userProfile.calculatedAge > 0) ", ${userProfile.calculatedAge} ans" else ""
+                    Text(
+                        text = "${userProfile.firstName.ifBlank { "Membre" }}$ageLabel • ${userProfile.locality.ifBlank { "Rennes" }}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = DogCoralPrimary
+                    )
+                    val breedDisplay = userProfile.customBreedName.ifBlank { userProfile.dogBreed.displayName }
+                    Text(
+                        text = if (userProfile.hasPet) {
+                            "Compagnon : ${userProfile.dogName.ifBlank { "Mon chien" }} ($breedDisplay)"
+                        } else {
+                            "Profil ami(e) des chiens sans chien actuellement"
+                        },
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (userProfile.bio.isNotBlank()) {
+                        Text(
+                            text = userProfile.bio,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Button(
+                        onClick = onOpenCreateAccount,
+                        colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("simplified_edit_profile_button")
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Modifier mon profil & mes infos", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { personCameraLauncher.launch(null) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 130.dp)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("📷 Ma photo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                personGalleryLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 130.dp)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("🖼️ Galerie photo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+
+            var simplifiedSector by remember(userProfile.locality) { mutableStateOf(userProfile.locality) }
+            var simplifiedLat by remember(userProfile.latitude) { mutableStateOf<Double?>(userProfile.latitude) }
+            var simplifiedLon by remember(userProfile.longitude) { mutableStateOf<Double?>(userProfile.longitude) }
+            var simplifiedSectorSaved by remember { mutableStateOf(false) }
+
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("simplified_sector_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "📍 Mon quartier pour les rencontres",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    NeighborhoodSectorPicker(
+                        selectedSector = simplifiedSector,
+                        onSectorSelected = {
+                            simplifiedSector = it
+                            simplifiedSectorSaved = false
+                        },
+                        onCoordinatesDetected = { lat, lon ->
+                            simplifiedLat = lat
+                            simplifiedLon = lon
+                        }
+                    )
+                    if (simplifiedSectorSaved) {
+                        Text(
+                            text = "✅ Quartier mis à jour !",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DogTealSecondary
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            onUpdateLocality(simplifiedSector, simplifiedLat, simplifiedLon)
+                            simplifiedSectorSaved = true
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("Enregistrer mon quartier", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("simplified_essentials_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "⚙️ Préférences essentielles",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Mode Sombre 🌙", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Fond sombre plus reposant le soir", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = isDarkMode, onCheckedChange = { onToggleDarkMode() })
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Alertes de nouveaux messages 💬", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Être prévenu(e) dès qu'une personne répond", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = areMessageAlertsEnabled, onCheckedChange = onToggleMessageAlerts)
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Rappel quotidien de découverte 🔔", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Un petit rappel chaque soir à 18h30", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = areSwipeRemindersEnabled, onCheckedChange = onToggleSwipeReminders)
+                    }
+                }
+            }
+
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("simplified_help_account_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "🆘 Aide & Gestion du compte",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    OutlinedButton(
+                        onClick = onOpenTutorial,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("📖 Revoir le guide d'utilisation", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenAiSupport,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("💬 Contacter le support", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { onSetExperienceMode(AppExperienceMode.BASIC) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("🌟 Afficher toutes les fonctions (Mode Basique)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    TextButton(
+                        onClick = onLogout,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("logout_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = PassRed)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Se déconnecter", color = PassRed, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    }
+                    Button(
+                        onClick = { isDeleteAccountDialogVisible = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = PassRed, contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("delete_account_button")
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Supprimer mon compte", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        } else {
+        // Onglets organisés pour éviter un défilement interminable (Mode Basique / Superviseur)
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -492,18 +921,6 @@ fun MyProfileScreen(
                         .testTag("profile_tab_${tab.name.lowercase()}")
                 )
             }
-        }
-
-        // ==========================================
-        // FICHE COMPLÈTE DU CHIEN (MATERIAL 3)
-        // ==========================================
-        dogToViewInDetail?.let { dog ->
-            DogProfileDialog(
-                dog = dog,
-                ownerName = userProfile.firstName,
-                ownerCity = userProfile.locality,
-                onDismiss = { dogToViewInDetail = null }
-            )
         }
 
         // Sections de configuration perso et pro masquées pour le Superviseur
@@ -1941,23 +2358,26 @@ fun MyProfileScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = DogCoralPrimary.copy(alpha = 0.12f),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .widthIn(min = 98.dp)
+                                        .heightIn(min = 42.dp)
                                         .clickable {
                                             healthRecordInitialTab = HealthDialogTab.POIDS_RATION
                                             isMyDogHealthRecordOpen = true
                                         }
                                         .testTag("shortcut_weight")
                                 ) {
-                                    Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                        Text("📈 Poids & Ration", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = DogCoralPrimary)
+                                    Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text("📈 Poids & Ration", fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, color = DogCoralPrimary, textAlign = TextAlign.Center)
                                     }
                                 }
 
@@ -1967,14 +2387,16 @@ fun MyProfileScreen(
                                     border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .widthIn(min = 98.dp)
+                                        .heightIn(min = 42.dp)
                                         .clickable {
                                             healthRecordInitialTab = HealthDialogTab.SOS_TOXIQUE
                                             isMyDogHealthRecordOpen = true
                                         }
                                         .testTag("shortcut_sos_poison")
                                 ) {
-                                    Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                        Text("⚠️ SOS Anti-Poison", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                                    Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text("⚠️ SOS Anti-Poison", fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828), textAlign = TextAlign.Center)
                                     }
                                 }
 
@@ -1983,35 +2405,34 @@ fun MyProfileScreen(
                                     color = DogTealSecondary.copy(alpha = 0.12f),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .widthIn(min = 98.dp)
+                                        .heightIn(min = 42.dp)
                                         .clickable {
                                             healthRecordInitialTab = HealthDialogTab.HYGIENE
                                             isMyDogHealthRecordOpen = true
                                         }
                                         .testTag("shortcut_hygiene")
                                 ) {
-                                    Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                        Text("🦷 Hygiène Soins", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = DogTealSecondary)
+                                    Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text("🦷 Hygiène Soins", fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, color = DogTealSecondary, textAlign = TextAlign.Center)
                                     }
                                 }
-                            }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .widthIn(min = 98.dp)
+                                        .heightIn(min = 42.dp)
                                         .clickable {
                                             healthRecordInitialTab = HealthDialogTab.CHALEURS
                                             isMyDogHealthRecordOpen = true
                                         }
                                         .testTag("shortcut_heat_cycle")
                                 ) {
-                                    Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                        Text("♀️ Chaleurs", fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                    Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text("♀️ Chaleurs", fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                                     }
                                 }
 
@@ -2020,14 +2441,16 @@ fun MyProfileScreen(
                                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .widthIn(min = 98.dp)
+                                        .heightIn(min = 42.dp)
                                         .clickable {
                                             healthRecordInitialTab = HealthDialogTab.RAPPELS
                                             isMyDogHealthRecordOpen = true
                                         }
                                         .testTag("shortcut_reminders")
                                 ) {
-                                    Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                        Text("🔔 Rappels Auto", fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                    Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text("🔔 Rappels Auto", fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                                     }
                                 }
 
@@ -2037,11 +2460,13 @@ fun MyProfileScreen(
                                     border = BorderStroke(1.dp, Color(0xFFB2DFDB)),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .widthIn(min = 98.dp)
+                                        .heightIn(min = 42.dp)
                                         .clickable { isWidgetPreviewOpen = true }
                                         .testTag("shortcut_widget_preview")
                                 ) {
-                                    Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                        Text("📱 Widget Bureau", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00796B))
+                                    Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text("📱 Widget Bureau", fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00796B), textAlign = TextAlign.Center)
                                     }
                                 }
                             }
@@ -2352,15 +2777,19 @@ fun MyProfileScreen(
                             }
                         }
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
                                 onClick = { selfieCameraLauncher.launch(null) },
                                 colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 120.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -2373,7 +2802,10 @@ fun MyProfileScreen(
                                     )
                                 },
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 120.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -2434,15 +2866,19 @@ fun MyProfileScreen(
                             }
                         }
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
                                 onClick = { personCameraLauncher.launch(null) },
                                 colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 120.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -2455,7 +2891,10 @@ fun MyProfileScreen(
                                     )
                                 },
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 120.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -2491,15 +2930,19 @@ fun MyProfileScreen(
                             }
                         }
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
                                 onClick = { cameraLauncher.launch(null) },
                                 colors = ButtonDefaults.buttonColors(containerColor = DogAmberTertiary),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 120.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -2513,7 +2956,10 @@ fun MyProfileScreen(
                                     )
                                 },
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 120.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -3359,9 +3805,10 @@ fun MyProfileScreen(
         // ==========================================
         // 6. GUIDE, QUIZZ ADOPTION, REFUGES SPA & TUTORIEL D'UTILISATION
         // ==========================================
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
                 onClick = onOpenIdealDogQuiz,
@@ -3369,6 +3816,7 @@ fun MyProfileScreen(
                 border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.5f)),
                 modifier = Modifier
                     .weight(1f)
+                    .widthIn(min = 140.dp)
                     .heightIn(min = 48.dp)
                     .testTag("profile_open_ideal_dog_quiz_button"),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DogTealDark)
@@ -3381,6 +3829,7 @@ fun MyProfileScreen(
                 border = BorderStroke(1.dp, DogCoralPrimary.copy(alpha = 0.5f)),
                 modifier = Modifier
                     .weight(1f)
+                    .widthIn(min = 140.dp)
                     .heightIn(min = 48.dp)
                     .testTag("profile_open_shelter_showcase_button"),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DogCoralDark)
@@ -3728,6 +4177,7 @@ fun MyProfileScreen(
             }
         }
         } // Fin AIDE_COMPTE
+        } // Fin mode Basique / Superviseur
     }
 
     // Dialogue de confirmation de suppression de compte

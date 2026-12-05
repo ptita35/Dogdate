@@ -58,6 +58,39 @@ fun NearbyDogsScreen(
 ) {
     val displayLat = userLatitude ?: 48.1173
     val displayLon = userLongitude ?: -1.6778
+    var isAroundMeDropdownExpanded by remember { mutableStateOf(false) }
+    var isLegendVisible by remember { mutableStateOf(false) }
+    var focusFilter by remember { mutableStateOf("ALL") } // ALL, WITH_PET, NO_PET
+    var sortByAffinity by remember { mutableStateOf(false) }
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+
+    val displayedProfiles = remember(nearbyProfiles, focusFilter, sortByAffinity) {
+        val filtered = when (focusFilter) {
+            "WITH_PET" -> nearbyProfiles.filter { it.human.hasPet }
+            "NO_PET" -> nearbyProfiles.filter { !it.human.hasPet }
+            else -> nearbyProfiles
+        }
+        if (sortByAffinity) {
+            filtered.sortedByDescending { it.compatibilityPercentage }
+        } else {
+            filtered.sortedBy { it.human.distanceKm }
+        }
+    }
+
+    val aroundMeLabel = remember(currentRadiusKm, focusFilter, sortByAffinity) {
+        val scope = when {
+            currentRadiusKm <= 2.0 -> "Quartier (${currentRadiusKm.toInt()} km)"
+            currentRadiusKm <= 6.0 -> "Autour de moi (${currentRadiusKm.toInt()} km)"
+            else -> "Secteur (${currentRadiusKm.toInt()} km)"
+        }
+        val focusSuffix = when (focusFilter) {
+            "WITH_PET" -> " · Avec chien"
+            "NO_PET" -> " · Sans animal"
+            else -> ""
+        }
+        val sortSuffix = if (sortByAffinity) " · Affinité" else ""
+        "$scope$focusSuffix$sortSuffix"
+    }
 
     Column(
         modifier = modifier
@@ -65,7 +98,7 @@ fun NearbyDogsScreen(
             .background(MaterialTheme.colorScheme.background)
             .testTag("nearby_dogs_screen")
     ) {
-        // En-tête avec radar et géolocalisation
+        // En-tête avec radar, menu déroulant "Autour de moi" et géolocalisation
         Surface(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 2.dp,
@@ -77,10 +110,10 @@ fun NearbyDogsScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
@@ -92,50 +125,233 @@ fun NearbyDogsScreen(
                                 Text("📍", fontSize = 22.sp)
                             }
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
                                 text = "Autour de Vous",
                                 fontSize = 20.sp,
+                                lineHeight = 24.sp,
                                 fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Coordonnées : ${String.format("%.3f", displayLat)}°N, ${String.format("%.3f", displayLon)}°O",
+                                text = "Rencontres près de ${String.format("%.3f", displayLat)}°N, ${String.format("%.3f", displayLon)}°O",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = DogTealContainer
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        FilledTonalButton(
+                            onClick = { isLegendVisible = !isLegendVisible },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .testTag("nearby_legend_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.NearMe,
-                                contentDescription = null,
-                                tint = DogTealDark,
-                                modifier = Modifier.size(14.dp)
+                                imageVector = Icons.Default.HelpOutline,
+                                contentDescription = "Légende",
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Localisation active 🟢",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DogTealDark
+                            Text("Légende", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = DogTealContainer
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.NearMe,
+                                    contentDescription = null,
+                                    tint = DogTealDark,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "GPS 🟢",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogTealDark
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Menu déroulant "Autour de moi" (Rayon, Profil & Tri)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { isAroundMeDropdownExpanded = true },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("nearby_around_me_dropdown_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MyLocation,
+                            contentDescription = null,
+                            tint = DogCoralPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Autour de moi : $aroundMeLabel",
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = if (isAroundMeDropdownExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Ouvrir le menu Autour de moi"
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = isAroundMeDropdownExpanded,
+                        onDismissRequest = { isAroundMeDropdownExpanded = false },
+                        modifier = Modifier
+                            .widthIn(min = 260.dp, max = 340.dp)
+                            .testTag("nearby_around_me_dropdown_menu")
+                    ) {
+                        Text(
+                            text = "📍 RAYON AUTOUR DE MOI",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = DogCoralDark,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                        listOf(
+                            2.0 to "Dans mon quartier (2 km)",
+                            5.0 to "Autour de moi (5 km)",
+                            10.0 to "Ville & alentours (10 km)",
+                            20.0 to "Métropole (20 km)",
+                            35.0 to "Grand secteur (35 km)"
+                        ).forEach { (radius, label) ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = label,
+                                        fontWeight = if (currentRadiusKm.toInt() == radius.toInt()) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                leadingIcon = {
+                                    if (currentRadiusKm.toInt() == radius.toInt()) {
+                                        Icon(Icons.Default.Check, contentDescription = null, tint = DogCoralPrimary)
+                                    }
+                                },
+                                onClick = {
+                                    onRadiusChange(radius)
+                                    isAroundMeDropdownExpanded = false
+                                }
                             )
+                        }
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                        Text(
+                            text = "👥 PROFILS RECHERCHÉS",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = DogTealDark,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                        listOf(
+                            "ALL" to "Tous les passionné(e)s",
+                            "WITH_PET" to "Personnes avec chien",
+                            "NO_PET" to "Sans animal (aime les animaux)"
+                        ).forEach { (key, label) ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = label,
+                                        fontWeight = if (focusFilter == key) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                leadingIcon = {
+                                    if (focusFilter == key) {
+                                        Icon(Icons.Default.Check, contentDescription = null, tint = DogTealSecondary)
+                                    }
+                                },
+                                onClick = {
+                                    focusFilter = key
+                                    isAroundMeDropdownExpanded = false
+                                }
+                            )
+                        }
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                        Text(
+                            text = "↕️ TRI DES RÉSULTATS",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Les plus proches d'abord", fontWeight = if (!sortByAffinity) FontWeight.Bold else FontWeight.Normal) },
+                            leadingIcon = {
+                                if (!sortByAffinity) Icon(Icons.Default.Check, contentDescription = null, tint = DogCoralPrimary)
+                            },
+                            onClick = {
+                                sortByAffinity = false
+                                isAroundMeDropdownExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Meilleure affinité d'abord", fontWeight = if (sortByAffinity) FontWeight.Bold else FontWeight.Normal) },
+                            leadingIcon = {
+                                if (sortByAffinity) Icon(Icons.Default.Check, contentDescription = null, tint = DogCoralPrimary)
+                            },
+                            onClick = {
+                                sortByAffinity = true
+                                isAroundMeDropdownExpanded = false
+                            }
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = isLegendVisible) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("nearby_legend_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("Légende À proximité", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = DogCoralDark)
+                            Text("• 📍 Distance : éloignement estimé autour de votre position", fontSize = 11.5.sp, lineHeight = 15.sp)
+                            Text("• ✨ Affinité : compatibilité entre vous deux et vos attentes animales", fontSize = 11.5.sp, lineHeight = 15.sp)
+                            Text("• ❤️ Aimer : liker la personne pour démarrer une discussion", fontSize = 11.5.sp, lineHeight = 15.sp)
+                            Text("• 🐾 Balade : proposer une rencontre autour d'une promenade", fontSize = 11.5.sp, lineHeight = 15.sp)
+                            Text("• ⭐ Favori : enregistrer discrètement sans pression", fontSize = 11.5.sp, lineHeight = 15.sp)
                         }
                     }
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                // Contrôle du Rayon en kilomètres (Slider interactif)
+                // Contrôle fin du Rayon en kilomètres (Slider interactif + puces responsives)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -143,7 +359,7 @@ fun NearbyDogsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Rayon de recherche :",
+                            text = "Ajuster le rayon :",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -169,44 +385,45 @@ fun NearbyDogsScreen(
                             .testTag("nearby_radius_slider")
                     )
 
-                    // Puces rapides de rayon
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(2.0, 5.0, 10.0, 20.0, 30.0).forEach { r ->
                             val isSel = currentRadiusKm.toInt() == r.toInt()
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = if (isSel) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .widthIn(min = 52.dp)
                                     .clickable { onRadiusChange(r) }
                             ) {
                                 Text(
                                     text = "${r.toInt()} km",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                                     color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                // Filtre par Tranche d'Âge du chien
+                // Filtre par Tranche d'Âge du compagnon (FlowRow adaptatif pour grande police)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Âge du chien :",
+                        text = "Âge du compagnon (optionnel) :",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val ageOptions = listOf(
                             Triple("Tous", null, null),
@@ -220,8 +437,7 @@ fun NearbyDogsScreen(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { onDogAgeRangeChange(min, max) },
-                                label = { Text(label, fontSize = 10.sp) },
-                                modifier = Modifier.weight(1f)
+                                label = { Text(label, fontSize = 11.sp) }
                             )
                         }
                     }
@@ -238,7 +454,7 @@ fun NearbyDogsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${nearbyProfiles.size} profil(s) compatible(s) trouvé(s)",
+                text = "${displayedProfiles.size} profil(s) trouvé(s)",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = DogCoralDark
@@ -253,11 +469,11 @@ fun NearbyDogsScreen(
         }
 
         // Liste des profils géolocalisés
-        if (nearbyProfiles.isEmpty() && !isLoading) {
+        if (displayedProfiles.isEmpty() && !isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(32.dp),
+                    .padding(28.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -274,31 +490,38 @@ fun NearbyDogsScreen(
                         }
                     }
                     Text(
-                        text = "Aucun toutou dans un rayon de ${currentRadiusKm.toInt()} km",
+                        text = "Aucun profil dans un rayon de ${currentRadiusKm.toInt()} km",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Text(
-                        text = "Essayez d'élargir le rayon de recherche ou de réinitialiser le filtre de race pour découvrir plus de profils.",
+                        text = "Essayez d'élargir le rayon via le menu « Autour de moi » ou réinitialisez les filtres.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Button(
                             onClick = { onRadiusChange((currentRadiusKm + 10.0).coerceAtMost(50.0)) },
                             colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("Élargir à +10 km")
                         }
                         OutlinedButton(
                             onClick = {
+                                focusFilter = "ALL"
                                 onBreedFilterChange(null)
                                 onDogAgeRangeChange(null, null)
                             },
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("Tous les filtres")
                         }
@@ -311,9 +534,10 @@ fun NearbyDogsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(nearbyProfiles, key = { it.id }) { profile ->
+                items(displayedProfiles, key = { it.id }) { profile ->
                     NearbyDogCard(
                         profile = profile,
+                        fontScale = fontScale,
                         onOpenDetails = { onOpenDetails(profile) },
                         onLike = { onLikeProfile(profile) },
                         onProposeWalk = { onProposeWalk(profile) },
@@ -326,13 +550,14 @@ fun NearbyDogsScreen(
 }
 
 /**
- * Carte élégante affichant un chien compatible avec ses photos (selfie duo, maître, chien),
- * sa distance exacte Haversine, son pourcentage de compatibilité et actions rapides.
+ * Carte mettant en avant la rencontre humaine autour de la passion animale,
+ * avec photo dégagée et infos adaptées aux grandes polices système.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NearbyDogCard(
     profile: DatingProfile,
+    fontScale: Float = 1f,
     onOpenDetails: () -> Unit,
     onLike: () -> Unit,
     onProposeWalk: () -> Unit,
@@ -349,17 +574,17 @@ fun NearbyDogCard(
             .clickable { onOpenDetails() }
     ) {
         Column {
-            // Zone Image principale avec badges flottants
+            // Zone Image épurée : Distance + Affinité + Prénom/Âge
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
+                    .height(210.dp)
             ) {
                 val primaryPhoto = profile.allCardPhotos.firstOrNull()?.first
                 if (!primaryPhoto.isNullOrBlank()) {
                     AsyncImage(
                         model = primaryPhoto,
-                        contentDescription = "Photo ${profile.dog.name}",
+                        contentDescription = "Photo de ${profile.human.name}",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -374,101 +599,39 @@ fun NearbyDogCard(
                     }
                 }
 
-                // Dégradé sombre pour texte
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(
-                                    Color.Black.copy(alpha = 0.45f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.75f)
-                                )
+                                0.0f to Color.Black.copy(alpha = 0.40f),
+                                0.45f to Color.Transparent,
+                                1.0f to Color.Black.copy(alpha = 0.80f)
                             )
                         )
                 )
 
-                // Badge Distance en haut à gauche
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = DogTealDark.copy(alpha = 0.85f),
+                // Badges haut
+                FlowRow(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(10.dp)
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text("📍", fontSize = 12.sp)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "${profile.human.distanceKm} km",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
-
-                // Badge Affinité en haut à droite
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = DogCoralPrimary.copy(alpha = 0.9f),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text("✨", fontSize = 12.sp)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "${profile.compatibilityPercentage}% affinité",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
-
-                // Overlay bas : Nom du chien & Race
-                // Overlay bas : Prénom, Âge, Secteur/Quartier, Nom toutou, Âge toutou, Race toutou
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // 1. Prénom, Âge
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "${profile.human.name}, ${profile.human.age} ans",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(profile.human.gender.emoji, fontSize = 16.sp)
-                    }
-
-                    // 2. Secteur / Quartier (Gayeulles, Maurepas, Centre, etc.)
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.Black.copy(alpha = 0.65f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
+                        shape = RoundedCornerShape(10.dp),
+                        color = DogTealDark.copy(alpha = 0.88f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Text("📍", fontSize = 11.sp)
+                            Text("📍", fontSize = 12.sp)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Secteur : ${profile.human.city}",
+                                text = "${profile.human.distanceKm} km",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -476,107 +639,76 @@ fun NearbyDogCard(
                         }
                     }
 
-                    // 3. Situation animaux / Nom toutou
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.Black.copy(alpha = 0.65f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                        shape = RoundedCornerShape(10.dp),
+                        color = DogCoralPrimary.copy(alpha = 0.92f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Text(if (profile.human.hasPet) "🐕" else "💚", fontSize = 13.sp)
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("✨", fontSize = 12.sp)
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (profile.human.hasPet) {
-                                    "${profile.dog.name}, ${profile.dog.displayAge}, ${profile.dog.displayBreed} ${profile.dog.breed.emoji}"
-                                } else {
-                                    "Sans animal • Adore les animaux"
-                                },
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
+                                text = "${profile.compatibilityPercentage}% affinité",
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.White
                             )
                         }
                     }
                 }
+
+                // Bas de photo épuré : Prénom & Âge de la personne
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = "${profile.human.name}, ${profile.human.age} ans ${profile.human.gender.emoji}",
+                        fontSize = 21.sp,
+                        lineHeight = 25.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
-            // Corps de la carte : informations additionnelles
+            // Corps de la carte : Humain en premier + Compagnon ensuite (zéro chevauchement)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Multi-chiens si le foyer en compte plusieurs
-                if (profile.human.hasPet && profile.dogs.size > 1) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = DogTealContainer
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text("🐾", fontSize = 13.sp)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Toutous (${profile.dogs.size}) : ${profile.dogs.joinToString(" • ") { "${it.name} (${it.displayAge}, ${it.displayBreed})" }}",
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DogTealDark
-                            )
-                        }
-                    }
-                }
-
-                // Maître détails & intention
-                Row(
+                // Intention & Secteur humain
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = DogCoralLight,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("👤", fontSize = 15.sp)
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(
+                            text = "${profile.human.datingIntent.emoji} ${profile.human.datingIntent.label}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(profile.human.datingIntent.badgeColorHex)
+                        )
+                        if (profile.human.profession.isNotBlank()) {
                             Text(
-                                text = "${profile.human.name} (${profile.human.profession})",
-                                fontSize = 13.sp,
-                                lineHeight = 17.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${profile.human.datingIntent.emoji} ${profile.human.datingIntent.label}",
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
+                                text = profile.human.profession,
+                                fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    // Spot de balade favori
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.widthIn(max = 140.dp)
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -586,13 +718,12 @@ fun NearbyDogCard(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = null,
                                 tint = DogCoralPrimary,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(13.dp)
                             )
-                            Spacer(modifier = Modifier.width(2.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = profile.human.favoriteSpots.firstOrNull()?.substringBefore(" -") ?: "Rennes",
-                                fontSize = 10.sp,
-                                lineHeight = 13.sp,
+                                text = profile.human.city,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -601,7 +732,44 @@ fun NearbyDogCard(
                     }
                 }
 
-                // Caractéristiques clés (ou préférence animaux si sans animal)
+                // Situation animale concise
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = DogTealContainer.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (!profile.human.hasPet) {
+                            Text(
+                                text = "💚 Sans animal • Passionné(e) d'animaux",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DogTealDark
+                            )
+                        } else if (profile.dogs.size > 1) {
+                            Text(
+                                text = "🐾 Compagnons (${profile.dogs.size}) : ${profile.dogs.joinToString(" • ") { "${it.name} (${it.displayAge}, ${it.displayBreed})" }}",
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DogTealDark
+                            )
+                        } else {
+                            Text(
+                                text = "🐾 Compagnon : ${profile.dog.name}, ${profile.dog.displayAge} • ${profile.dog.displayBreed} ${profile.dog.breed.emoji}",
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DogTealDark
+                            )
+                        }
+                    }
+                }
+
+                // Caractéristiques clés
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -632,53 +800,72 @@ fun NearbyDogCard(
                     }
                 }
 
-                // Boutons d'action
-                Row(
+                // Boutons d'action responsives
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Matcher
                     Button(
                         onClick = onLike,
                         colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f, fill = true)
+                            .widthIn(min = 115.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(imageVector = Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Aimer ❤️", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Aimer ❤️", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
 
-                    // Proposer Balade
                     FilledTonalButton(
                         onClick = onProposeWalk,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f, fill = true)
+                            .widthIn(min = 115.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Balade 🐾", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Balade 🐾", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
 
-                    // Favoris secret
-                    IconButton(
-                        onClick = onAddToFavorites,
-                        modifier = Modifier
-                            .background(DogAmberLight.copy(alpha = 0.5f), CircleShape)
-                            .size(42.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Star, contentDescription = "Mettre en favoris", tint = DogAmberTertiary)
-                    }
+                    if (fontScale < 1.3f) {
+                        IconButton(
+                            onClick = onAddToFavorites,
+                            modifier = Modifier
+                                .background(DogAmberLight.copy(alpha = 0.5f), CircleShape)
+                                .size(48.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Star, contentDescription = "Mettre en favoris", tint = DogAmberTertiary)
+                        }
 
-                    // Détails
-                    IconButton(
-                        onClick = onOpenDetails,
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                            .size(42.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Info, contentDescription = "Voir profil complet", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconButton(
+                            onClick = onOpenDetails,
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                                .size(48.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Info, contentDescription = "Voir profil complet", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onAddToFavorites,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("⭐ Favori", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenDetails,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("ℹ️ Détails", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }

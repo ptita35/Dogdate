@@ -961,24 +961,33 @@ private fun RennesParksMapContent(
             Spacer(modifier = Modifier.height(8.dp))
             RainyIndoorSpotsCard()
             Spacer(modifier = Modifier.height(8.dp))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
                     onClick = onOpenParkPassport,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("map_open_passport_button")
+                    modifier = Modifier
+                        .weight(1f, fill = true)
+                        .widthIn(min = 140.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("map_open_passport_button")
                 ) {
-                    Text("🛂 Passeport (${parkStamps.values.sum()})", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("🛂 Passeport (${parkStamps.values.sum()})", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                 }
                 Button(
                     onClick = onOpenOneHandWalkMode,
                     colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("map_open_one_hand_button")
+                    modifier = Modifier
+                        .weight(1f, fill = true)
+                        .widthIn(min = 140.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("map_open_one_hand_button")
                 ) {
-                    Text("🦮 Laisse en main", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("🦮 Laisse en main", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                 }
             }
         }
@@ -1478,6 +1487,43 @@ private fun RennesParksMapContent(
                         Icon(imageVector = Icons.Default.Map, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Google Maps 🗺️", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // LÉGENDE DE LA CARTE INTERACTIVE
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("map_legend_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "🗺️ Légende de la carte",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("🔵 Votre position GPS", fontSize = 12.sp)
+                        Text("🟠 Membre sociable", fontSize = 12.sp)
+                        Text("🟡 Ruban Jaune (besoin d'espace)", fontSize = 12.sp)
+                        Text("🟢 En balade maintenant", fontSize = 12.sp)
+                        Text("🟣 Balade de meute", fontSize = 12.sp)
+                        Text("🌳 Parc canin / ⭐ Favori", fontSize = 12.sp)
+                        Text("〰️ Itinéraire balisé", fontSize = 12.sp)
                     }
                 }
             }

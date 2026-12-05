@@ -110,6 +110,24 @@ class GeminiService {
         )
     }
 
+    private val adminDraftModel: GenerativeModel by lazy {
+        val app = FirebaseApp.getInstance()
+        val draftSchema = Schema.obj(
+            mapOf(
+                "title" to Schema.string("Titre court et clair en français (maximum 65 caractères)"),
+                "message" to Schema.string("Corps du message professionnel, chaleureux et précis en français")
+            )
+        )
+        FirebaseAI.getInstance(app).generativeModel(
+            modelName = MODEL_NAME,
+            generationConfig = generationConfig {
+                temperature = 0.5f
+                responseMimeType = "application/json"
+                responseSchema = draftSchema
+            }
+        )
+    }
+
     suspend fun generateIcebreaker(
         partnerHumanName: String,
         partnerDogName: String,
@@ -596,6 +614,135 @@ class GeminiService {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error in auditMonitoredAccount14Days", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun generateAdminSupportReply(
+        userName: String,
+        dogName: String,
+        subject: String,
+        userMessage: String,
+        category: String,
+        threadContext: String,
+        supervisorHint: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val promptText = buildString {
+            append("Tu es l'assistant du superviseur officiel de l'application DogDate (rencontres humaines autour de l'amour des chiens et des animaux, secteur Rennes).\n")
+            append("Rédige une proposition de réponse directe, polie, rassurante et concrète au ticket support ci-dessous.\n\n")
+            append("Utilisateur : ${userName.ifBlank { "Membre DogDate" }}")
+            if (dogName.isNotBlank()) append(" (compagnon : $dogName)")
+            append("\nCatégorie : $category\n")
+            append("Objet : ${subject.ifBlank { "(sans objet)" }}\n")
+            append("Message initial : \"$userMessage\"\n")
+            if (threadContext.isNotBlank()) {
+                append("Historique des échanges :\n$threadContext\n")
+            }
+            if (supervisorHint.isNotBlank()) {
+                append("Consigne spécifique du superviseur : \"$supervisorHint\"\n")
+            }
+            append("\nContraintes : réponds uniquement par le texte final du message prêt à être envoyé (en français, vouvoiement bienveillant, 3 à 6 phrases max, sans markdown ni guillemets superflus).")
+        }
+        try {
+            val response = withTimeout(45_000L) {
+                model.generateContent(promptText)
+            }
+            val text = response.text?.trim()
+            if (!text.isNullOrBlank()) {
+                Result.success(text)
+            } else {
+                Result.failure(IllegalStateException("Réponse vide de l'IA pour ce ticket."))
+            }
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Timeout in generateAdminSupportReply", e)
+            Result.failure(IllegalStateException("Délai dépassé lors de la génération de la réponse."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in generateAdminSupportReply", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun generateAdminPrivateMessage(
+        recipientName: String,
+        dogName: String,
+        city: String,
+        topicHint: String
+    ): Result<Pair<String, String>> = withContext(Dispatchers.IO) {
+        val promptText = buildString {
+            append("Tu es l'assistant du superviseur officiel de DogDate (application de rencontres humaines autour des chiens).\n")
+            append("Propose un titre court et un message privé officiel bienveillant destiné à un utilisateur.\n")
+            append("Destinataire : $recipientName")
+            if (dogName.isNotBlank()) append(" (compagnon : $dogName)")
+            if (city.isNotBlank()) append(", secteur : $city")
+            append("\n")
+            if (topicHint.isNotBlank()) {
+                append("Sujet ou intention souhaitée par le superviseur : \"$topicHint\"\n")
+            } else {
+                append("Sujet : prise de contact officielle de suivi / information utile de la part de l'équipe DogDate.\n")
+            }
+            append("Rédige en français clair, respectueux (vouvoiement), sans promesse mensongère ni données inventées.")
+        }
+        try {
+            val response = withTimeout(45_000L) {
+                adminDraftModel.generateContent(promptText)
+            }
+            val rawJson = response.text?.trim()
+                ?: return@withContext Result.failure(IllegalStateException("Réponse vide de l'IA."))
+            val json = JSONObject(rawJson)
+            val title = json.optString("title", "").trim()
+            val message = json.optString("message", "").trim()
+            if (title.isBlank() || message.isBlank()) {
+                Result.failure(IllegalStateException("Contenu généré incomplet."))
+            } else {
+                Result.success(title to message)
+            }
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Timeout in generateAdminPrivateMessage", e)
+            Result.failure(IllegalStateException("Délai dépassé lors de la rédaction du message privé."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in generateAdminPrivateMessage", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun generateAdminAnnouncement(
+        topicHint: String
+    ): Result<Pair<String, String>> = withContext(Dispatchers.IO) {
+        val promptText = buildString {
+            append("Tu es l'assistant du superviseur officiel de DogDate (application de rencontres entre passionnés de chiens et d'animaux).\n")
+            append("Propose un titre court et une annonce communautaire globale destinée à tous les utilisateurs.\n")
+            if (topicHint.isNotBlank()) {
+                append("Thème demandé par le superviseur : \"$topicHint\"\n")
+            } else {
+                append("Thème : nouveauté de l'application, conseils pour réussir de belles rencontres lors des balades ou rappel convivial de sécurité.\n")
+            }
+            append("Rédige en français positif, clair, concis (3 à 5 phrases), prêt à être publié à toute la communauté.")
+        }
+        try {
+            val response = withTimeout(45_000L) {
+                adminDraftModel.generateContent(promptText)
+            }
+            val rawJson = response.text?.trim()
+                ?: return@withContext Result.failure(IllegalStateException("Réponse vide de l'IA."))
+            val json = JSONObject(rawJson)
+            val title = json.optString("title", "").trim()
+            val message = json.optString("message", "").trim()
+            if (title.isBlank() || message.isBlank()) {
+                Result.failure(IllegalStateException("Annonce générée incomplète."))
+            } else {
+                Result.success(title to message)
+            }
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Timeout in generateAdminAnnouncement", e)
+            Result.failure(IllegalStateException("Délai dépassé lors de la rédaction de l'annonce."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in generateAdminAnnouncement", e)
             Result.failure(e)
         }
     }
