@@ -157,6 +157,9 @@ fun DogDateLogoTopBar(
     onToggleDarkMode: () -> Unit,
     onOpenBetaFeedback: () -> Unit,
     onOpenTutorial: () -> Unit,
+    isPremium: Boolean = false,
+    isProSubscribed: Boolean = false,
+    onOpenSubscription: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeLogo = remember(selectedLogoId) {
@@ -451,6 +454,24 @@ fun DogDateLogoTopBar(
                                 onSelectMainTab(MainNavTab.PROFILE)
                             }
                         )
+
+                        if (!isSupervisor) {
+                            LogoDirectMenuItem(
+                                emoji = "✨",
+                                title = when {
+                                    isPremium && isProSubscribed -> "Premium & Pro+ actifs"
+                                    isProSubscribed -> "Compte Pro Payant actif"
+                                    isPremium -> "DogDate Premium actif"
+                                    isProAccount -> "Passer Pro Payant ⭐"
+                                    else -> "Premium & Compte Pro"
+                                },
+                                badgeText = if (isPremium || isProSubscribed) "ACTIF" else null,
+                                onClick = {
+                                    isLogoMenuOpen = false
+                                    onOpenSubscription(if (isProAccount && !isProSubscribed) 1 else 0)
+                                }
+                            )
+                        }
 
                         if (!isSimplified) {
                             LogoDirectMenuItem(

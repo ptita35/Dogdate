@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.billing.PlayBillingManager
+import com.example.billing.PlayBillingUiState
+import com.example.billing.SubscriptionCatalog
 import com.example.data.AiMessageTone
 import com.example.data.DogDatingData
 import com.example.data.ExtendedDogDateData
@@ -54,7 +57,11 @@ data class UserProfileData(
     val certificationPhotoUri: String? = null,
     val certificationText: String = "",
     val isAdmin: Boolean = false,
+    val isPremium: Boolean = false,
     val isProAccount: Boolean = false,
+    val isProSubscribed: Boolean = false,
+    val subscriptionProductId: String = "",
+    val subscriptionExpiresAtMillis: Long = 0L,
     val proBusinessName: String = "",
     val proSiretNumber: String = "",
     val proHasAcaced: Boolean = false,
@@ -267,7 +274,22 @@ data class DogDatingUiState(
     val travelChecklistIdsChecked: Set<String> = emptySet(),
     val loginBanErrorMessage: String? = null,
     val surveillanceActivityLogsMap: Map<String, List<SurveillanceActivityEntry>> = emptyMap(),
-    val auditingUserId: String? = null
+    val auditingUserId: String? = null,
+    // Monétisation & Abonnements Google Play (Premium Particuliers & Pro Payant)
+    val incomingLikeUserIds: List<String> = emptyList(),
+    val dailyLikesUsed: Int = 0,
+    val dailySuperWoofsUsed: Int = 0,
+    val dailyUndoUsed: Int = 0,
+    val dailyAiIcebreakersUsed: Int = 0,
+    val isSubscriptionDialogOpen: Boolean = false,
+    val subscriptionDialogInitialTab: Int = 0,
+    val subscriptionStatusNotice: String? = null,
+    val billingState: PlayBillingUiState = PlayBillingUiState(),
+    // Publicités Sponsors (toutes les 20 swipes)
+    val sponsorAds: List<SponsorAd> = emptyList(),
+    val totalSwipesCount: Int = 0,
+    val activeSponsorAdModal: SponsorAd? = null,
+    val isSponsorPartnerFallbackModalOpen: Boolean = false
 )
 
 class DogDatingViewModel(
@@ -279,6 +301,8 @@ class DogDatingViewModel(
 
     private val _uiState = MutableStateFlow(DogDatingUiState())
     val uiState: StateFlow<DogDatingUiState> = _uiState.asStateFlow()
+
+    private var playBillingManager: PlayBillingManager? = null
 
     private var chatMessagesJob: Job? = null
     private var incomingSwipesJob: Job? = null
@@ -307,6 +331,7 @@ class DogDatingViewModel(
     private var neighborhoodCoWalksJob: Job? = null
     private var proReviewsJob: Job? = null
     private var surveillanceJob: Job? = null
+    private var sponsorAdsJob: Job? = null
     private val latestSurveillanceMap = mutableMapOf<String, com.example.data.ProfileSurveillanceStatus>()
     private val knownProfileIds = mutableSetOf<String>()
     private var isFirstProfilesEmission = true
@@ -376,6 +401,7 @@ class DogDatingViewModel(
         neighborhoodCoWalksJob?.cancel()
         proReviewsJob?.cancel()
         surveillanceJob?.cancel()
+        sponsorAdsJob?.cancel()
     }
 
     private fun startAllRealtimeObservers() {
@@ -399,6 +425,7 @@ class DogDatingViewModel(
         startObservingCommunityEnhancements()
         startObservingExtendedFeatures()
         startObservingSurveillanceProfiles()
+        startObservingSponsorAds()
 
         val uid = getEffectiveUserId()
         startListeningToIncomingSwipes(uid)
@@ -452,6 +479,7 @@ class DogDatingViewModel(
         val savedLastWalkMillis = prefs.getLong("last_walk_at_millis", 0L)
         val savedLastWalkSpot = prefs.getString("last_walk_spot", "") ?: ""
         val savedHiddenConvs = prefs.getStringSet("hidden_conversation_ids", emptySet())?.toSet() ?: emptySet()
+        val savedTotalSwipes = prefs.getInt("total_swipes_count", 0).coerceAtLeast(0)
 
         _uiState.update {
             val initialMatches = (if (it.matches.any { m -> m.id == "match_admin_official" }) {
@@ -485,9 +513,11 @@ class DogDatingViewModel(
                 hiddenConversationIds = savedHiddenConvs,
                 parkStamps = savedStamps,
                 lastWalkTracker = LastWalkTracker(savedLastWalkMillis, savedLastWalkSpot),
-                areSwipeRemindersEnabled = if (isSavedSupervisor) false else it.areSwipeRemindersEnabled
+                areSwipeRemindersEnabled = if (isSavedSupervisor) false else it.areSwipeRemindersEnabled,
+                totalSwipesCount = savedTotalSwipes
             )
         }
+        refreshDailyQuotasFromPrefs(prefs)
         val hasPersonalizedInitialUi = prefs.getBoolean("has_personalized_initial_ui", false)
         if (!hasSeenWelcomeRecap && !savedIsLoggedIn) {
             _uiState.update { it.copy(isWelcomeRecapOpen = true) }
@@ -496,11 +526,19 @@ class DogDatingViewModel(
         } else if (savedIsLoggedIn && !hasSeenTutorial && !isSavedSupervisor) {
             _uiState.update { it.copy(isTutorialOpen = true) }
         }
+        initPlayBilling(application)
         checkExistingFirebaseSession()
         startAllRealtimeObservers()
     }
 
     companion object {
+        const val FREE_DAILY_LIKES_LIMIT = 15
+        const val FREE_DAILY_SUPER_WOOF_LIMIT = 1
+        const val PREMIUM_DAILY_SUPER_WOOF_LIMIT = 5
+        const val FREE_DAILY_UNDO_LIMIT = 1
+        const val FREE_DAILY_AI_ICEBREAKER_LIMIT = 3
+        const val FREE_PRO_MAX_ACTIVE_OFFERS = 1
+
         val ADMIN_OFFICIAL_PROFILE = DatingProfile(
             id = "admin_official_support",
             human = HumanProfile(
@@ -662,7 +700,11 @@ class DogDatingViewModel(
             .putString("prof_certif_photo", profile.certificationPhotoUri ?: "")
             .putString("prof_certif_text", profile.certificationText)
             .putBoolean("prof_is_admin", profile.isAdmin && BackgroundEmailHelper.isAuthenticatedSupervisor())
+            .putBoolean("prof_is_premium", profile.isPremium)
             .putBoolean("prof_is_pro", profile.isProAccount)
+            .putBoolean("prof_is_pro_subscribed", profile.isProSubscribed)
+            .putString("prof_subscription_product_id", profile.subscriptionProductId)
+            .putLong("prof_subscription_expires_at", profile.subscriptionExpiresAtMillis)
             .putString("prof_pro_business_name", profile.proBusinessName)
             .putString("prof_pro_siret", profile.proSiretNumber)
             .putBoolean("prof_pro_acaced", profile.proHasAcaced)
@@ -785,7 +827,11 @@ class DogDatingViewModel(
             certificationPhotoUri = prefs.getString("prof_certif_photo", null).takeIf { !it.isNullOrBlank() },
             certificationText = prefs.getString("prof_certif_text", "") ?: "",
             isAdmin = isAdminUser,
+            isPremium = if (isAdminUser) false else prefs.getBoolean("prof_is_premium", false),
             isProAccount = if (isAdminUser) false else prefs.getBoolean("prof_is_pro", false),
+            isProSubscribed = if (isAdminUser) false else prefs.getBoolean("prof_is_pro_subscribed", false),
+            subscriptionProductId = prefs.getString("prof_subscription_product_id", "") ?: "",
+            subscriptionExpiresAtMillis = prefs.getLong("prof_subscription_expires_at", 0L),
             proBusinessName = prefs.getString("prof_pro_business_name", "") ?: "",
             proSiretNumber = prefs.getString("prof_pro_siret", "") ?: "",
             proHasAcaced = prefs.getBoolean("prof_pro_acaced", false),
@@ -954,6 +1000,33 @@ class DogDatingViewModel(
         }
     }
 
+    private fun applyUserGpsDistances(
+        list: List<DatingProfile>,
+        userLat: Double?,
+        userLon: Double?
+    ): List<DatingProfile> {
+        if (userLat == null || userLon == null) return list
+        return list.map { profile ->
+            val realDistance = LocationHelper.calculateDistanceKm(
+                userLat,
+                userLon,
+                profile.human.latitude,
+                profile.human.longitude
+            )
+            profile.copy(human = profile.human.copy(distanceKm = realDistance))
+        }
+    }
+
+    private fun startObservingSponsorAds() {
+        val repo = repository ?: return
+        sponsorAdsJob?.cancel()
+        sponsorAdsJob = viewModelScope.launch {
+            repo.observeSponsorAds().collect { ads ->
+                _uiState.update { it.copy(sponsorAds = ads) }
+            }
+        }
+    }
+
     private fun startObservingProfilesRealTime() {
         val repo = repository ?: return
         profilesRealtimeJob?.cancel()
@@ -986,7 +1059,22 @@ class DogDatingViewModel(
                 validProfiles.forEach { knownProfileIds.add(it.id) }
 
                 _uiState.update { state ->
-                    state.copy(profiles = validProfiles)
+                    val distancedProfiles = applyUserGpsDistances(
+                        validProfiles,
+                        state.userLatitude,
+                        state.userLongitude
+                    )
+                    val nextFiltered = DiscoveryFilterHelper.filterProfiles(
+                        profiles = distancedProfiles,
+                        criteria = state.filterCriteria,
+                        userPreferences = state.userProfile,
+                        currentUserId = state.firebaseUserId,
+                        isIgnoredOrAdmin = ::isIgnoredOrAdminProfile
+                    ).profiles
+                    state.copy(
+                        profiles = distancedProfiles,
+                        currentIndex = DiscoveryFilterHelper.clampDeckIndex(state.currentIndex, nextFiltered.size)
+                    )
                 }
             }
         }
@@ -1476,10 +1564,24 @@ class DogDatingViewModel(
             _uiState.update { state ->
                 val isCurrentProfileMichel = state.userProfile.firstName.equals("Michel", ignoreCase = true) ||
                         state.userProfile.dogName.equals("Rocky", ignoreCase = true)
+                val distancedProfiles = applyUserGpsDistances(
+                    remoteProfiles,
+                    state.userLatitude,
+                    state.userLongitude
+                )
+                val effectiveProfile = if (isCurrentProfileMichel) UserProfileData() else state.userProfile
+                val nextFiltered = DiscoveryFilterHelper.filterProfiles(
+                    profiles = distancedProfiles,
+                    criteria = state.filterCriteria,
+                    userPreferences = effectiveProfile,
+                    currentUserId = state.firebaseUserId,
+                    isIgnoredOrAdmin = ::isIgnoredOrAdminProfile
+                ).profiles
                 state.copy(
-                    profiles = remoteProfiles,
-                    userProfile = if (isCurrentProfileMichel) UserProfileData() else state.userProfile,
-                    isLoggedIn = if (isCurrentProfileMichel) false else state.isLoggedIn
+                    profiles = distancedProfiles,
+                    userProfile = effectiveProfile,
+                    isLoggedIn = if (isCurrentProfileMichel) false else state.isLoggedIn,
+                    currentIndex = DiscoveryFilterHelper.clampDeckIndex(state.currentIndex, nextFiltered.size)
                 )
             }
             restartNearbyObservation()
@@ -1589,11 +1691,18 @@ class DogDatingViewModel(
                         DogDatingNotificationHelper.cancelSwipeReminder(getApplication())
                     }
                     _uiState.update {
+                        val mergedPremium = if (isAdminUser) false else (remoteProfile.isPremium || it.userProfile.isPremium)
+                        val mergedProSub = if (isAdminUser) false else (remoteProfile.isProSubscribed || it.userProfile.isProSubscribed)
+                        val mergedProAccount = if (isAdminUser) false else (remoteProfile.isProAccount || mergedProSub)
                         it.copy(
                             userProfile = remoteProfile.copy(
                                 id = currentUser.uid,
                                 isAdmin = isAdminUser,
-                                isProAccount = if (isAdminUser) false else remoteProfile.isProAccount,
+                                isProAccount = mergedProAccount,
+                                isPremium = mergedPremium,
+                                isProSubscribed = mergedProSub,
+                                subscriptionProductId = remoteProfile.subscriptionProductId.ifBlank { it.userProfile.subscriptionProductId },
+                                subscriptionExpiresAtMillis = maxOf(remoteProfile.subscriptionExpiresAtMillis, it.userProfile.subscriptionExpiresAtMillis),
                                 hasPet = if (isAdminUser) false else remoteProfile.hasPet,
                                 dogName = if (isAdminUser) "" else remoteProfile.dogName,
                                 dogs = if (isAdminUser) emptyList() else remoteProfile.dogs
@@ -1622,118 +1731,18 @@ class DogDatingViewModel(
         )
     }
 
+    val filteredDiscoveryResult: DiscoveryFilterResult
+        get() = DiscoveryFilterHelper.filterProfiles(
+            profiles = _uiState.value.profiles,
+            criteria = _uiState.value.filterCriteria,
+            userPreferences = _uiState.value.userProfile,
+            currentUserId = _uiState.value.firebaseUserId,
+            isIgnoredOrAdmin = ::isIgnoredOrAdminProfile
+        )
+
     // Calculated filtered list of profiles (sorted by energy, kids, proximity, etc.)
     val filteredProfiles: List<DatingProfile>
-        get() {
-            val criteria = _uiState.value.filterCriteria
-            val userPreferences = _uiState.value.userProfile
-            if (userPreferences.isProAccount) return emptyList()
-
-            val currentUserId = _uiState.value.firebaseUserId
-            val filtered = _uiState.value.profiles.filter { profile ->
-                // Exclusion stricte du compte superviseur / admin officiel, des comptes Pro et des profils en pause/vacances
-                if (isIgnoredOrAdminProfile(profile) || profile.human.isProAccount || profile.human.isIncognitoPaused) return@filter false
-
-                // Exclusion stricte de son propre profil dans le deck de swipe et la recherche
-                val isOwnProfile = (currentUserId != null && (profile.id == currentUserId || profile.human.id == currentUserId || profile.human.id == "human_$currentUserId")) ||
-                        (userPreferences.email.isNotBlank() && profile.human.email.equals(userPreferences.email, ignoreCase = true)) ||
-                        (userPreferences.firstName.isNotBlank() && profile.human.name.equals(userPreferences.firstName, ignoreCase = true) &&
-                         userPreferences.hasPet && userPreferences.dogName.isNotBlank() && profile.dog.name.equals(userPreferences.dogName, ignoreCase = true))
-
-                if (isOwnProfile) return@filter false
-
-                // Compatibilité situation animaux & préférence partenaire
-                val userPrefPetMatch = when (userPreferences.petPartnerPreference) {
-                    PetPartnerPreference.WITH_PET_ONLY -> profile.human.hasPet
-                    PetPartnerPreference.WITH_PET_OR_LOVES_ANIMALS -> true
-                    PetPartnerPreference.LOVES_ANIMALS_WITHOUT_PET -> !profile.human.hasPet
-                }
-                val partnerMutualMatch = !userPreferences.isAccountCreated || when (profile.human.petPartnerPreference) {
-                    PetPartnerPreference.WITH_PET_ONLY -> userPreferences.hasPet
-                    PetPartnerPreference.WITH_PET_OR_LOVES_ANIMALS -> true
-                    PetPartnerPreference.LOVES_ANIMALS_WITHOUT_PET -> !userPreferences.hasPet
-                }
-                val filterOwnershipMatch = when (criteria.petOwnershipFilter) {
-                    PetOwnershipFilter.TOUS -> true
-                    PetOwnershipFilter.AVEC_ANIMAL -> profile.human.hasPet
-                    PetOwnershipFilter.SANS_ANIMAL -> !profile.human.hasPet
-                }
-                if (!userPrefPetMatch || !partnerMutualMatch || !filterOwnershipMatch) return@filter false
-
-                val hasDogSpecificFilters = criteria.selectedBreeds.isNotEmpty() ||
-                        criteria.minDogAge > 0f || criteria.maxDogAge < 15f ||
-                        criteria.selectedSizes.isNotEmpty() ||
-                        criteria.selectedEnergies.isNotEmpty() ||
-                        criteria.onlySterilized ||
-                        criteria.onlySociableWithMales ||
-                        criteria.onlySociableWithFemales ||
-                        criteria.onlySociableWithBigDogs ||
-                        criteria.onlySociableWithSmallDogs ||
-                        criteria.onlyNonReactive ||
-                        criteria.onlyGoodWithKids ||
-                        criteria.selectedTemperaments.isNotEmpty() ||
-                        criteria.selectedPlayStyles.isNotEmpty()
-
-                val dogFiltersMatch = if (!profile.human.hasPet) {
-                    !hasDogSpecificFilters
-                } else {
-                    val breedMatch = criteria.selectedBreeds.isEmpty() || profile.dog.breed in criteria.selectedBreeds
-                    val ageYears = profile.dog.ageYears.toFloat()
-                    val ageMatch = ageYears >= criteria.minDogAge && ageYears <= criteria.maxDogAge
-                    val sizeMatch = criteria.selectedSizes.isEmpty() || profile.dog.size in criteria.selectedSizes
-                    val energyMatch = criteria.selectedEnergies.isEmpty() || profile.dog.energy in criteria.selectedEnergies
-                    val sterilMatch = !criteria.onlySterilized || profile.dog.isSterilized
-                    val maleMatch = !criteria.onlySociableWithMales || profile.dog.isSociableWithMales
-                    val femaleMatch = !criteria.onlySociableWithFemales || profile.dog.isSociableWithFemales
-                    val bigDogMatch = !criteria.onlySociableWithBigDogs || profile.dog.isSociableWithBigDogs
-                    val smallDogMatch = !criteria.onlySociableWithSmallDogs || profile.dog.isSociableWithSmallDogs
-                    val nonReactiveMatch = !criteria.onlyNonReactive || profile.dog.yellowRibbon == YellowRibbonStatus.TRES_SOCIABLE
-                    val kidsMatch = !criteria.onlyGoodWithKids || profile.dog.goodWithKids
-                    val temperamentMatch = criteria.selectedTemperaments.isEmpty() ||
-                            profile.dog.temperament.any { it in criteria.selectedTemperaments }
-                    val playStyleMatch = criteria.selectedPlayStyles.isEmpty() || profile.dog.playStyle in criteria.selectedPlayStyles
-
-                    breedMatch && ageMatch && sizeMatch && energyMatch && sterilMatch &&
-                            maleMatch && femaleMatch && bigDogMatch && smallDogMatch && nonReactiveMatch &&
-                            kidsMatch && temperamentMatch && playStyleMatch
-                }
-
-                val distanceMatch = profile.human.distanceKm <= criteria.maxDistanceKm
-                val cityMatch = criteria.selectedCity == "Tous les secteurs" ||
-                        profile.human.city.contains(criteria.selectedCity.substringBefore(" ("), ignoreCase = true) ||
-                        criteria.selectedCity.contains(profile.human.city.substringBefore(" ("), ignoreCase = true)
-
-                // Match based on User lookingForGender (Type de sexe recherché)
-                val genderMatch = when (userPreferences.lookingForGender) {
-                    LookingForGender.TOUS -> true
-                    LookingForGender.FEMMES -> profile.human.gender == UserGender.FEMME
-                    LookingForGender.HOMMES -> profile.human.gender == UserGender.HOMME
-                }
-
-                // Match based on intent if specified in filter
-                val intentMatch = criteria.filterByIntent == null || profile.human.datingIntent == criteria.filterByIntent
-
-                dogFiltersMatch && distanceMatch && cityMatch && genderMatch && intentMatch
-            }
-
-                val enriched = filtered.map { profile ->
-                    val sharedSlots = profile.human.walkTimeSlots.intersect(userPreferences.walkTimeSlots.toSet()).size
-                    val boost = (sharedSlots * 4) + if (profile.human.isFlashWalkActive() && profile.human.distanceKm <= 2.0) 5 else 0
-                    val adjustedCompat = (profile.compatibilityPercentage + boost).coerceAtMost(99)
-                    profile.copy(compatibilityPercentage = adjustedCompat)
-                }
-
-                return when (criteria.sortBy) {
-                    DogSortOption.PROXIMITY -> enriched.sortedWith(
-                        compareByDescending<DatingProfile> { it.human.isFlashWalkActive() && it.human.distanceKm <= 2.0 }
-                            .thenBy { it.human.distanceKm }
-                    )
-                    DogSortOption.ENERGY_ASC -> enriched.sortedBy { if (it.human.hasPet) it.dog.energy.ordinal else 99 }
-                    DogSortOption.ENERGY_DESC -> enriched.sortedByDescending { if (it.human.hasPet) it.dog.energy.ordinal else -1 }
-                    DogSortOption.KIDS_FIRST -> enriched.sortedByDescending { if (it.human.hasPet) it.dog.goodWithKids else false }
-                    DogSortOption.COMPATIBILITY -> enriched.sortedByDescending { it.compatibilityPercentage }
-                }
-            }
+        get() = filteredDiscoveryResult.profiles
 
     val currentVisibleProfile: DatingProfile?
         get() {
@@ -1748,6 +1757,22 @@ class DogDatingViewModel(
         }
 
     fun onSwipeRight(profile: DatingProfile) {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        refreshDailyQuotasFromPrefs(prefs)
+        val stateBefore = _uiState.value
+        val user = stateBefore.userProfile
+        if (!isCurrentUserAdmin() && !user.isPremium && stateBefore.dailyLikesUsed >= FREE_DAILY_LIKES_LIMIT) {
+            _uiState.update {
+                it.copy(
+                    isSubscriptionDialogOpen = true,
+                    subscriptionDialogInitialTab = 0,
+                    subscriptionStatusNotice = "Limite quotidienne atteinte ($FREE_DAILY_LIKES_LIMIT likes/jour gratuits). Passez à DogDate Premium pour des likes illimités !"
+                )
+            }
+            return
+        }
+        incrementDailyQuota(prefs, likesDelta = 1)
+
         val currentUserId = getEffectiveUserId()
         val currentUserName = _uiState.value.userProfile.firstName.ifBlank { "Moi" }
         val convId = FirestoreDogDatingRepository.canonicalConversationId(currentUserId, profile.id)
@@ -1764,6 +1789,7 @@ class DogDatingViewModel(
                 swipeHistory = nextHistory
             )
         }
+        registerDiscoverySwipeAndMaybeShowSponsorAd(prefs)
         logSelfSurveillanceActivity("SWIPE_LIKE", "Like envoyé à ${profile.human.name}")
 
         // Enregistrement dans Firestore : le match ne se déclenche QUE si l'autre utilisateur a réellement liké aussi
@@ -1829,6 +1855,8 @@ class DogDatingViewModel(
                 swipeHistory = nextHistory
             )
         }
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        registerDiscoverySwipeAndMaybeShowSponsorAd(prefs)
         logSelfSurveillanceActivity("SWIPE_PASS", "Profil passé : ${profile.human.name}")
 
         // Enregistre le dislike dans Firebase Firestore
@@ -1843,8 +1871,21 @@ class DogDatingViewModel(
     }
 
     fun undoLastSwipe() {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        refreshDailyQuotasFromPrefs(prefs)
         val currentState = _uiState.value
         val lastEntry = currentState.swipeHistory.lastOrNull() ?: return
+        if (!isCurrentUserAdmin() && !currentState.userProfile.isPremium && currentState.dailyUndoUsed >= FREE_DAILY_UNDO_LIMIT) {
+            _uiState.update {
+                it.copy(
+                    isSubscriptionDialogOpen = true,
+                    subscriptionDialogInitialTab = 0,
+                    subscriptionStatusNotice = "1 retour arrière gratuit par jour utilisé. Passez à DogDate Premium pour des retours illimités !"
+                )
+            }
+            return
+        }
+        incrementDailyQuota(prefs, undoDelta = 1)
         val maxValidIdx = (filteredProfiles.size - 1).coerceAtLeast(0)
         val restoredIndex = lastEntry.previousIndex.coerceIn(0, maxValidIdx)
 
@@ -1866,8 +1907,29 @@ class DogDatingViewModel(
     }
 
     fun onSuperWoof(profile: DatingProfile) {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        refreshDailyQuotasFromPrefs(prefs)
+        val stateBefore = _uiState.value
+        val currentUser = stateBefore.userProfile
+        val maxSuperWoofs = if (currentUser.isPremium) PREMIUM_DAILY_SUPER_WOOF_LIMIT else FREE_DAILY_SUPER_WOOF_LIMIT
+        if (!isCurrentUserAdmin() && stateBefore.dailySuperWoofsUsed >= maxSuperWoofs) {
+            val msg = if (currentUser.isPremium) {
+                "Vous avez utilisé vos $PREMIUM_DAILY_SUPER_WOOF_LIMIT Coups de cœur du jour."
+            } else {
+                "Coup de cœur gratuit du jour déjà utilisé ($FREE_DAILY_SUPER_WOOF_LIMIT/jour). Passez à DogDate Premium pour en envoyer $PREMIUM_DAILY_SUPER_WOOF_LIMIT/jour !"
+            }
+            _uiState.update {
+                it.copy(
+                    isSubscriptionDialogOpen = !currentUser.isPremium,
+                    subscriptionDialogInitialTab = 0,
+                    subscriptionStatusNotice = msg
+                )
+            }
+            return
+        }
+        incrementDailyQuota(prefs, superWoofDelta = 1)
+
         val currentUserId = getEffectiveUserId()
-        val currentUser = _uiState.value.userProfile
         val currentUserName = currentUser.firstName.ifBlank { "Moi" }
         val myDogName = currentUser.dogName.ifBlank { "mon toutou" }
         val convId = FirestoreDogDatingRepository.canonicalConversationId(currentUserId, profile.id)
@@ -1912,6 +1974,7 @@ class DogDatingViewModel(
                 matches = updatedMatches
             )
         }
+        registerDiscoverySwipeAndMaybeShowSponsorAd(prefs)
 
         // Envoie réellement le Super Woof dans Firestore pour notifier le destinataire (jamais l'expéditeur !)
         viewModelScope.launch {
@@ -1948,6 +2011,21 @@ class DogDatingViewModel(
         customInstruction: String? = null,
         onGenerated: (String) -> Unit
     ) {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        refreshDailyQuotasFromPrefs(prefs)
+        val stateBefore = _uiState.value
+        if (!isCurrentUserAdmin() && !stateBefore.userProfile.isPremium && stateBefore.dailyAiIcebreakersUsed >= FREE_DAILY_AI_ICEBREAKER_LIMIT) {
+            _uiState.update {
+                it.copy(
+                    isSubscriptionDialogOpen = true,
+                    subscriptionDialogInitialTab = 0,
+                    subscriptionStatusNotice = "Limite quotidienne d'accroches IA atteinte ($FREE_DAILY_AI_ICEBREAKER_LIMIT/jour en gratuit). Passez à DogDate Premium pour une rédaction IA illimitée !"
+                )
+            }
+            return
+        }
+        incrementDailyQuota(prefs, aiDelta = 1)
+
         _uiState.update { it.copy(isGeneratingAiMessage = true) }
         viewModelScope.launch {
             val user = _uiState.value.userProfile
@@ -4335,6 +4413,18 @@ class DogDatingViewModel(
         if (!user.isProAccount) return
 
         val myUid = getEffectiveUserId()
+        val myActiveOffers = _uiState.value.petSittingOffers.count { it.providerId == myUid && it.isActive }
+        if (!isCurrentUserAdmin() && !user.isProSubscribed && myActiveOffers >= FREE_PRO_MAX_ACTIVE_OFFERS) {
+            _uiState.update {
+                it.copy(
+                    isSubscriptionDialogOpen = true,
+                    subscriptionDialogInitialTab = 1,
+                    subscriptionStatusNotice = "Votre compte Pro gratuit inclut $FREE_PRO_MAX_ACTIVE_OFFERS offre active. Passez à DogDate Pro Payant pour publier en illimité et apparaître en tête des résultats !"
+                )
+            }
+            return
+        }
+
         val effectiveBusiness = businessName.trim().ifBlank {
             user.proBusinessName.ifBlank { "${user.firstName.ifBlank { "Pro" }} Pet-Sitting" }
         }
@@ -4361,6 +4451,7 @@ class DogDatingViewModel(
             priceHomeSitting = priceHomeSitting.trim(),
             availableTimeSlots = availableTimeSlots,
             isActive = true,
+            isPriorityPro = user.isProSubscribed,
             createdAt = System.currentTimeMillis()
         )
 
@@ -4560,23 +4651,21 @@ class DogDatingViewModel(
      */
     fun updateUserLocation(latitude: Double, longitude: Double) {
         _uiState.update { state ->
-            val updatedProfiles = state.profiles.map { profile ->
-                val realDistance = LocationHelper.calculateDistanceKm(
-                    latitude,
-                    longitude,
-                    profile.human.latitude,
-                    profile.human.longitude
-                )
-                profile.copy(
-                    human = profile.human.copy(distanceKm = realDistance)
-                )
-            }
+            val updatedProfiles = applyUserGpsDistances(state.profiles, latitude, longitude)
+            val nextFiltered = DiscoveryFilterHelper.filterProfiles(
+                profiles = updatedProfiles,
+                criteria = state.filterCriteria,
+                userPreferences = state.userProfile,
+                currentUserId = state.firebaseUserId,
+                isIgnoredOrAdmin = ::isIgnoredOrAdminProfile
+            ).profiles
             state.copy(
                 userLatitude = latitude,
                 userLongitude = longitude,
                 isLocationPermissionGranted = true,
                 profiles = updatedProfiles,
-                userProfile = state.userProfile.copy(latitude = latitude, longitude = longitude)
+                userProfile = state.userProfile.copy(latitude = latitude, longitude = longitude),
+                currentIndex = DiscoveryFilterHelper.clampDeckIndex(state.currentIndex, nextFiltered.size)
             )
         }
         restartNearbyObservation()
@@ -4594,6 +4683,12 @@ class DogDatingViewModel(
         incomingSwipesJob = viewModelScope.launch {
             repo.observeIncomingSwipes(userId).collect { swipes ->
                 val ownIds = getAllOwnUserIds() + userId
+                val likedMeIds = swipes
+                    .filter { (fromUser, type) -> fromUser !in ownIds && type == "LIKE" }
+                    .map { it.first }
+                    .distinct()
+                _uiState.update { it.copy(incomingLikeUserIds = likedMeIds) }
+
                 var addedAny = false
                 for ((fromUser, type) in swipes) {
                     if (fromUser in ownIds) continue // Jamais d'auto-notification
@@ -5015,6 +5110,16 @@ class DogDatingViewModel(
     ) {
         val user = _uiState.value.userProfile
         if (!user.isProAccount) return
+        if (!isCurrentUserAdmin() && !user.isProSubscribed) {
+            _uiState.update {
+                it.copy(
+                    isSubscriptionDialogOpen = true,
+                    subscriptionDialogInitialTab = 1,
+                    subscriptionStatusNotice = "Les rapports de garde en direct sont réservés au Compte Pro Payant."
+                )
+            }
+            return
+        }
         val report = LiveSittingReport(
             sitterId = getEffectiveUserId(),
             sitterName = user.proBusinessName.ifBlank { user.firstName.ifBlank { "Pet-Sitter Pro" } },
@@ -5567,5 +5672,329 @@ class DogDatingViewModel(
             val res = geminiService.analyzeCalmingSignals(getApplication(), photoUri, notes)
             onResult(res)
         }
+    }
+
+    // ==========================================
+    // GOOGLE PLAY BILLING, QUOTAS & ABONNEMENTS
+    // ==========================================
+
+    private fun initPlayBilling(application: Application) {
+        try {
+            val manager = PlayBillingManager(application) { activeSkus, latestSku ->
+                applyPlayEntitlements(activeSkus, latestSku)
+            }
+            playBillingManager = manager
+            viewModelScope.launch {
+                manager.state.collect { billingUiState ->
+                    _uiState.update { it.copy(billingState = billingUiState) }
+                }
+            }
+            manager.startConnection()
+        } catch (e: Exception) {
+            android.util.Log.w("DogDatingViewModel", "PlayBillingManager init skipped: ${e.message}")
+        }
+    }
+
+    private fun applyPlayEntitlements(activeSkus: Set<String>, latestSku: String?) {
+        val hasPlayPremium = activeSkus.any { it in SubscriptionCatalog.PREMIUM_SKUS }
+        val hasPlayPro = activeSkus.any { it in SubscriptionCatalog.PRO_SKUS }
+        if (!hasPlayPremium && !hasPlayPro) return
+
+        val currentUser = _uiState.value.userProfile
+        if (isCurrentUserAdmin()) return
+
+        val nextPremium = currentUser.isPremium || hasPlayPremium
+        val nextProSubscribed = currentUser.isProSubscribed || hasPlayPro
+        val nextProAccount = currentUser.isProAccount || hasPlayPro
+        val nextProductId = latestSku ?: activeSkus.firstOrNull() ?: currentUser.subscriptionProductId
+
+        if (nextPremium == currentUser.isPremium &&
+            nextProSubscribed == currentUser.isProSubscribed &&
+            nextProAccount == currentUser.isProAccount &&
+            nextProductId == currentUser.subscriptionProductId
+        ) {
+            return
+        }
+
+        val updated = currentUser.copy(
+            isPremium = nextPremium,
+            isProSubscribed = nextProSubscribed,
+            isProAccount = nextProAccount,
+            subscriptionProductId = nextProductId
+        )
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        saveUserProfileToPrefs(prefs, updated)
+        _uiState.update {
+            it.copy(
+                userProfile = updated,
+                subscriptionStatusNotice = when {
+                    hasPlayPro -> "Compte Pro Payant activé ! Vos offres sont prioritaires."
+                    hasPlayPremium -> "DogDate Premium activé ! Profitez de tous vos avantages illimités."
+                    else -> it.subscriptionStatusNotice
+                }
+            )
+        }
+        val uid = getEffectiveUserId()
+        viewModelScope.launch {
+            if (nextProAccount != currentUser.isProAccount) {
+                repository?.updateProAccountStatus(uid, nextProAccount, updated.proBusinessName)
+            }
+            repository?.updateSubscriptionStatus(
+                userId = uid,
+                isPremium = nextPremium,
+                isProSubscribed = nextProSubscribed,
+                productId = nextProductId,
+                expiresAtMillis = updated.subscriptionExpiresAtMillis
+            )
+        }
+    }
+
+    fun refreshPlayBilling() {
+        playBillingManager?.startConnection()
+    }
+
+    fun launchSubscriptionPurchase(activity: android.app.Activity, productId: String) {
+        playBillingManager?.launchSubscriptionFlow(activity, productId)
+    }
+
+    fun restorePlayPurchases() {
+        playBillingManager?.queryActiveSubscriptions(userTriggered = true)
+    }
+
+    fun openSubscriptionDialog(initialTab: Int = 0, notice: String? = null) {
+        playBillingManager?.clearNotices()
+        _uiState.update {
+            it.copy(
+                isSubscriptionDialogOpen = true,
+                subscriptionDialogInitialTab = initialTab.coerceIn(0, 1),
+                subscriptionStatusNotice = notice
+            )
+        }
+    }
+
+    fun closeSubscriptionDialog() {
+        playBillingManager?.clearNotices()
+        _uiState.update {
+            it.copy(
+                isSubscriptionDialogOpen = false,
+                subscriptionStatusNotice = null
+            )
+        }
+    }
+
+    fun toggleUserPremiumAdmin(userId: String, isPremium: Boolean) {
+        if (!isCurrentUserAdmin()) return
+        if (userId == getEffectiveUserId()) return
+        val existingProfile = _uiState.value.profiles.find { it.id == userId }
+        val currentProSub = existingProfile?.human?.isProSubscribed ?: false
+        _uiState.update { state ->
+            state.copy(
+                profiles = state.profiles.map { p ->
+                    if (p.id == userId) p.copy(human = p.human.copy(isPremium = isPremium)) else p
+                }
+            )
+        }
+        viewModelScope.launch {
+            repository?.updateSubscriptionStatus(
+                userId = userId,
+                isPremium = isPremium,
+                isProSubscribed = currentProSub,
+                productId = if (isPremium) SubscriptionCatalog.SKU_PREMIUM_MONTHLY else ""
+            )
+        }
+    }
+
+    fun toggleUserProSubscribedAdmin(userId: String, isProSubscribed: Boolean) {
+        if (!isCurrentUserAdmin()) return
+        if (userId == getEffectiveUserId()) return
+        val existingProfile = _uiState.value.profiles.find { it.id == userId }
+        val currentPremium = existingProfile?.human?.isPremium ?: false
+        val businessName = existingProfile?.human?.proBusinessName ?: ""
+        _uiState.update { state ->
+            state.copy(
+                profiles = state.profiles.map { p ->
+                    if (p.id == userId) {
+                        p.copy(
+                            human = p.human.copy(
+                                isProSubscribed = isProSubscribed,
+                                isProAccount = p.human.isProAccount || isProSubscribed
+                            )
+                        )
+                    } else p
+                }
+            )
+        }
+        viewModelScope.launch {
+            if (isProSubscribed && existingProfile?.human?.isProAccount != true) {
+                repository?.updateProAccountStatus(userId, true, businessName)
+            }
+            repository?.updateSubscriptionStatus(
+                userId = userId,
+                isPremium = currentPremium,
+                isProSubscribed = isProSubscribed,
+                productId = if (isProSubscribed) SubscriptionCatalog.SKU_PRO_MONTHLY else ""
+            )
+        }
+    }
+
+    private fun currentQuotaDateKey(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    private fun refreshDailyQuotasFromPrefs(prefs: android.content.SharedPreferences) {
+        val today = currentQuotaDateKey()
+        val savedDate = prefs.getString("quota_date", null)
+        if (savedDate != today) {
+            prefs.edit()
+                .putString("quota_date", today)
+                .putInt("quota_likes_used", 0)
+                .putInt("quota_superwoofs_used", 0)
+                .putInt("quota_undo_used", 0)
+                .putInt("quota_ai_used", 0)
+                .apply()
+            _uiState.update {
+                it.copy(
+                    dailyLikesUsed = 0,
+                    dailySuperWoofsUsed = 0,
+                    dailyUndoUsed = 0,
+                    dailyAiIcebreakersUsed = 0
+                )
+            }
+        } else {
+            val likes = prefs.getInt("quota_likes_used", 0)
+            val superWoofs = prefs.getInt("quota_superwoofs_used", 0)
+            val undo = prefs.getInt("quota_undo_used", 0)
+            val ai = prefs.getInt("quota_ai_used", 0)
+            _uiState.update {
+                it.copy(
+                    dailyLikesUsed = likes,
+                    dailySuperWoofsUsed = superWoofs,
+                    dailyUndoUsed = undo,
+                    dailyAiIcebreakersUsed = ai
+                )
+            }
+        }
+    }
+
+    private fun incrementDailyQuota(
+        prefs: android.content.SharedPreferences,
+        likesDelta: Int = 0,
+        superWoofDelta: Int = 0,
+        undoDelta: Int = 0,
+        aiDelta: Int = 0
+    ) {
+        val state = _uiState.value
+        val nextLikes = state.dailyLikesUsed + likesDelta
+        val nextSuper = state.dailySuperWoofsUsed + superWoofDelta
+        val nextUndo = state.dailyUndoUsed + undoDelta
+        val nextAi = state.dailyAiIcebreakersUsed + aiDelta
+        prefs.edit()
+            .putString("quota_date", currentQuotaDateKey())
+            .putInt("quota_likes_used", nextLikes)
+            .putInt("quota_superwoofs_used", nextSuper)
+            .putInt("quota_undo_used", nextUndo)
+            .putInt("quota_ai_used", nextAi)
+            .apply()
+        _uiState.update {
+            it.copy(
+                dailyLikesUsed = nextLikes,
+                dailySuperWoofsUsed = nextSuper,
+                dailyUndoUsed = nextUndo,
+                dailyAiIcebreakersUsed = nextAi
+            )
+        }
+    }
+
+    private fun registerDiscoverySwipeAndMaybeShowSponsorAd(prefs: android.content.SharedPreferences) {
+        val currentState = _uiState.value
+        val nextTotal = currentState.totalSwipesCount + 1
+        prefs.edit().putInt("total_swipes_count", nextTotal).apply()
+
+        val shouldShow = DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(
+            newTotalSwipesCount = nextTotal,
+            isAdmin = isCurrentUserAdmin(),
+            isPremium = currentState.userProfile.isPremium
+        )
+        if (!shouldShow) {
+            _uiState.update { it.copy(totalSwipesCount = nextTotal) }
+            return
+        }
+
+        val selectedAd = SponsorAdSelector.selectAdForSwipe(currentState.sponsorAds, nextTotal)
+        _uiState.update {
+            it.copy(
+                totalSwipesCount = nextTotal,
+                activeSponsorAdModal = selectedAd,
+                isSponsorPartnerFallbackModalOpen = selectedAd == null
+            )
+        }
+        if (selectedAd != null) {
+            viewModelScope.launch {
+                repository?.incrementSponsorAdMetric(selectedAd.id, isClick = false)
+            }
+        }
+    }
+
+    fun dismissSponsorAdModal() {
+        _uiState.update {
+            it.copy(
+                activeSponsorAdModal = null,
+                isSponsorPartnerFallbackModalOpen = false
+            )
+        }
+    }
+
+    fun onSponsorAdCtaClicked(ad: SponsorAd) {
+        viewModelScope.launch {
+            repository?.incrementSponsorAdMetric(ad.id, isClick = true)
+        }
+    }
+
+    fun saveSponsorAdAdmin(
+        sponsorName: String,
+        title: String,
+        description: String,
+        category: String,
+        promoCode: String,
+        ctaLabel: String,
+        targetUrl: String
+    ) {
+        if (!isCurrentUserAdmin()) return
+        val ad = SponsorAd(
+            id = "sponsor_${System.currentTimeMillis()}",
+            sponsorName = sponsorName.trim(),
+            title = title.trim(),
+            description = description.trim(),
+            category = category.trim().ifBlank { "Partenaire Local" },
+            promoCode = promoCode.trim(),
+            ctaLabel = ctaLabel.trim().ifBlank { "Découvrir l'offre" },
+            targetUrl = targetUrl.trim(),
+            badgeText = "Publicité Sponsorisée",
+            isActive = true,
+            impressionsCount = 0L,
+            clicksCount = 0L,
+            createdAtMillis = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            repository?.saveSponsorAd(ad)
+        }
+    }
+
+    fun toggleSponsorAdActiveAdmin(adId: String, isActive: Boolean) {
+        if (!isCurrentUserAdmin()) return
+        viewModelScope.launch {
+            repository?.toggleSponsorAdActive(adId, isActive)
+        }
+    }
+
+    fun deleteSponsorAdAdmin(adId: String) {
+        if (!isCurrentUserAdmin()) return
+        viewModelScope.launch {
+            repository?.deleteSponsorAd(adId)
+        }
+    }
+
+    override fun onCleared() {
+        playBillingManager?.endConnection()
+        super.onCleared()
     }
 }

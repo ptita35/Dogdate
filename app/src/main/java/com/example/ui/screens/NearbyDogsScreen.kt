@@ -54,6 +54,7 @@ fun NearbyDogsScreen(
     onOpenDetails: (DatingProfile) -> Unit,
     onProposeWalk: (DatingProfile) -> Unit,
     onAddToFavorites: (DatingProfile) -> Unit,
+    fallbackProfiles: List<DatingProfile> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val displayLat = userLatitude ?: 48.1173
@@ -62,6 +63,7 @@ fun NearbyDogsScreen(
     var isLegendVisible by remember { mutableStateOf(false) }
     var focusFilter by remember { mutableStateOf("ALL") } // ALL, WITH_PET, NO_PET
     var sortByAffinity by remember { mutableStateOf(false) }
+    var showOutsideRadius by remember { mutableStateOf(false) }
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
 
     val displayedProfiles = remember(nearbyProfiles, focusFilter, sortByAffinity) {
@@ -76,6 +78,25 @@ fun NearbyDogsScreen(
             filtered.sortedBy { it.human.distanceKm }
         }
     }
+
+    val filteredFallbackProfiles = remember(fallbackProfiles, focusFilter, sortByAffinity) {
+        val filtered = when (focusFilter) {
+            "WITH_PET" -> fallbackProfiles.filter { it.human.hasPet }
+            "NO_PET" -> fallbackProfiles.filter { !it.human.hasPet }
+            else -> fallbackProfiles
+        }
+        if (sortByAffinity) {
+            filtered.sortedByDescending { it.compatibilityPercentage }
+        } else {
+            filtered.sortedBy { it.human.distanceKm }
+        }
+    }
+    val effectiveProfiles = if (displayedProfiles.isNotEmpty() || !showOutsideRadius) {
+        displayedProfiles
+    } else {
+        filteredFallbackProfiles
+    }
+    val isShowingOutsideRadiusBanner = displayedProfiles.isEmpty() && showOutsideRadius && effectiveProfiles.isNotEmpty()
 
     val aroundMeLabel = remember(currentRadiusKm, focusFilter, sortByAffinity) {
         val scope = when {
@@ -454,7 +475,11 @@ fun NearbyDogsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${displayedProfiles.size} profil(s) trouvé(s)",
+                text = if (isShowingOutsideRadiusBanner) {
+                    "${effectiveProfiles.size} profil(s) affichés (hors rayon ${currentRadiusKm.toInt()} km)"
+                } else {
+                    "${effectiveProfiles.size} profil(s) trouvé(s)"
+                },
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = DogCoralDark
@@ -468,8 +493,40 @@ fun NearbyDogsScreen(
             }
         }
 
+        if (isShowingOutsideRadiusBanner) {
+            Surface(
+                color = DogTealContainer.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "🌍 Profils les plus proches affichés hors rayon (${currentRadiusKm.toInt()} km)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DogTealDark,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { showOutsideRadius = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Masquer", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         // Liste des profils géolocalisés
-        if (displayedProfiles.isEmpty() && !isLoading) {
+        if (effectiveProfiles.isEmpty() && !isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -497,7 +554,7 @@ fun NearbyDogsScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Text(
-                        text = "Essayez d'élargir le rayon via le menu « Autour de moi » ou réinitialisez les filtres.",
+                        text = "Essayez d'élargir le rayon via le menu « Autour de moi » ou affichez les membres disponibles même au-delà.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -506,9 +563,20 @@ fun NearbyDogsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        if (filteredFallbackProfiles.isNotEmpty()) {
+                            Button(
+                                onClick = { showOutsideRadius = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("nearby_show_outside_radius_button")
+                            ) {
+                                Text("📍 Voir les ${filteredFallbackProfiles.size} profil(s) les plus proches (hors rayon)")
+                            }
+                        }
+                        FilledTonalButton(
                             onClick = { onRadiusChange((currentRadiusKm + 10.0).coerceAtMost(50.0)) },
-                            colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
@@ -534,7 +602,7 @@ fun NearbyDogsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(displayedProfiles, key = { it.id }) { profile ->
+                items(effectiveProfiles, key = { it.id }) { profile ->
                     NearbyDogCard(
                         profile = profile,
                         fontScale = fontScale,

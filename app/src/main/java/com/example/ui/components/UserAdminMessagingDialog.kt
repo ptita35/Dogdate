@@ -60,7 +60,8 @@ object UserAdminMessagingHelper {
         AdminTicketCategoryOption("BUG", "Bug technique", "🐛", "Signalement d'un bug sur DogDate"),
         AdminTicketCategoryOption("COMPTE_PRO", "Compte Pro / Certif", "💼", "Demande Compte Pro ou Certification"),
         AdminTicketCategoryOption("SIGNALEMENT", "Sécurité / Abus", "🚨", "Signalement sécurité à l'Administration"),
-        AdminTicketCategoryOption("SUGGESTION", "Idée / Amélioration", "💡", "Suggestion d'amélioration DogDate")
+        AdminTicketCategoryOption("SUGGESTION", "Idée / Amélioration", "💡", "Suggestion d'amélioration DogDate"),
+        AdminTicketCategoryOption("SPONSOR", "Partenariat / Sponsor", "🤝", "Demande de sponsoring sur DogDate")
     )
 
     fun statusDisplay(status: String, isProcessed: Boolean): Triple<String, Color, Color> {
@@ -79,6 +80,7 @@ object UserAdminMessagingHelper {
         "CERTIFICATION" -> "🛡️ Certification"
         "SIGNALEMENT" -> "🚨 Sécurité"
         "SUGGESTION" -> "💡 Suggestion"
+        "SPONSOR" -> "🤝 Sponsor"
         "BETA" -> "🧪 Bêta"
         else -> "💬 Support"
     }

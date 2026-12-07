@@ -625,4 +625,130 @@ class ExampleUnitTest {
     val subj = com.example.ui.components.ShelterFilterHelper.buildInquirySubject("Demande d'adoption", "Refuge SPA de Rennes", "Bounty")
     assertEquals("Demande d'adoption · Refuge SPA de Rennes (Bounty)", subj)
   }
+
+  @Test
+  fun `subscription catalog maps premium and pro SKUs and free tier limits consistently`() {
+    assertEquals(4, com.example.billing.SubscriptionCatalog.ALL_SUBSCRIPTION_SKUS.size)
+    assertTrue(com.example.billing.SubscriptionCatalog.SKU_PREMIUM_MONTHLY in com.example.billing.SubscriptionCatalog.PREMIUM_SKUS)
+    assertTrue(com.example.billing.SubscriptionCatalog.SKU_PREMIUM_YEARLY in com.example.billing.SubscriptionCatalog.PREMIUM_SKUS)
+    assertFalse(com.example.billing.SubscriptionCatalog.SKU_PRO_MONTHLY in com.example.billing.SubscriptionCatalog.PREMIUM_SKUS)
+
+    assertTrue(com.example.billing.SubscriptionCatalog.SKU_PRO_MONTHLY in com.example.billing.SubscriptionCatalog.PRO_SKUS)
+    assertTrue(com.example.billing.SubscriptionCatalog.SKU_PRO_YEARLY in com.example.billing.SubscriptionCatalog.PRO_SKUS)
+    assertFalse(com.example.billing.SubscriptionCatalog.SKU_PREMIUM_MONTHLY in com.example.billing.SubscriptionCatalog.PRO_SKUS)
+
+    assertEquals(15, com.example.ui.DogDatingViewModel.FREE_DAILY_LIKES_LIMIT)
+    assertEquals(1, com.example.ui.DogDatingViewModel.FREE_DAILY_SUPER_WOOF_LIMIT)
+    assertEquals(5, com.example.ui.DogDatingViewModel.PREMIUM_DAILY_SUPER_WOOF_LIMIT)
+    assertEquals(1, com.example.ui.DogDatingViewModel.FREE_PRO_MAX_ACTIVE_OFFERS)
+
+    val defaultUser = UserProfileData()
+    assertFalse(defaultUser.isPremium)
+    assertFalse(defaultUser.isProSubscribed)
+  }
+
+  @Test
+  fun `priority paid pro pet sitting offers sort ahead of newer standard pro offers`() {
+    val newerStandard = com.example.model.PetSittingOffer(
+      id = "offer_std",
+      providerId = "u1",
+      providerName = "Paul",
+      businessName = "Balades Rennes",
+      serviceType = PetSittingServiceType.PROMENADE_PRO,
+      title = "Promenade 45 min",
+      sector = "Thabor",
+      priceDisplay = "15 €",
+      isPriorityPro = false,
+      createdAt = 2_000_000L
+    )
+    val olderPriority = newerStandard.copy(
+      id = "offer_prio",
+      providerId = "u2",
+      businessName = "Elite Dog Care",
+      isPriorityPro = true,
+      createdAt = 1_000_000L
+    )
+
+    val sorted = listOf(newerStandard, olderPriority).sortedWith(
+      compareByDescending<com.example.model.PetSittingOffer> { it.isPriorityPro }
+        .thenByDescending { it.createdAt }
+    )
+    assertEquals(listOf("offer_prio", "offer_std"), sorted.map { it.id })
+  }
+
+  @Test
+  fun `discovery filter helper falls back to wider distance when default 50km radius yields zero matches`() {
+    val farProfile = com.example.model.DatingProfile(
+      id = "user_far_1",
+      human = com.example.model.HumanProfile(
+        id = "h_far_1",
+        name = "Camille",
+        gender = com.example.model.UserGender.FEMME,
+        datingIntent = com.example.model.DatingIntent.AMITIE,
+        age = 28,
+        profession = "Vétérinaire",
+        city = "Rennes",
+        distanceKm = 8200.0,
+        bio = "Passionnée d'animaux",
+        favoriteSpots = listOf("Parc du Thabor"),
+        walkHabits = "Matin et soir",
+        hasPet = false
+      ),
+      dog = com.example.model.DogProfile(
+        name = "Sans animal",
+        breed = com.example.model.DogBreed.GOLDEN_RETRIEVER,
+        ageYears = 0,
+        size = com.example.model.DogSize.PETIT,
+        energy = com.example.model.DogEnergy.CALME
+      ),
+      compatibilityPercentage = 85
+    )
+
+    val defaultResult = com.example.ui.DiscoveryFilterHelper.filterProfiles(
+      profiles = listOf(farProfile),
+      criteria = com.example.model.FilterCriteria(maxDistanceKm = 50f),
+      userPreferences = UserProfileData(isAccountCreated = false),
+      currentUserId = "me_123",
+      isIgnoredOrAdmin = { false }
+    )
+    assertTrue(defaultResult.usedDistanceFallback)
+    assertEquals(listOf("user_far_1"), defaultResult.profiles.map { it.id })
+
+    val strictResult = com.example.ui.DiscoveryFilterHelper.filterProfiles(
+      profiles = listOf(farProfile),
+      criteria = com.example.model.FilterCriteria(maxDistanceKm = 10f),
+      userPreferences = UserProfileData(isAccountCreated = false),
+      currentUserId = "me_123",
+      isIgnoredOrAdmin = { false }
+    )
+    assertFalse(strictResult.usedDistanceFallback)
+    assertTrue(strictResult.profiles.isEmpty())
+
+    assertEquals(0, com.example.ui.DiscoveryFilterHelper.clampDeckIndex(4, 0))
+    assertEquals(2, com.example.ui.DiscoveryFilterHelper.clampDeckIndex(5, 2))
+    assertEquals(1, com.example.ui.DiscoveryFilterHelper.clampDeckIndex(1, 3))
+  }
+
+  @Test
+  fun `sponsor ad triggers every 20 swipes for non-premium non-admin users and rotates active ads`() {
+    assertFalse(com.example.ui.DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(0, isAdmin = false, isPremium = false))
+    assertFalse(com.example.ui.DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(19, isAdmin = false, isPremium = false))
+    assertTrue(com.example.ui.DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(20, isAdmin = false, isPremium = false))
+    assertFalse(com.example.ui.DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(21, isAdmin = false, isPremium = false))
+    assertTrue(com.example.ui.DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(40, isAdmin = false, isPremium = false))
+    assertTrue(com.example.ui.DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(60, isAdmin = false, isPremium = false))
+
+    assertFalse(com.example.ui.DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(20, isAdmin = true, isPremium = false))
+    assertFalse(com.example.ui.DiscoveryFilterHelper.shouldShowSponsorAdForSwipeCount(20, isAdmin = false, isPremium = true))
+
+    val ad1 = com.example.model.SponsorAd(id = "ad_1", sponsorName = "Partner A", title = "Offre 1", isActive = true)
+    val adInactive = com.example.model.SponsorAd(id = "ad_2", sponsorName = "Partner B", title = "Offre 2", isActive = false)
+    val ad3 = com.example.model.SponsorAd(id = "ad_3", sponsorName = "Partner C", title = "Offre 3", isActive = true)
+
+    assertEquals("ad_1", com.example.ui.SponsorAdSelector.selectAdForSwipe(listOf(ad1, adInactive, ad3), 20)?.id)
+    assertEquals("ad_3", com.example.ui.SponsorAdSelector.selectAdForSwipe(listOf(ad1, adInactive, ad3), 40)?.id)
+    assertEquals("ad_1", com.example.ui.SponsorAdSelector.selectAdForSwipe(listOf(ad1, adInactive, ad3), 60)?.id)
+    assertNull(com.example.ui.SponsorAdSelector.selectAdForSwipe(listOf(adInactive), 20))
+    assertNull(com.example.ui.SponsorAdSelector.selectAdForSwipe(emptyList(), 20))
+  }
 }

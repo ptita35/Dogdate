@@ -128,7 +128,11 @@ class FirestoreDogDatingRepository(
                 "certificationPhotoUri" to (profile.certificationPhotoUri ?: ""),
                 "certificationText" to profile.certificationText,
                 "isAdmin" to isSupervisor,
+                "isPremium" to (if (isSupervisor) false else profile.isPremium),
                 "isProAccount" to effectiveIsPro,
+                "isProSubscribed" to (if (isSupervisor) false else profile.isProSubscribed),
+                "subscriptionProductId" to profile.subscriptionProductId,
+                "subscriptionExpiresAtMillis" to profile.subscriptionExpiresAtMillis,
                 "proBusinessName" to profile.proBusinessName,
                 "proSiretNumber" to profile.proSiretNumber,
                 "proHasAcaced" to profile.proHasAcaced,
@@ -169,7 +173,9 @@ class FirestoreDogDatingRepository(
                 val datingDoc = mapOf(
                     "id" to userId,
                     "isAdmin" to false,
+                    "isPremium" to profile.isPremium,
                     "isProAccount" to effectiveIsPro,
+                    "isProSubscribed" to profile.isProSubscribed,
                     "proBusinessName" to profile.proBusinessName,
                     "proSiretNumber" to profile.proSiretNumber,
                     "proHasAcaced" to profile.proHasAcaced,
@@ -382,7 +388,11 @@ class FirestoreDogDatingRepository(
                 certificationPhotoUri = data["certificationPhotoUri"] as? String,
                 certificationText = data["certificationText"] as? String ?: "",
                 isAdmin = data["isAdmin"] as? Boolean ?: false,
+                isPremium = data["isPremium"] as? Boolean ?: false,
                 isProAccount = data["isProAccount"] as? Boolean ?: false,
+                isProSubscribed = data["isProSubscribed"] as? Boolean ?: false,
+                subscriptionProductId = data["subscriptionProductId"] as? String ?: "",
+                subscriptionExpiresAtMillis = (data["subscriptionExpiresAtMillis"] as? Number)?.toLong() ?: 0L,
                 proBusinessName = data["proBusinessName"] as? String ?: "",
                 proSiretNumber = data["proSiretNumber"] as? String ?: "",
                 proHasAcaced = data["proHasAcaced"] as? Boolean ?: false,
@@ -907,7 +917,9 @@ class FirestoreDogDatingRepository(
             val certificationText = doc.getString("certificationText") ?: ""
             val email = doc.getString("email") ?: ""
             val isAdmin = doc.getBoolean("isAdmin") ?: email.equals("servicesp12345@gmail.com", ignoreCase = true)
+            val isPremium = doc.getBoolean("isPremium") ?: false
             val isProAccount = doc.getBoolean("isProAccount") ?: false
+            val isProSubscribed = doc.getBoolean("isProSubscribed") ?: false
             val proBusinessName = doc.getString("proBusinessName") ?: ""
             val hasPetVal = doc.getBoolean("hasPet") ?: (dogName.isNotBlank() || rawDogs.isNotEmpty())
             val petPrefStr = doc.getString("petPartnerPreference") ?: PetPartnerPreference.WITH_PET_OR_LOVES_ANIMALS.name
@@ -940,7 +952,9 @@ class FirestoreDogDatingRepository(
                     certificationText = certificationText,
                     email = email,
                     isAdmin = isAdmin,
+                    isPremium = isPremium,
                     isProAccount = isProAccount,
+                    isProSubscribed = isProSubscribed,
                     proBusinessName = proBusinessName,
                     proSiretNumber = doc.getString("proSiretNumber") ?: "",
                     proHasAcaced = doc.getBoolean("proHasAcaced") ?: false,
@@ -1728,6 +1742,37 @@ class FirestoreDogDatingRepository(
         }
     }
 
+    suspend fun updateSubscriptionStatus(
+        userId: String,
+        isPremium: Boolean,
+        isProSubscribed: Boolean,
+        productId: String,
+        expiresAtMillis: Long = 0L
+    ): Boolean {
+        return try {
+            val updates = mapOf(
+                "isPremium" to isPremium,
+                "isProSubscribed" to isProSubscribed,
+                "subscriptionProductId" to productId,
+                "subscriptionExpiresAtMillis" to expiresAtMillis,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("users").document(userId).set(updates, SetOptions.merge()).await()
+            try {
+                val publicUpdates = mapOf(
+                    "isPremium" to isPremium,
+                    "isProSubscribed" to isProSubscribed,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                db.collection("dating_profiles").document(userId).set(publicUpdates, SetOptions.merge()).await()
+            } catch (_: Exception) {}
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Error updating subscription status", e)
+            false
+        }
+    }
+
     suspend fun savePetSittingOffer(offer: PetSittingOffer): Result<Unit> {
         return try {
             val data = mapOf(
@@ -1750,6 +1795,7 @@ class FirestoreDogDatingRepository(
                 "priceHomeSitting" to offer.priceHomeSitting,
                 "availableTimeSlots" to offer.availableTimeSlots,
                 "isActive" to offer.isActive,
+                "isPriorityPro" to offer.isPriorityPro,
                 "createdAt" to offer.createdAt
             )
             db.collection("pet_sitting_offers").document(offer.id).set(data, SetOptions.merge()).await()
@@ -1818,6 +1864,7 @@ class FirestoreDogDatingRepository(
                         priceHomeSitting = data["priceHomeSitting"] as? String ?: "",
                         availableTimeSlots = slots,
                         isActive = data["isActive"] as? Boolean ?: true,
+                        isPriorityPro = data["isPriorityPro"] as? Boolean ?: false,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                 } ?: emptyList()
@@ -2856,6 +2903,126 @@ class FirestoreDogDatingRepository(
                 trySend(map)
             }
         awaitClose { listener.remove() }
+    }
+
+    // =========================================================================
+    // CAMPAGNES SPONSORS (PUBLICITÉS SPONSORISÉES TOUS LES 20 SWIPES)
+    // =========================================================================
+
+    fun observeSponsorAds(): Flow<List<SponsorAd>> = callbackFlow {
+        val listener = db.collection("sponsor_ads")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Error observing sponsor_ads", error)
+                    return@addSnapshotListener
+                }
+                val ads = snapshot?.documents?.mapNotNull { doc ->
+                    try {
+                        val name = doc.getString("sponsorName") ?: return@mapNotNull null
+                        val title = doc.getString("title") ?: ""
+                        if (name.isBlank() || title.isBlank()) return@mapNotNull null
+                        SponsorAd(
+                            id = doc.getString("id")?.takeIf { it.isNotBlank() } ?: doc.id,
+                            sponsorName = name,
+                            title = title,
+                            description = doc.getString("description") ?: "",
+                            category = doc.getString("category") ?: "Partenaire Local",
+                            promoCode = doc.getString("promoCode") ?: "",
+                            ctaLabel = doc.getString("ctaLabel") ?: "Découvrir l'offre",
+                            targetUrl = doc.getString("targetUrl") ?: "",
+                            badgeText = doc.getString("badgeText") ?: "Publicité Sponsorisée",
+                            isActive = doc.getBoolean("isActive") ?: true,
+                            impressionsCount = (doc.get("impressionsCount") as? Number)?.toLong() ?: 0L,
+                            clicksCount = (doc.get("clicksCount") as? Number)?.toLong() ?: 0L,
+                            createdAtMillis = (doc.get("createdAtMillis") as? Number)?.toLong() ?: 0L
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Error parsing sponsor_ad ${doc.id}", e)
+                        null
+                    }
+                }?.sortedByDescending { it.createdAtMillis } ?: emptyList()
+                trySend(ads)
+            }
+        awaitClose { listener.remove() }
+    }
+
+    suspend fun saveSponsorAd(ad: SponsorAd): Result<Unit> {
+        return try {
+            if (!com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(auth.currentUser)) {
+                return Result.failure(SecurityException("Réservé au Superviseur"))
+            }
+            val safeId = ad.id.trim().replace(Regex("[^A-Za-z0-9_\\-]"), "_").ifBlank {
+                "sponsor_${System.currentTimeMillis()}"
+            }
+            val payload = mapOf(
+                "id" to safeId,
+                "sponsorName" to ad.sponsorName.trim().take(120),
+                "title" to ad.title.trim().take(180),
+                "description" to ad.description.trim().take(1200),
+                "category" to ad.category.trim().take(80),
+                "promoCode" to ad.promoCode.trim().take(40),
+                "ctaLabel" to ad.ctaLabel.trim().ifBlank { "Découvrir l'offre" }.take(60),
+                "targetUrl" to ad.targetUrl.trim().take(400),
+                "badgeText" to ad.badgeText.trim().ifBlank { "Publicité Sponsorisée" }.take(60),
+                "isActive" to ad.isActive,
+                "impressionsCount" to ad.impressionsCount,
+                "clicksCount" to ad.clicksCount,
+                "createdAtMillis" to ad.createdAtMillis,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("sponsor_ads").document(safeId).set(payload, SetOptions.merge()).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "Error saving sponsor ad", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleSponsorAdActive(adId: String, isActive: Boolean): Result<Unit> {
+        return try {
+            if (!com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(auth.currentUser)) {
+                return Result.failure(SecurityException("Réservé au Superviseur"))
+            }
+            db.collection("sponsor_ads").document(adId).update(
+                mapOf(
+                    "isActive" to isActive,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "Error toggling sponsor ad $adId", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteSponsorAd(adId: String): Result<Unit> {
+        return try {
+            if (!com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(auth.currentUser)) {
+                return Result.failure(SecurityException("Réservé au Superviseur"))
+            }
+            db.collection("sponsor_ads").document(adId).delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "Error deleting sponsor ad $adId", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun incrementSponsorAdMetric(adId: String, isClick: Boolean) {
+        if (auth.currentUser == null || adId.isBlank()) return
+        try {
+            val field = if (isClick) "clicksCount" else "impressionsCount"
+            db.collection("sponsor_ads").document(adId)
+                .update(field, FieldValue.increment(1L))
+                .await()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "Ignoring sponsor metric increment error for $adId: ${e.message}")
+        }
     }
 
     private fun formatTimestamp(timestamp: Timestamp?): String {

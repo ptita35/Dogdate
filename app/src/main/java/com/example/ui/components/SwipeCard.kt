@@ -349,7 +349,24 @@ fun SwipeCard(
                     ) {
                         Text("💼", fontSize = 11.sp)
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text("Pro", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(if (profile.human.isProSubscribed) "Pro+" else "Pro", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (profile.human.isPremium) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFF59E0B),
+                    contentColor = Color.White
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("✨", fontSize = 11.sp)
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text("Premium", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

@@ -197,6 +197,27 @@
         "bannedAt": { "type": "integer" }
       },
       "required": ["idHash", "type", "reason", "bannedAt"]
+    },
+    "SponsorAd": {
+      "title": "SponsorAd",
+      "description": "Supervisor-managed sponsor campaign displayed every 20 swipes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sponsorName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "promoCode": { "type": "string" },
+        "ctaLabel": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "badgeText": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "impressionsCount": { "type": "integer" },
+        "clicksCount": { "type": "integer" },
+        "createdAtMillis": { "type": "integer" }
+      },
+      "required": ["id", "sponsorName", "title", "isActive"]
     }
   },
   "firestore": {
@@ -235,6 +256,10 @@
     "/banned_identifiers/{idHash}": {
       "schema": { "$ref": "#/entities/BannedIdentifier" },
       "description": "Hashed email/phone ban registry checked at login"
+    },
+    "/sponsor_ads/{adId}": {
+      "schema": { "$ref": "#/entities/SponsorAd" },
+      "description": "Active sponsor campaigns shown every 20 swipes"
     }
   }
 }

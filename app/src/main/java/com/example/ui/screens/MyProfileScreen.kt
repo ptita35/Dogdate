@@ -137,6 +137,7 @@ fun MyProfileScreen(
     onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
     appExperienceMode: AppExperienceMode = AppExperienceMode.BASIC,
     onSetExperienceMode: (AppExperienceMode) -> Unit = {},
+    onOpenSubscription: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -620,6 +621,60 @@ fun MyProfileScreen(
             // VUE MODE SIMPLIFIÉ (ESSENTIEL & LISIBLE)
             // ==========================================
             Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (userProfile.isPremium || userProfile.isProSubscribed) {
+                        DogAmberLight.copy(alpha = 0.25f)
+                    } else {
+                        DogCoralLight.copy(alpha = 0.25f)
+                    }
+                ),
+                border = BorderStroke(1.dp, if (userProfile.isPremium || userProfile.isProSubscribed) DogAmberDark else DogCoralPrimary.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("simplified_subscription_card")
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = when {
+                            userProfile.isProSubscribed && userProfile.isPremium -> "✨ Premium & ⭐ Pro Payant actifs"
+                            userProfile.isProSubscribed -> "⭐ Compte Pro Payant actif"
+                            userProfile.isPremium -> "✨ DogDate Premium actif"
+                            else -> "✨ DogDate Premium & Compte Pro"
+                        },
+                        fontWeight = FontWeight.Black,
+                        fontSize = 14.sp
+                    )
+                    Text(
+                        text = if (userProfile.isPremium || userProfile.isProSubscribed) {
+                            "Vos avantages Google Play sont activés sur votre compte."
+                        } else {
+                            "Likes illimités, voir qui vous a liké, accroches IA illimitées ou mise en avant Pro."
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = { onOpenSubscription(if (userProfile.isProAccount) 1 else 0) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (userProfile.isProAccount) Color(0xFF0F766E) else DogCoralPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("simplified_open_subscription_btn")
+                    ) {
+                        Text(
+                            text = if (userProfile.isPremium || userProfile.isProSubscribed) "Gérer mon abonnement" else "Découvrir les offres ✨",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -925,6 +980,82 @@ fun MyProfileScreen(
 
         // Sections de configuration perso et pro masquées pour le Superviseur
         if (!isSupervisor && selectedProfileTab == ProfileSectionTab.PROFIL_DUO) {
+        // Carte statut Premium / Abonnement Google Play
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (userProfile.isPremium || userProfile.isProSubscribed) {
+                    DogAmberLight.copy(alpha = 0.25f)
+                } else {
+                    DogCoralLight.copy(alpha = 0.28f)
+                }
+            ),
+            border = BorderStroke(
+                1.dp,
+                if (userProfile.isPremium || userProfile.isProSubscribed) DogAmberDark else DogCoralPrimary.copy(alpha = 0.45f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("profile_subscription_banner_card")
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when {
+                            userProfile.isPremium && userProfile.isProSubscribed -> "✨ Premium & ⭐ Pro+ actifs"
+                            userProfile.isPremium -> "✨ DogDate Premium actif"
+                            userProfile.isProSubscribed -> "⭐ Compte Pro Payant actif"
+                            else -> "✨ DogDate Premium"
+                        },
+                        fontWeight = FontWeight.Black,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (userProfile.isPremium || userProfile.isProSubscribed) Color(0xFFF59E0B) else DogCoralPrimary
+                    ) {
+                        Text(
+                            text = if (userProfile.isPremium || userProfile.isProSubscribed) "ACTIF" else "DÈS 49,99€/AN",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = if (userProfile.isPremium) {
+                        "Likes illimités, annulations illimitées, voir qui vous a liké, 5 Super Coups de Cœur/jour et accroches IA illimitées."
+                    } else {
+                        "Débloquez les likes illimités, voyez qui vous a liké et rédigez des accroches IA sans limite."
+                    },
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 15.sp
+                )
+                Button(
+                    onClick = { onOpenSubscription(if (userProfile.isProAccount && !userProfile.isProSubscribed) 1 else 0) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("profile_open_subscription_btn")
+                ) {
+                    Text(
+                        text = if (userProfile.isPremium || userProfile.isProSubscribed) "Gérer mes abonnements Google Play" else "Passer Premium / Pro Payant ✨",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
         // ==========================================
         // 0. TABLEAU DE BORD BALADE : MINUTEUR & FLASH WALK
         // ==========================================
@@ -1695,6 +1826,40 @@ fun MyProfileScreen(
                         Icon(Icons.Default.EventNote, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Ouvrir mon Carnet de RDV 📅", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    if (userProfile.isProSubscribed) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF59E0B).copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "⭐ Abonnement Compte Pro Payant actif : offres illimitées, badge prioritaire et rapports en direct activés.",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF92400E),
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { onOpenSubscription(1) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("profile_upgrade_pro_paid_btn")
+                        ) {
+                            Text(
+                                text = "⭐ Passer Compte Pro Payant (Offres illimitées & priorité)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB45309)
+                            )
+                        }
                     }
                 }
             }

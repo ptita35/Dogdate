@@ -273,7 +273,9 @@ data class HumanProfile(
     val personPhotoUri: String? = null,
     val email: String = "",
     val isAdmin: Boolean = false,
+    val isPremium: Boolean = false,
     val isProAccount: Boolean = false,
+    val isProSubscribed: Boolean = false,
     val proBusinessName: String = "",
     val proSiretNumber: String = "",
     val proHasAcaced: Boolean = false,
@@ -1192,8 +1194,17 @@ data class PetSittingOffer(
     val priceHomeSitting: String = "",
     val availableTimeSlots: List<String> = emptyList(),
     val isActive: Boolean = true,
+    val isPriorityPro: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
+
+enum class SubscriptionPlan(val label: String, val badgeText: String) {
+    FREE("Gratuit", ""),
+    PREMIUM_MONTHLY("DogDate Premium (Mensuel)", "✨ Premium"),
+    PREMIUM_YEARLY("DogDate Premium (Annuel)", "✨ Premium"),
+    PRO_MONTHLY("DogDate Pro (Mensuel)", "⭐ Pro Prioritaire"),
+    PRO_YEARLY("DogDate Pro (Annuel)", "⭐ Pro Prioritaire")
+}
 
 // ==========================================
 // 7. MÉTÉO CANINO-SENSIBLE & COUSSINETS
@@ -1304,3 +1315,18 @@ object SurveillanceWindowHelper {
     }
 }
 
+data class SponsorAd(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val sponsorName: String = "",
+    val title: String = "",
+    val description: String = "",
+    val category: String = "Partenaire Local",
+    val promoCode: String = "",
+    val ctaLabel: String = "Découvrir l'offre",
+    val targetUrl: String = "",
+    val badgeText: String = "Publicité Sponsorisée",
+    val isActive: Boolean = true,
+    val impressionsCount: Long = 0L,
+    val clicksCount: Long = 0L,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)

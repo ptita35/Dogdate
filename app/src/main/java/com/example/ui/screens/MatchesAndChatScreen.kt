@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,6 +84,13 @@ fun MatchesAndChatScreen(
     onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
     onReportAndMonitorUser: (DatingProfile) -> Unit = {},
     onArchiveOrDeleteConversation: (MatchItem) -> Unit = {},
+    allProfiles: List<DatingProfile> = emptyList(),
+    incomingLikeUserIds: List<String> = emptyList(),
+    isPremium: Boolean = false,
+    dailyAiRemaining: Int = 3,
+    onOpenSubscription: (Int) -> Unit = {},
+    onOpenProfileDetails: (DatingProfile) -> Unit = {},
+    onLikeBack: (DatingProfile) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (activeChat != null) {
@@ -107,6 +115,8 @@ fun MatchesAndChatScreen(
             onSendWouldYouRather = onSendWouldYouRather,
             onOpenAdminSupportCenter = onOpenAdminSupportCenter,
             onReportAndMonitorUser = { onReportAndMonitorUser(activeChat.profile) },
+            isPremium = isPremium,
+            dailyAiRemaining = dailyAiRemaining,
             modifier = modifier
         )
     } else {
@@ -121,6 +131,12 @@ fun MatchesAndChatScreen(
             onSendFavoriteNow = onSendFavoriteNow,
             onOpenAdminSupportCenter = onOpenAdminSupportCenter,
             onArchiveOrDeleteConversation = onArchiveOrDeleteConversation,
+            allProfiles = allProfiles,
+            incomingLikeUserIds = incomingLikeUserIds,
+            isPremium = isPremium,
+            onOpenSubscription = onOpenSubscription,
+            onOpenProfileDetails = onOpenProfileDetails,
+            onLikeBack = onLikeBack,
             modifier = modifier
         )
     }
@@ -152,6 +168,12 @@ private fun MatchesListView(
     onSendFavoriteNow: (FavoriteProfileItem) -> Unit,
     onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
     onArchiveOrDeleteConversation: (MatchItem) -> Unit = {},
+    allProfiles: List<DatingProfile> = emptyList(),
+    incomingLikeUserIds: List<String> = emptyList(),
+    isPremium: Boolean = false,
+    onOpenSubscription: (Int) -> Unit = {},
+    onOpenProfileDetails: (DatingProfile) -> Unit = {},
+    onLikeBack: (DatingProfile) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedSection by remember(isProAccount) { mutableStateOf(0) } // 0: Messagerie, 1: Matchs, 2: Favoris secrets
@@ -731,38 +753,184 @@ private fun MatchesListView(
 
             1 -> {
                 // ==========================================
-                // 2. ONGLET MATCHS (Liste complète des profils matchés)
+                // 2. ONGLET MATCHS (Qui m'a liké + Liste complète des profils matchés)
                 // ==========================================
-                if (filteredRegularMatches.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("🐾", fontSize = 48.sp)
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "Aucun match pour l'instant",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Continuez à swiper des toutous dans l'onglet 'Découvrir' pour démarrer des conversations et organiser des balades !",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
+                val matchedIds = remember(matches) { matches.map { it.profile.id }.toSet() }
+                val pendingLikerIds = remember(incomingLikeUserIds, matchedIds) {
+                    incomingLikeUserIds.filter { it !in matchedIds }
+                }
+                val likerProfiles = remember(pendingLikerIds, allProfiles) {
+                    pendingLikerIds.mapNotNull { id -> allProfiles.find { it.id == id } }
+                }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (pendingLikerIds.isNotEmpty() || !isPremium) {
+                        item(key = "who_liked_me_card") {
+                            Card(
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isPremium) DogAmberLight.copy(alpha = 0.25f) else DogCoralLight.copy(alpha = 0.35f)
+                                ),
+                                border = BorderStroke(1.dp, if (isPremium) DogAmberDark.copy(alpha = 0.45f) else DogCoralPrimary.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("who_liked_me_card")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "💘 Qui m'a liké (${pendingLikerIds.size})",
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 14.sp,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isPremium) Color(0xFFF59E0B) else DogCoralPrimary
+                                        ) {
+                                            Text(
+                                                text = if (isPremium) "✨ PREMIUM" else "🔒 PREMIUM",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    if (pendingLikerIds.isEmpty()) {
+                                        Text(
+                                            text = if (isPremium) {
+                                                "Aucun nouveau like en attente pour le moment. Vos prochains likes apparaîtront ici dès qu'un membre vous aime !"
+                                            } else {
+                                                "Passez à DogDate Premium pour découvrir instantanément qui vous a liké, sans limite de likes ni d'annulations."
+                                            },
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            lineHeight = 16.sp
+                                        )
+                                    } else if (!isPremium) {
+                                        Text(
+                                            text = "${pendingLikerIds.size} personne(s) attendent votre réponse ! Passez à DogDate Premium pour voir leurs profils immédiatement.",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            lineHeight = 16.sp
+                                        )
+                                    } else if (likerProfiles.isEmpty()) {
+                                        Text(
+                                            text = "${pendingLikerIds.size} like(s) reçu(s). Chargement des profils en cours…",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            items(likerProfiles, key = { "liker_${it.id}" }) { liker ->
+                                                Surface(
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    color = MaterialTheme.colorScheme.surface,
+                                                    border = BorderStroke(1.dp, DogAmberDark.copy(alpha = 0.3f)),
+                                                    modifier = Modifier
+                                                        .width(132.dp)
+                                                        .clickable { onOpenProfileDetails(liker) }
+                                                        .testTag("liker_card_${liker.id}")
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier.padding(10.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(52.dp)
+                                                                .clip(CircleShape)
+                                                                .background(DogCoralLight),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text(if (liker.human.hasPet) liker.dog.breed.emoji else "💚", fontSize = 24.sp)
+                                                        }
+                                                        Text(
+                                                            text = "${liker.human.name}, ${liker.human.age}",
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 12.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = liker.human.city,
+                                                            fontSize = 10.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Button(
+                                                            onClick = { onLikeBack(liker) },
+                                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                            shape = RoundedCornerShape(10.dp),
+                                                            colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .heightIn(min = 36.dp)
+                                                        ) {
+                                                            Text("❤️ Matcher", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (!isPremium) {
+                                        Button(
+                                            onClick = { onOpenSubscription(0) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("unlock_who_liked_me_btn")
+                                        ) {
+                                            Text("✨ Débloquer avec DogDate Premium", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
+
+                    if (filteredRegularMatches.isEmpty()) {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("🐾", fontSize = 48.sp)
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "Aucun match pour l'instant",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Continuez à swiper dans l'onglet 'Découvrir' pour démarrer des conversations et organiser des balades !",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
                         // Quick Carousel at top of Matchs tab
                         item {
                             Column(modifier = Modifier.padding(vertical = 4.dp)) {
@@ -1071,6 +1239,8 @@ private fun ChatDetailView(
     onSendWouldYouRather: (WouldYouRatherQuestion, String) -> Unit = { _, _ -> },
     onOpenAdminSupportCenter: (initialTab: Int, initialCategory: String) -> Unit = { _, _ -> },
     onReportAndMonitorUser: () -> Unit = {},
+    isPremium: Boolean = false,
+    dailyAiRemaining: Int = 3,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -1530,7 +1700,12 @@ private fun ChatDetailView(
                 AssistChip(
                     onClick = { isAiAssistantOpen = true },
                     label = {
-                        Text("✨ Rédiger avec l'IA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralDark)
+                        Text(
+                            text = if (isPremium) "✨ Rédiger avec l'IA" else "✨ Rédiger avec l'IA ($dailyAiRemaining rest.)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DogCoralDark
+                        )
                     },
                     leadingIcon = {
                         Icon(

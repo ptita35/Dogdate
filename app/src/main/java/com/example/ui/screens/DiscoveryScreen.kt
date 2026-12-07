@@ -89,6 +89,12 @@ fun DiscoveryScreen(
     onUndoSwipe: () -> Unit = {},
     appExperienceMode: AppExperienceMode = AppExperienceMode.BASIC,
     onSetExperienceMode: (AppExperienceMode) -> Unit = {},
+    isPremium: Boolean = false,
+    incomingLikesCount: Int = 0,
+    dailyLikesRemaining: Int? = null,
+    dailySuperWoofsRemaining: Int = 1,
+    onOpenSubscription: (Int) -> Unit = {},
+    isDistanceFallbackActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val activeLogo = remember(selectedLogoId) {
@@ -162,6 +168,50 @@ fun DiscoveryScreen(
                         },
                         modifier = Modifier.testTag("discovery_legend_button")
                     )
+                }
+
+                if (!isSupervisor) {
+                    item(key = "pill_subscription") {
+                        AssistChip(
+                            onClick = { onOpenSubscription(0) },
+                            label = {
+                                val text = when {
+                                    isPremium -> "✨ Premium • $dailySuperWoofsRemaining⭐"
+                                    dailyLikesRemaining != null -> "✨ Premium ($dailyLikesRemaining likes rest.)"
+                                    else -> "✨ Passer Premium"
+                                }
+                                Text(
+                                    text = text,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isPremium) Color(0xFFB45309) else DogCoralDark
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = if (isPremium) DogAmberLight.copy(alpha = 0.7f) else DogCoralLight.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier.testTag("discovery_premium_chip")
+                        )
+                    }
+                    if (incomingLikesCount > 0) {
+                        item(key = "pill_incoming_likes") {
+                            AssistChip(
+                                onClick = { onOpenSubscription(0) },
+                                label = {
+                                    Text(
+                                        text = if (isPremium) "💘 $incomingLikesCount like(s) reçu(s)" else "💘 $incomingLikesCount like(s) • Voir",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DogCoralDark
+                                    )
+                                },
+                                colors = AssistChipDefaults.assistChipColors(
+                                    containerColor = DogCoralLight.copy(alpha = 0.65f)
+                                ),
+                                modifier = Modifier.testTag("discovery_incoming_likes_chip")
+                            )
+                        }
+                    }
                 }
 
                 if (isSimplified) {
@@ -275,6 +325,26 @@ fun DiscoveryScreen(
                     }
                 }
 
+                if (isDistanceFallbackActive) {
+                    item(key = "pill_distance_fallback") {
+                        AssistChip(
+                            onClick = onOpenFilters,
+                            label = {
+                                Text(
+                                    text = "🌍 Secteur élargi (> ${filterCriteria.maxDistanceKm.toInt()} km)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DogTealDark
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = DogTealContainer.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier.testTag("discovery_distance_fallback_chip")
+                        )
+                    }
+                }
+
                 if (filterCriteria.activeFilterCount > 0) {
                     item(key = "pill_filters") {
                         Surface(
@@ -373,6 +443,7 @@ fun DiscoveryScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -390,7 +461,11 @@ fun DiscoveryScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = if (filterCriteria.activeFilterCount > 0) "Aucun profil ne correspond à vos filtres" else "Aucun nouveau profil pour le moment",
+                            text = when {
+                                filterCriteria.activeFilterCount > 0 -> "Aucun profil ne correspond à vos filtres"
+                                allProfiles.isNotEmpty() -> "Vous avez parcouru les ${allProfiles.size} profil(s) disponibles !"
+                                else -> "Aucun nouveau profil pour le moment"
+                            },
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -400,10 +475,13 @@ fun DiscoveryScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = if (filterCriteria.activeFilterCount > 0) {
-                                "Élargissez vos critères (distance, âge ou compatibilité animale) pour rencontrer d'autres passionné(e)s près de chez vous."
-                            } else {
-                                "Complétez votre profil pour rencontrer d'autres personnes qui partagent l'amour des chiens et des animaux dans votre secteur !"
+                            text = when {
+                                filterCriteria.activeFilterCount > 0 ->
+                                    "Élargissez vos critères (distance, âge ou compatibilité animale) pour rencontrer d'autres passionné(e)s près de chez vous."
+                                allProfiles.isNotEmpty() ->
+                                    "Revenez au début pour revoir les profils du secteur ou ajustez vos filtres."
+                                else ->
+                                    "Complétez votre profil pour rencontrer d'autres personnes qui partagent l'amour des chiens et des animaux dans votre secteur !"
                             },
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -412,20 +490,22 @@ fun DiscoveryScreen(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Button(
-                            onClick = onOpenAccount,
-                            colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("empty_open_account_button")
-                        ) {
-                            Icon(imageVector = Icons.Default.Person, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Créer ou Configurer mon Profil", fontWeight = FontWeight.Bold)
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        if (filterCriteria.activeFilterCount > 0) {
+                        if (filterCriteria.activeFilterCount == 0 && allProfiles.isNotEmpty()) {
+                            Button(
+                                onClick = onResetDeck,
+                                colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("empty_reset_deck_button")
+                            ) {
+                                Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("🔄 Revoir les profils (${allProfiles.size})", fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        } else if (filterCriteria.activeFilterCount > 0) {
                             Button(
                                 onClick = onResetFilters,
                                 colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
@@ -438,21 +518,6 @@ fun DiscoveryScreen(
                                 Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Réinitialiser les filtres (${filterCriteria.activeFilterCount})", fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                        } else if (allProfiles.isNotEmpty()) {
-                            Button(
-                                onClick = onResetDeck,
-                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("empty_reset_deck_button")
-                            ) {
-                                Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Revoir les profils du secteur", fontWeight = FontWeight.Bold)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                         }
@@ -468,6 +533,21 @@ fun DiscoveryScreen(
                             Icon(imageVector = Icons.Outlined.FilterAlt, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Modifier les filtres")
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedButton(
+                            onClick = onOpenAccount,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("empty_open_account_button")
+                        ) {
+                            Icon(imageVector = Icons.Default.Person, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Créer ou Configurer mon Profil", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

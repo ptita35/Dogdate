@@ -464,6 +464,24 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // 9. CAMPAGNES PUBLICITAIRES SPONSORS (/sponsor_ads/{adId})
+    // =========================================================================
+    match /sponsor_ads/{adId} {
+      allow get, list: if isSignedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['impressionsCount', 'clicksCount'])
+        && incoming().get('impressionsCount', 0) is int
+        && incoming().get('clicksCount', 0) is int
+        && incoming().get('impressionsCount', 0) >= existing().get('impressionsCount', 0)
+        && incoming().get('impressionsCount', 0) <= existing().get('impressionsCount', 0) + 1
+        && incoming().get('clicksCount', 0) >= existing().get('clicksCount', 0)
+        && incoming().get('clicksCount', 0) <= existing().get('clicksCount', 0) + 1
+      );
+    }
+
+    // =========================================================================
     // REFUS PAR DÉFAUT POUR TOUT CHEMIN NON EXPLICITEMENT AUTORISÉ
     // =========================================================================
     match /{document=**} {

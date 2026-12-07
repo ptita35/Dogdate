@@ -94,7 +94,10 @@ fun CenterMenuFullScreenDialog(
     onOpenLogoSelection: () -> Unit,
     onToggleDarkMode: () -> Unit,
     onOpenTutorial: () -> Unit,
-    onOpenAdminDashboard: () -> Unit
+    onOpenAdminDashboard: () -> Unit,
+    isPremium: Boolean = false,
+    isProSubscribed: Boolean = false,
+    onOpenSubscription: (Int) -> Unit = {}
 ) {
     val activeLogo = remember(selectedLogoId) {
         AppLogoCatalog.LOGO_OPTIONS.find { it.id == selectedLogoId } ?: AppLogoCatalog.LOGO_OPTIONS.first()
@@ -114,7 +117,9 @@ fun CenterMenuFullScreenDialog(
         isProAccount,
         isSupervisor,
         unreadMatchCount,
-        activeFilterCount
+        activeFilterCount,
+        isPremium,
+        isProSubscribed
     ) {
         buildList {
             if (!isProAccount) {
@@ -221,6 +226,29 @@ fun CenterMenuFullScreenDialog(
                     }
                 )
             )
+            if (!isSupervisor) {
+                add(
+                    CenterMenuGridAction(
+                        id = "subscription_plans",
+                        emoji = "✨",
+                        title = when {
+                            isPremium && isProSubscribed -> "Premium & Pro+"
+                            isProSubscribed -> "Compte Pro Payant"
+                            isPremium -> "DogDate Premium"
+                            isProAccount -> "Passer Pro Payant"
+                            else -> "Premium & Pro"
+                        },
+                        subtitle = if (isPremium || isProSubscribed) "Abonnement actif" else "Likes illimités & Pro+",
+                        accentColor = Color(0xFFF59E0B),
+                        badgeText = if (isPremium || isProSubscribed) "ACTIF" else null,
+                        searchKeywords = "premium pro abonnement payant google play likes illimités",
+                        onClick = {
+                            onDismiss()
+                            onOpenSubscription(if (isProAccount && !isProSubscribed) 1 else 0)
+                        }
+                    )
+                )
+            }
             if (isSupervisor) {
                 add(
                     CenterMenuGridAction(

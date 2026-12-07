@@ -249,4 +249,38 @@ describe('DogDate Rennes - Zero-Trust Firestore Security Rules', () => {
     await assertSucceeds(getDoc(doc(dbA, 'banned_identifiers', sampleHash)));
     await assertFails(getDocs(collection(dbA, 'banned_identifiers')));
   });
+
+  test('8. Campagnes sponsors (/sponsor_ads) : création admin uniquement, métriques +1 sécurisées', async () => {
+    const anonDb = getDb(null);
+    const dbA = getDb({ uid: 'user_a', token: { email: 'alice@example.com', email_verified: true } });
+    const realAdminDb = getDb({
+      uid: 'admin_1',
+      token: { email: 'servicesp12345@gmail.com', email_verified: true }
+    });
+
+    await assertFails(getDocs(collection(anonDb, 'sponsor_ads')));
+    await assertFails(setDoc(doc(dbA, 'sponsor_ads', 'ad_1'), {
+      id: 'ad_1',
+      sponsorName: 'Faux Sponsor',
+      title: 'Test',
+      isActive: true,
+      impressionsCount: 0,
+      clicksCount: 0
+    }));
+
+    await assertSucceeds(setDoc(doc(realAdminDb, 'sponsor_ads', 'ad_1'), {
+      id: 'ad_1',
+      sponsorName: 'Clinique Vétérinaire Rennes',
+      title: 'Bilan bien-être printemps',
+      isActive: true,
+      impressionsCount: 0,
+      clicksCount: 0
+    }));
+
+    await assertSucceeds(getDocs(collection(dbA, 'sponsor_ads')));
+    await assertSucceeds(updateDoc(doc(dbA, 'sponsor_ads', 'ad_1'), { impressionsCount: 1 }));
+    await assertFails(updateDoc(doc(dbA, 'sponsor_ads', 'ad_1'), { impressionsCount: 50 }));
+    await assertFails(updateDoc(doc(dbA, 'sponsor_ads', 'ad_1'), { title: 'Piraté' }));
+    await assertFails(deleteDoc(doc(dbA, 'sponsor_ads', 'ad_1')));
+  });
 });

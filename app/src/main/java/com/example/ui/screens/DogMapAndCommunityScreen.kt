@@ -190,6 +190,7 @@ fun DogMapAndCommunityScreen(
     onSubmitVerifiedProReview: (appointmentId: String, proId: String, stars: Int, comment: String) -> Unit = { _, _, _, _ -> },
     selectedTab: CommunityTab = CommunityTab.MAP,
     onSelectTab: (CommunityTab) -> Unit = {},
+    onOpenSubscription: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -414,6 +415,7 @@ fun DogMapAndCommunityScreen(
                         } else "",
                         currentUserId = currentUserId,
                         isProAccount = userProfile.isProAccount,
+                        isProSubscribed = userProfile.isProSubscribed,
                         isSupervisor = userProfile.isAdmin && com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(),
                         proBusinessName = userProfile.proBusinessName,
                         onOpenCreatePetSittingOffer = { initialSvc ->
@@ -437,6 +439,7 @@ fun DogMapAndCommunityScreen(
                         onBookPetSitting = onBookPetSitting,
                         onSubmitVerifiedProReview = onSubmitVerifiedProReview,
                         onActivateProAccount = onActivateProAccount,
+                        onOpenProSubscription = { onOpenSubscription(1) },
                         onOpenCreateRequest = { initialHelp ->
                             sittingHelpInitialType = initialHelp
                             isCreateSittingHelpOpen = true
@@ -4798,6 +4801,7 @@ private fun ServicesAndCommunityHelpContent(
     defaultDogBreed: String = "",
     currentUserId: String,
     isProAccount: Boolean,
+    isProSubscribed: Boolean = false,
     isSupervisor: Boolean = false,
     proBusinessName: String,
     onOpenCreatePetSittingOffer: (PetSittingServiceType) -> Unit,
@@ -4810,6 +4814,7 @@ private fun ServicesAndCommunityHelpContent(
     onBookPetSitting: (PetSittingOffer, String, String, String, String, String, Boolean, Boolean) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onSubmitVerifiedProReview: (appointmentId: String, proId: String, stars: Int, comment: String) -> Unit = { _, _, _, _ -> },
     onActivateProAccount: () -> Unit,
+    onOpenProSubscription: () -> Unit = {},
     onOpenCreateRequest: (DogHelpType) -> Unit,
     onMarkFulfilled: (String) -> Unit,
     onDeleteRequest: (String) -> Unit
@@ -4830,7 +4835,10 @@ private fun ServicesAndCommunityHelpContent(
             val canSee = offer.isActive || offer.providerId == currentUserId
             val matchesFilter = petSitFilter == null || offer.serviceType == petSitFilter
             canSee && matchesFilter
-        }
+        }.sortedWith(
+            compareByDescending<PetSittingOffer> { it.isPriorityPro }
+                .thenByDescending { it.createdAt }
+        )
     }
 
     val mergedRequests = remember(sittingRequests, coWalkRequests) {
@@ -5048,6 +5056,24 @@ private fun ServicesAndCommunityHelpContent(
                             ) {
                                 Text("📋 Envoyer un rapport de garde en direct", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F766E))
                             }
+                            if (!isProSubscribed) {
+                                OutlinedButton(
+                                    onClick = onOpenProSubscription,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("community_upgrade_pro_paid_btn")
+                                ) {
+                                    Text(
+                                        text = "⭐ Passer Pro Payant (Offres illimitées & priorité)",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFB45309)
+                                    )
+                                }
+                            }
                         } else if (!isSupervisor) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -5233,6 +5259,20 @@ private fun ServicesAndCommunityHelpContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (offer.isPriorityPro) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = Color(0xFFF59E0B)
+                                        ) {
+                                            Text(
+                                                text = "⭐ PRO PRIORITAIRE",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFF1E293B),
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = Color(0xFF0F766E)

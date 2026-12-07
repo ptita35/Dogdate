@@ -73,8 +73,13 @@ import com.example.ui.components.DogDateBottomNavigationBar
 import com.example.ui.components.CenterMenuFullScreenDialog
 import com.example.ui.components.FirstUsePersonalizationDialog
 import com.example.ui.components.WelcomeAppRecapDialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.components.MenuLayoutPickerDialog
 import com.example.ui.components.MenuLayoutStyle
+import com.example.ui.components.SponsorAdInterstitialDialog
+import com.example.ui.components.SubscriptionPlansDialog
 import com.example.ui.screens.CommunityTab
 import com.example.ui.screens.DiscoveryScreen
 import com.example.ui.screens.DogMapAndCommunityScreen
@@ -265,6 +270,19 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPlayBilling()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     // Demande les autorisations système (Notifications puis Localisation) uniquement après création du compte ET fermeture du tutoriel
     LaunchedEffect(
         uiState.shouldRequestPermissionsAfterRegistration,
@@ -399,7 +417,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onOpenLogoSelection = { viewModel.openLogoSelection() },
                         onToggleDarkMode = { viewModel.toggleDarkMode() },
                         onOpenBetaFeedback = { isBetaFeedbackOpen = true },
-                        onOpenTutorial = { viewModel.openTutorial() }
+                        onOpenTutorial = { viewModel.openTutorial() },
+                        isPremium = uiState.userProfile.isPremium,
+                        isProSubscribed = uiState.userProfile.isProSubscribed,
+                        onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) }
                     )
                 }
             },
@@ -466,7 +487,8 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onEditProProfile = { viewModel.openCreateAccountDialog() },
                         onOpenTutorial = { viewModel.openTutorial() },
                         onOpenBetaFeedback = { isBetaFeedbackOpen = true },
-                        onToggleBlockedSlot = { slotKey -> viewModel.toggleProBlockedSlot(slotKey) }
+                        onToggleBlockedSlot = { slotKey -> viewModel.toggleProBlockedSlot(slotKey) },
+                        onOpenProSubscription = { viewModel.openSubscriptionDialog(1) }
                     )
                 }
 
@@ -511,11 +533,35 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         canUndoSwipe = uiState.swipeHistory.isNotEmpty(),
                         onUndoSwipe = { viewModel.undoLastSwipe() },
                         appExperienceMode = uiState.appExperienceMode,
-                        onSetExperienceMode = { viewModel.setAppExperienceMode(it) }
+                        onSetExperienceMode = { viewModel.setAppExperienceMode(it) },
+                        isPremium = uiState.userProfile.isPremium,
+                        incomingLikesCount = uiState.incomingLikeUserIds.count { uid ->
+                            uiState.matches.none { it.profile.id == uid }
+                        },
+                        dailyLikesRemaining = if (uiState.userProfile.isPremium || isSupervisor) null else {
+                            (DogDatingViewModel.FREE_DAILY_LIKES_LIMIT - uiState.dailyLikesUsed).coerceAtLeast(0)
+                        },
+                        dailySuperWoofsRemaining = (
+                            (if (uiState.userProfile.isPremium) DogDatingViewModel.PREMIUM_DAILY_SUPER_WOOF_LIMIT else DogDatingViewModel.FREE_DAILY_SUPER_WOOF_LIMIT) -
+                                uiState.dailySuperWoofsUsed
+                            ).coerceAtLeast(0),
+                        onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) },
+                        isDistanceFallbackActive = viewModel.filteredDiscoveryResult.usedDistanceFallback
                     )
                 }
 
                 MainNavTab.NEARBY -> {
+                    val ownIds = viewModel.getAllOwnUserIds()
+                    val fallbackNearbyProfiles = remember(uiState.profiles, ownIds) {
+                        uiState.profiles
+                            .filter { profile ->
+                                profile.id !in ownIds &&
+                                    !profile.human.isAdmin &&
+                                    !profile.human.isProAccount &&
+                                    !profile.human.isIncognitoPaused
+                            }
+                            .sortedBy { it.human.distanceKm }
+                    }
                     NearbyDogsScreen(
                         nearbyProfiles = uiState.nearbyProfiles,
                         isLoading = uiState.isNearbyLoading,
@@ -531,7 +577,8 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onLikeProfile = { profile -> viewModel.onSwipeRight(profile) },
                         onOpenDetails = { profile -> viewModel.openProfileDetails(profile) },
                         onProposeWalk = { profile -> viewModel.openWalkInviteModal(profile) },
-                        onAddToFavorites = { profile -> viewModel.openFavoriteDialog(profile) }
+                        onAddToFavorites = { profile -> viewModel.openFavoriteDialog(profile) },
+                        fallbackProfiles = fallbackNearbyProfiles
                     )
                 }
 
@@ -678,7 +725,8 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                             viewModel.submitVerifiedProReview(apptId, proId, stars, comment)
                         },
                         selectedTab = selectedCommunityTab,
-                        onSelectTab = { selectedCommunityTab = it }
+                        onSelectTab = { selectedCommunityTab = it },
+                        onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) }
                     )
                 }
 
@@ -725,7 +773,14 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         },
                         onArchiveOrDeleteConversation = { match ->
                             viewModel.archiveOrDeleteConversation(match)
-                        }
+                        },
+                        allProfiles = uiState.profiles,
+                        incomingLikeUserIds = uiState.incomingLikeUserIds,
+                        isPremium = uiState.userProfile.isPremium || isSupervisor,
+                        dailyAiRemaining = (DogDatingViewModel.FREE_DAILY_AI_ICEBREAKER_LIMIT - uiState.dailyAiIcebreakersUsed).coerceAtLeast(0),
+                        onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) },
+                        onOpenProfileDetails = { profile -> viewModel.openProfileDetails(profile) },
+                        onLikeBack = { profile -> viewModel.onSwipeRight(profile) }
                     )
                 }
 
@@ -790,7 +845,8 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                             adminMessagingState = initialTab to initialCategory
                         },
                         appExperienceMode = uiState.appExperienceMode,
-                        onSetExperienceMode = { viewModel.setAppExperienceMode(it) }
+                        onSetExperienceMode = { viewModel.setAppExperienceMode(it) },
+                        onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) }
                     )
                 }
             }
@@ -983,6 +1039,18 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             onSuggestAiSupportReply = { item, hint -> viewModel.suggestAdminSupportReply(item, hint) },
             onSuggestAiPrivateMessage = { name, dog, city, hint -> viewModel.suggestAdminPrivateMessage(name, dog, city, hint) },
             onSuggestAiAnnouncement = { hint -> viewModel.suggestAdminAnnouncement(hint) },
+            onToggleUserPremium = { userId, isPrem -> viewModel.toggleUserPremiumAdmin(userId, isPrem) },
+            onToggleUserProSubscribed = { userId, isProSub -> viewModel.toggleUserProSubscribedAdmin(userId, isProSub) },
+            sponsorAds = uiState.sponsorAds,
+            onSaveSponsorAd = { sponsorName, title, desc, category, promoCode, ctaLabel, targetUrl ->
+                viewModel.saveSponsorAdAdmin(sponsorName, title, desc, category, promoCode, ctaLabel, targetUrl)
+            },
+            onToggleSponsorAdActive = { adId, isActive ->
+                viewModel.toggleSponsorAdActiveAdmin(adId, isActive)
+            },
+            onDeleteSponsorAd = { adId ->
+                viewModel.deleteSponsorAdAdmin(adId)
+            },
             onDismiss = { viewModel.closeAdminDialog() }
         )
     }
@@ -1340,7 +1408,51 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             onOpenLogoSelection = { viewModel.openLogoSelection() },
             onToggleDarkMode = { viewModel.toggleDarkMode() },
             onOpenTutorial = { viewModel.openTutorial() },
-            onOpenAdminDashboard = { viewModel.openAdminDialog() }
+            onOpenAdminDashboard = { viewModel.openAdminDialog() },
+            isPremium = uiState.userProfile.isPremium,
+            isProSubscribed = uiState.userProfile.isProSubscribed,
+            onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) }
+        )
+    }
+
+    // Modal 29: Abonnements DogDate Premium & Compte Pro Payant (Google Play Billing)
+    if (uiState.isSubscriptionDialogOpen && !isSupervisor) {
+        SubscriptionPlansDialog(
+            initialTab = uiState.subscriptionDialogInitialTab,
+            userProfile = uiState.userProfile,
+            billingState = uiState.billingState,
+            statusNotice = uiState.subscriptionStatusNotice,
+            dailyLikesUsed = uiState.dailyLikesUsed,
+            dailyLikesLimit = DogDatingViewModel.FREE_DAILY_LIKES_LIMIT,
+            dailySuperWoofsUsed = uiState.dailySuperWoofsUsed,
+            dailySuperWoofsLimit = if (uiState.userProfile.isPremium) {
+                DogDatingViewModel.PREMIUM_DAILY_SUPER_WOOF_LIMIT
+            } else {
+                DogDatingViewModel.FREE_DAILY_SUPER_WOOF_LIMIT
+            },
+            incomingLikesCount = uiState.incomingLikeUserIds.count { uid ->
+                uiState.matches.none { it.profile.id == uid }
+            },
+            onPurchaseSku = { sku ->
+                val activity = context as? android.app.Activity
+                if (activity != null) {
+                    viewModel.launchSubscriptionPurchase(activity, sku)
+                }
+            },
+            onRestorePurchases = { viewModel.restorePlayPurchases() },
+            onDismiss = { viewModel.closeSubscriptionDialog() }
+        )
+    }
+
+    // Modal 30: Publicité Sponsorisée (tous les 20 swipes pour les utilisateurs non Premium)
+    if ((uiState.activeSponsorAdModal != null || uiState.isSponsorPartnerFallbackModalOpen) && !isSupervisor) {
+        SponsorAdInterstitialDialog(
+            sponsorAd = uiState.activeSponsorAdModal,
+            totalSwipesCount = uiState.totalSwipesCount,
+            onDismiss = { viewModel.dismissSponsorAdModal() },
+            onSponsorCtaClick = { ad -> viewModel.onSponsorAdCtaClicked(ad) },
+            onOpenPremium = { viewModel.openSubscriptionDialog(0) },
+            onBecomeSponsorClick = { adminMessagingState = 0 to "SPONSOR" }
         )
     }
     }

@@ -70,6 +70,7 @@ fun ProWorkspaceScreen(
     onOpenTutorial: () -> Unit = {},
     onOpenBetaFeedback: () -> Unit = {},
     onToggleBlockedSlot: (String) -> Unit = {},
+    onOpenProSubscription: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -226,6 +227,10 @@ fun ProWorkspaceScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                ProBadgePill(
+                                    if (userProfile.isProSubscribed) "⭐ PRO PAYANT ACTIF"
+                                    else "💼 Pro Gratuit (${myOffers.count { it.isActive }}/1 offre)"
+                                )
                                 if (userProfile.proHasAcaced) {
                                     ProBadgePill("🎓 ACACED Vérifié")
                                 }
@@ -240,6 +245,39 @@ fun ProWorkspaceScreen(
                                 }
                                 if (userProfile.proExperienceYears.isNotBlank()) {
                                     ProBadgePill("⭐ ${userProfile.proExperienceYears} d'exp.")
+                                }
+                            }
+
+                            if (!userProfile.isProSubscribed) {
+                                Surface(
+                                    onClick = onOpenProSubscription,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFFF59E0B),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pro_workspace_upgrade_btn")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "⭐ Passer Pro Payant : offres illimitées & mise en avant",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF1E293B),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "Voir →",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color(0xFF1E293B)
+                                        )
+                                    }
                                 }
                             }
 

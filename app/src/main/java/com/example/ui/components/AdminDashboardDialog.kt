@@ -45,11 +45,13 @@ import com.example.model.DatingProfile
 import com.example.model.DogWalkCheckIn
 import com.example.model.LostDogAlert
 import com.example.model.ModerationReport
+import com.example.model.SponsorAd
 import com.example.model.SurveillanceActivityEntry
 import com.example.model.SurveillanceWindowHelper
 import com.example.ui.theme.DogAmberDark
 import com.example.ui.theme.DogAmberLight
 import com.example.ui.theme.DogCoralPrimary
+import com.example.ui.theme.DogTealContainer
 import com.example.ui.theme.DogTealDark
 import com.example.ui.theme.DogTealSecondary
 import com.example.ui.theme.PassRed
@@ -67,6 +69,7 @@ enum class AdminTab(val label: String, val emoji: String) {
     CERTIFICATIONS("Certifs", "🛡️"),
     USERS("Membres", "👥"),
     ANNOUNCEMENTS("Diffusion", "📢"),
+    SPONSORS("Sponsors", "🏷️"),
     REPORTS("Modération", "🚨"),
     PARK_CHECKINS("En Balade", "🌳")
 }
@@ -98,6 +101,12 @@ fun AdminDashboardDialog(
     onSuggestAiSupportReply: (suspend (AdminInboxItem, String) -> Result<String>)? = null,
     onSuggestAiPrivateMessage: (suspend (recipientName: String, dogName: String, city: String, topicHint: String) -> Result<Pair<String, String>>)? = null,
     onSuggestAiAnnouncement: (suspend (topicHint: String) -> Result<Pair<String, String>>)? = null,
+    onToggleUserPremium: (userId: String, isPremium: Boolean) -> Unit = { _, _ -> },
+    onToggleUserProSubscribed: (userId: String, isProSubscribed: Boolean) -> Unit = { _, _ -> },
+    sponsorAds: List<SponsorAd> = emptyList(),
+    onSaveSponsorAd: (sponsorName: String, title: String, description: String, category: String, promoCode: String, ctaLabel: String, targetUrl: String) -> Unit = { _, _, _, _, _, _, _ -> },
+    onToggleSponsorAdActive: (adId: String, isActive: Boolean) -> Unit = { _, _ -> },
+    onDeleteSponsorAd: (adId: String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -344,6 +353,7 @@ fun AdminDashboardDialog(
                         val badgeNum = when (tab) {
                             AdminTab.INBOX -> unprocessedTicketsCount
                             AdminTab.CERTIFICATIONS -> pendingCertifsCount
+                            AdminTab.SPONSORS -> sponsorAds.count { it.isActive }
                             AdminTab.REPORTS -> openAlertsCount
                             AdminTab.PARK_CHECKINS -> liveCheckIns.size
                             else -> 0
@@ -814,7 +824,22 @@ fun AdminDashboardDialog(
                                                                     color = Color(0xFF0F766E)
                                                                 ) {
                                                                     Text(
-                                                                        text = "PRO",
+                                                                        text = if (profile.human.isProSubscribed) "PRO+" else "PRO",
+                                                                        fontSize = 9.sp,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        color = Color.White,
+                                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                                    )
+                                                                }
+                                                            }
+                                                            if (profile.human.isPremium) {
+                                                                Spacer(modifier = Modifier.width(4.dp))
+                                                                Surface(
+                                                                    shape = RoundedCornerShape(6.dp),
+                                                                    color = Color(0xFFF59E0B)
+                                                                ) {
+                                                                    Text(
+                                                                        text = "PREMIUM",
                                                                         fontSize = 9.sp,
                                                                         fontWeight = FontWeight.Bold,
                                                                         color = Color.White,
@@ -900,6 +925,50 @@ fun AdminDashboardDialog(
                                                         fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = Color(0xFF0F766E)
+                                                    )
+                                                }
+
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val nextPremium = !profile.human.isPremium
+                                                        onToggleUserPremium(profile.id, nextPremium)
+                                                        Toast.makeText(
+                                                            context,
+                                                            if (nextPremium) "Premium activé pour ${profile.human.name}" else "Premium retiré pour ${profile.human.name}",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (profile.human.isPremium) "Retirer Premium" else "+ Premium ✨",
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color(0xFFD97706)
+                                                    )
+                                                }
+
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val nextProSub = !profile.human.isProSubscribed
+                                                        onToggleUserProSubscribed(profile.id, nextProSub)
+                                                        Toast.makeText(
+                                                            context,
+                                                            if (nextProSub) "Pro Payant activé pour ${profile.human.name}" else "Pro Payant retiré pour ${profile.human.name}",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (profile.human.isProSubscribed) "Retirer Pro+" else "+ Pro+ ⭐",
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color(0xFFB45309)
                                                     )
                                                 }
 
@@ -1497,6 +1566,319 @@ fun AdminDashboardDialog(
                     }
 
                     // ==========================================
+                    // 4bis. CAMPAGNES SPONSORS (TOUS LES 20 SWIPES)
+                    // ==========================================
+                    AdminTab.SPONSORS -> {
+                        var sponsorNameInput by remember { mutableStateOf("") }
+                        var sponsorTitleInput by remember { mutableStateOf("") }
+                        var sponsorDescriptionInput by remember { mutableStateOf("") }
+                        var sponsorCategoryInput by remember { mutableStateOf("Animalerie / Nutrition") }
+                        var sponsorPromoCodeInput by remember { mutableStateOf("") }
+                        var sponsorCtaLabelInput by remember { mutableStateOf("Découvrir l'offre") }
+                        var sponsorTargetUrlInput by remember { mutableStateOf("") }
+
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            item {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = DogTealContainer.copy(alpha = 0.55f),
+                                    border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.35f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("🏷️", fontSize = 22.sp)
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Publicités Sponsors (tous les 20 swipes)",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                color = DogTealDark
+                                            )
+                                            Text(
+                                                text = "Publiez ici vos vrais partenaires (animaleries, vétérinaires, éducateurs). Les comptes Premium ne voient aucune publicité.",
+                                                fontSize = 11.sp,
+                                                lineHeight = 15.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            item {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "➕ Nouvelle campagne sponsorisée",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                        OutlinedTextField(
+                                            value = sponsorNameInput,
+                                            onValueChange = { sponsorNameInput = it },
+                                            label = { Text("Nom du partenaire / sponsor *") },
+                                            singleLine = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("admin_sponsor_name_input")
+                                        )
+                                        OutlinedTextField(
+                                            value = sponsorTitleInput,
+                                            onValueChange = { sponsorTitleInput = it },
+                                            label = { Text("Titre de l'offre *") },
+                                            singleLine = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("admin_sponsor_title_input")
+                                        )
+                                        OutlinedTextField(
+                                            value = sponsorDescriptionInput,
+                                            onValueChange = { sponsorDescriptionInput = it },
+                                            label = { Text("Description de la campagne") },
+                                            minLines = 2,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("admin_sponsor_desc_input")
+                                        )
+                                        OutlinedTextField(
+                                            value = sponsorCategoryInput,
+                                            onValueChange = { sponsorCategoryInput = it },
+                                            label = { Text("Catégorie (ex: Vétérinaire, Éducateur)") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        OutlinedTextField(
+                                            value = sponsorPromoCodeInput,
+                                            onValueChange = { sponsorPromoCodeInput = it },
+                                            label = { Text("Code promo (optionnel)") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        OutlinedTextField(
+                                            value = sponsorCtaLabelInput,
+                                            onValueChange = { sponsorCtaLabelInput = it },
+                                            label = { Text("Libellé du bouton d'action") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        OutlinedTextField(
+                                            value = sponsorTargetUrlInput,
+                                            onValueChange = { sponsorTargetUrlInput = it },
+                                            label = { Text("Lien HTTPS du sponsor (optionnel)") },
+                                            placeholder = { Text("https://...") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Button(
+                                            onClick = {
+                                                if (sponsorNameInput.isBlank() || sponsorTitleInput.isBlank()) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Indiquez le nom du sponsor et le titre de l'offre",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } else {
+                                                    onSaveSponsorAd(
+                                                        sponsorNameInput,
+                                                        sponsorTitleInput,
+                                                        sponsorDescriptionInput,
+                                                        sponsorCategoryInput,
+                                                        sponsorPromoCodeInput,
+                                                        sponsorCtaLabelInput,
+                                                        sponsorTargetUrlInput
+                                                    )
+                                                    sponsorNameInput = ""
+                                                    sponsorTitleInput = ""
+                                                    sponsorDescriptionInput = ""
+                                                    sponsorPromoCodeInput = ""
+                                                    sponsorTargetUrlInput = ""
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Campagne sponsorisée publiée ✅",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("admin_save_sponsor_button")
+                                        ) {
+                                            Icon(Icons.Default.Campaign, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Publier l'annonce sponsorisée", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+
+                            item {
+                                Text(
+                                    text = "📋 CAMPAGNES ENREGISTRÉES (${sponsorAds.size})",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            if (sponsorAds.isEmpty()) {
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "Aucune campagne sponsorisée externe publiée. Tous les 20 swipes, DogDate affiche l'encart « Devenir sponsor officiel DogDate / Passer Premium » sans aucune marque fictive.",
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(14.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                items(sponsorAds, key = { it.id }) { ad ->
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (ad.isActive) DogTealSecondary.copy(alpha = 0.45f)
+                                            else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("admin_sponsor_card_${ad.id}")
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = ad.sponsorName.ifBlank { "Partenaire" },
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 14.sp
+                                                    )
+                                                    Text(
+                                                        text = ad.title,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 12.5.sp,
+                                                        color = DogTealDark
+                                                    )
+                                                }
+                                                Switch(
+                                                    checked = ad.isActive,
+                                                    onCheckedChange = { nextActive ->
+                                                        onToggleSponsorAdActive(ad.id, nextActive)
+                                                    },
+                                                    modifier = Modifier.testTag("admin_sponsor_switch_${ad.id}")
+                                                )
+                                            }
+                                            if (ad.description.isNotBlank()) {
+                                                Text(
+                                                    text = ad.description,
+                                                    fontSize = 12.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = DogTealContainer
+                                                ) {
+                                                    Text(
+                                                        text = "👁️ ${ad.impressionsCount} vues",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = DogTealDark,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = DogAmberLight
+                                                ) {
+                                                    Text(
+                                                        text = "👆 ${ad.clicksCount} clics",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = DogAmberDark,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                                if (ad.promoCode.isNotBlank()) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                                    ) {
+                                                        Text(
+                                                            text = "🎟️ ${ad.promoCode}",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.End
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        onDeleteSponsorAd(ad.id)
+                                                        Toast.makeText(context, "Campagne supprimée", Toast.LENGTH_SHORT).show()
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("admin_delete_sponsor_${ad.id}")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Delete,
+                                                        contentDescription = "Supprimer la campagne",
+                                                        tint = PassRed,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Supprimer", fontSize = 11.5.sp, color = PassRed, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ==========================================
                     // 5. SIGNALEMENTS, MODÉRATION & ALERTES SOS
                     // ==========================================
                     AdminTab.REPORTS -> {
@@ -2015,6 +2397,8 @@ fun AdminDashboardDialog(
             isRunningAudit = auditingUserId == freshProfile.id,
             onDismiss = { inspectingProfile = null },
             onTogglePro = { nextPro -> onToggleUserProStatus(freshProfile.id, nextPro) },
+            onTogglePremium = { nextPremium -> onToggleUserPremium(freshProfile.id, nextPremium) },
+            onToggleProSubscribed = { nextProSub -> onToggleUserProSubscribed(freshProfile.id, nextProSub) },
             onToggleCertif = { grant ->
                 if (grant) onApproveCertification(freshProfile.id) else onRejectCertification(freshProfile.id)
             },

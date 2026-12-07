@@ -225,6 +225,8 @@ fun AdminMemberInspectorDialog(
     isRunningAudit: Boolean = false,
     onDismiss: () -> Unit,
     onTogglePro: (Boolean) -> Unit,
+    onTogglePremium: (Boolean) -> Unit = {},
+    onToggleProSubscribed: (Boolean) -> Unit = {},
     onToggleCertif: (Boolean) -> Unit,
     onRequestSurveillance: () -> Unit,
     onClearSurveillance: () -> Unit,
@@ -313,6 +315,20 @@ fun AdminMemberInspectorDialog(
                                 label = "💼 Compte Pro (${profile.human.proBusinessName.ifBlank { "Pet-sitter" }})",
                                 bg = Color(0xFFE0F2F1),
                                 fg = Color(0xFF0F766E)
+                            )
+                        }
+                        if (profile.human.isPremium) {
+                            InspectorStatusChip(
+                                label = "✨ DogDate Premium",
+                                bg = Color(0xFFFEF3C7),
+                                fg = Color(0xFFB45309)
+                            )
+                        }
+                        if (profile.human.isProSubscribed) {
+                            InspectorStatusChip(
+                                label = "⭐ Pro Payant",
+                                bg = Color(0xFFFDE68A),
+                                fg = Color(0xFF92400E)
                             )
                         }
                         if (profile.human.isUnderSurveillance) {
@@ -554,6 +570,38 @@ fun AdminMemberInspectorDialog(
                             modifier = Modifier.heightIn(min = 44.dp)
                         ) {
                             Text(if (profile.human.isProAccount) "Retirer Pro" else "Passer Pro 💼", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = {
+                                val next = !profile.human.isPremium
+                                onTogglePremium(next)
+                                Toast.makeText(
+                                    context,
+                                    if (next) "Premium accordé à ${profile.human.name}" else "Premium retiré",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Text(if (profile.human.isPremium) "Retirer Premium" else "Accorder Premium ✨", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = {
+                                val next = !profile.human.isProSubscribed
+                                onToggleProSubscribed(next)
+                                Toast.makeText(
+                                    context,
+                                    if (next) "Pro Payant accordé à ${profile.human.name}" else "Pro Payant retiré",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB45309)),
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Text(if (profile.human.isProSubscribed) "Retirer Pro+" else "Accorder Pro+ ⭐", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
 
                         if (profile.human.isUnderSurveillance) {
