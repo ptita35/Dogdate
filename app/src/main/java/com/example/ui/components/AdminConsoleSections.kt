@@ -32,6 +32,7 @@ import com.example.model.DatingProfile
 import com.example.model.DogWalkCheckIn
 import com.example.model.LostDogAlert
 import com.example.model.ModerationReport
+import com.example.model.SponsorAd
 import com.example.ui.theme.*
 import com.example.utils.BackgroundEmailHelper
 import java.text.SimpleDateFormat
@@ -104,6 +105,7 @@ fun AdminOverviewTabContent(
     reports: List<ModerationReport>,
     liveCheckIns: List<DogWalkCheckIn>,
     lostDogAlerts: List<LostDogAlert>,
+    sponsorAds: List<SponsorAd> = emptyList(),
     onNavigateToTab: (AdminTab) -> Unit,
     onNavigateToInboxFilter: (String) -> Unit,
     onCleanupDemoProfiles: () -> Unit = {},
@@ -124,6 +126,9 @@ fun AdminOverviewTabContent(
     val activeLostDogs = remember(lostDogAlerts) { lostDogAlerts.count { !it.isFound } }
     val betaStats = remember(inboxItems) { AdminConsoleAnalytics.computeBetaStats(inboxItems) }
     val proCount = remember(profiles) { profiles.count { it.human.isProAccount } }
+    val premiumCount = remember(profiles) { profiles.count { it.human.isPremium } }
+    val proSubCount = remember(profiles) { profiles.count { it.human.isProSubscribed } }
+    val activeSponsorsCount = remember(sponsorAds) { sponsorAds.count { it.isActive } }
     val certifiedCount = remember(profiles) { profiles.count { it.human.isCertifiedMaster } }
     val surveillanceCount = remember(profiles) { profiles.count { it.human.isUnderSurveillance } }
     val petlessCount = remember(profiles) { profiles.count { !it.human.hasPet } }
@@ -202,7 +207,7 @@ fun AdminOverviewTabContent(
                     emoji = "👥",
                     value = profiles.size.toString(),
                     label = "Membres inscrits",
-                    subtitle = "$proCount Pros · $petlessCount sans animal",
+                    subtitle = "$proCount Pros ($proSubCount Pro+) · $premiumCount Premium",
                     accentColor = DogTealSecondary,
                     onClick = { onNavigateToTab(AdminTab.USERS) },
                     modifier = Modifier.weight(1f)
@@ -410,7 +415,17 @@ fun AdminOverviewTabContent(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Text("📢 Diffuser annonce", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text("📢 Annonce", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { onNavigateToTab(AdminTab.SPONSORS) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("admin_overview_sponsors_button")
+                    ) {
+                        Text("🏷️ Sponsors ($activeSponsorsCount)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = { onNavigateToTab(AdminTab.PARK_CHECKINS) },
@@ -437,7 +452,8 @@ fun AdminOverviewTabContent(
                         onClick = {
                             val summary = buildString {
                                 appendLine("=== Rapport Superviseur DogDate Rennes ===")
-                                appendLine("Membres inscrits : ${profiles.size} (Certifiés : $certifiedCount, Pros : $proCount, Sans animal : $petlessCount, Surveillés : $surveillanceCount)")
+                                appendLine("Membres inscrits : ${profiles.size} (Certifiés : $certifiedCount, Pros : $proCount dont $proSubCount Pro+, Premium : $premiumCount, Sans animal : $petlessCount, Surveillés : $surveillanceCount)")
+                                appendLine("Sponsors actifs : $activeSponsorsCount / ${sponsorAds.size}")
                                 appendLine("Support : $openTickets à traiter / ${inboxItems.size} total (Urgents : $urgentTickets, Gmail OK : $gmailDeliveredCount)")
                                 appendLine("Modération : $openReports signalement(s) en attente · $activeLostDogs alerte(s) SOS active(s)")
                                 appendLine("En balade en direct : ${liveCheckIns.size}")

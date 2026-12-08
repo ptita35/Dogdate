@@ -100,27 +100,27 @@
 
 ### 10. Support, Retours & Console Superviseur
 - **Accompagnement utilisateur** : guide d'utilisation interactif, assistant support IA, messagerie directe avec l'administration (`dogdate@netc.fr`) et questionnaire Bêta Test intégré.
-- **Console Superviseur Admin (7 onglets)** : pilotage KPI, support utilisateurs, validation des certifications Maître, gestion des membres, diffusion d'annonces, modération assistée par IA et suivi des balades en direct.
+- **Console Superviseur Admin (8 onglets)** : pilotage KPI, boîte support avec réponses assistées par IA, validation des certifications Maître, gestion des membres (statuts Pro, Pro+, Premium), diffusion d'annonces, **gestion des campagnes Sponsors**, modération assistée par IA et suivi des balades en direct.
+
+### 11. DogDate Premium, Compte Pro Payant & Sponsors
+- **DogDate Premium** : expérience sans publicité sponsorisée, likes, filtres avancés, annulation de swipe et favoris secrets illimités, avec gestion d'abonnement via **Google Play Billing**.
+- **Compte Pro Payant (Pro+)** : mise en avant prioritaire des pet-sitters et éducateurs dans *Garde & Pros*, badge vérifié Pro+ et offres illimitées.
+- **Publicités Sponsors (tous les 20 swipes)** : encarts transparents présentant des partenaires locaux réels (ou invitation à devenir sponsor officiel), désactivés automatiquement pour les membres Premium.
 
 ---
 
-## 📱 Télécharger et installer DogDate sur Android
+## 📱 Accès & Installation sur Android
 
-- 👉 **[Téléchargement direct de l'APK dans le dépôt (`apk/DogDate.apk`)](https://github.com/ptita35/Dogdate/raw/main/apk/DogDate.apk)**
-- 👉 **[Page Releases GitHub (`latest-apk`)](https://github.com/ptita35/Dogdate/releases/latest)**
-
-Pour installer et utiliser l'application sur votre téléphone ou tablette Android, il vous faut simplement :
+Pour utiliser ou compiler **DogDate** sur téléphone ou tablette Android :
 
 1. **Un appareil Android** équipé d'**Android 7.0** ou d'une version plus récente.
 2. **Environ 100 Mo d'espace libre** dans la mémoire de l'appareil.
 3. **Une connexion Internet** (Wi-Fi ou données mobiles 4G/5G) pour charger la carte, les profils et les messages.
-4. **L'autorisation d'installation d'APK** (uniquement si vous installez le fichier `.apk` en dehors du Play Store) : lorsque Android vous le demande à l'ouverture du fichier, acceptez *« Autoriser les applications de cette source »*.
 
-### Comment installer sur votre Android
-1. Téléchargez **`apk/DogDate.apk`** directement depuis ce dépôt (ou depuis la page **[Releases](https://github.com/ptita35/Dogdate/releases/latest)**) sur votre téléphone Android.
-2. Touchez le fichier téléchargé depuis vos notifications ou l'application *Fichiers*.
-3. Validez l'installation puis ouvrez **DogDate** 🐾.
-4. Après la création de votre compte, l'application vous proposera d'activer les **notifications** et la **localisation** (facultatif) pour profiter pleinement des messages et de la carte des parcs.
+### Compiler ou tester l'application
+1. Ouvrez le projet dans **Android Studio** ou compilez-le en ligne de commande via `./gradlew :app:assembleDebug`.
+2. Installez l'application sur votre appareil ou testez la version en ligne depuis le **[Site Web DogDate](https://ais-pre-e5ygfuls7h5k35strea3zh-574165838451.europe-west2.run.app)**.
+3. Après la création de votre compte, l'application vous proposera d'activer les **notifications** et la **localisation** (facultatif) pour profiter pleinement des messages et de la carte des parcs.
 
 ---
 

@@ -387,6 +387,7 @@ fun AdminDashboardDialog(
                             reports = reports,
                             liveCheckIns = liveCheckIns,
                             lostDogAlerts = lostDogAlerts,
+                            sponsorAds = sponsorAds,
                             onNavigateToTab = { tab -> currentTab = tab },
                             onNavigateToInboxFilter = { filterKey ->
                                 inboxFilterKey = filterKey
@@ -901,7 +902,7 @@ fun AdminDashboardDialog(
                                                     onClick = { inspectingProfile = profile },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                    modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
                                                     Text("👁️ Fiche", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                                                 }
@@ -918,7 +919,7 @@ fun AdminDashboardDialog(
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                    modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isProAccount) "Retirer Pro" else "+ Pro",
@@ -940,7 +941,7 @@ fun AdminDashboardDialog(
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                    modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isPremium) "Retirer Premium" else "+ Premium ✨",
@@ -962,7 +963,7 @@ fun AdminDashboardDialog(
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                    modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isProSubscribed) "Retirer Pro+" else "+ Pro+ ⭐",
@@ -984,7 +985,7 @@ fun AdminDashboardDialog(
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                    modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isCertifiedMaster) "Retirer 🛡️" else "+ Certifier 🛡️",
@@ -1005,7 +1006,7 @@ fun AdminDashboardDialog(
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 38.dp)
+                                                    modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isUnderSurveillance) "Lever 👁️" else "👁️ Surveiller",
@@ -1020,14 +1021,14 @@ fun AdminDashboardDialog(
                                                         selectedTargetUserId = profile.id
                                                         currentTab = AdminTab.ANNOUNCEMENTS
                                                     },
-                                                    modifier = Modifier.size(40.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(Icons.Default.Mail, contentDescription = "Contacter", tint = DogCoralPrimary, modifier = Modifier.size(18.dp))
                                                 }
 
                                                 IconButton(
                                                     onClick = { pendingDeleteProfile = profile },
-                                                    modifier = Modifier.size(40.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Supprimer", tint = Color(0xFFC62828), modifier = Modifier.size(18.dp))
                                                 }

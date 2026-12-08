@@ -332,6 +332,14 @@ object FirestoreGeoQueryHelper {
             ?: PetPartnerPreference.WITH_PET_OR_LOVES_ANIMALS
         val selfieDuoUri = doc.getString("selfieDuoPhotoUri")
         val personPhotoUri = doc.getString("personPhotoUri")
+        val email = doc.getString("email") ?: ""
+        val isAdmin = doc.getBoolean("isAdmin") ?: email.equals("servicesp12345@gmail.com", ignoreCase = true)
+        val isCertifiedMaster = doc.getBoolean("isCertifiedMaster") ?: false
+        val certificationStatus = doc.getString("certificationStatus") ?: "NOT_REQUESTED"
+        val isPremium = doc.getBoolean("isPremium") ?: false
+        val isProAccount = doc.getBoolean("isProAccount") ?: false
+        val isProSubscribed = doc.getBoolean("isProSubscribed") ?: false
+        val isIncognitoPaused = doc.getBoolean("isIncognitoPaused") ?: false
 
         // Calcul dynamique du score de compatibilité incluant la proximité
         val baseCompatibility = (doc.getLong("compatibility") ?: 85L).toInt()
@@ -355,10 +363,23 @@ object FirestoreGeoQueryHelper {
                 favoriteSpots = spots,
                 walkHabits = doc.getString("walkHabits") ?: "En fin d'après-midi",
                 avatarBgColorHex = doc.getLong("avatarBgColorHex") ?: 0xFF4A90E2,
+                isCertifiedMaster = isCertifiedMaster,
+                certificationStatus = certificationStatus,
+                email = email,
+                isAdmin = isAdmin,
+                isPremium = isPremium,
+                isProAccount = isProAccount,
+                isProSubscribed = isProSubscribed,
                 latitude = docLat,
                 longitude = docLon,
                 selfieDuoPhotoUri = if (selfieDuoUri.isNullOrBlank()) null else selfieDuoUri,
-                personPhotoUri = if (personPhotoUri.isNullOrBlank()) null else personPhotoUri
+                personPhotoUri = if (personPhotoUri.isNullOrBlank()) null else personPhotoUri,
+                flashWalkExpiresAtMillis = doc.getLong("flashWalkExpiresAtMillis") ?: 0L,
+                flashWalkNote = doc.getString("flashWalkNote") ?: "",
+                openForDiscoveryWalk = doc.getBoolean("openForDiscoveryWalk") ?: false,
+                isIncognitoPaused = isIncognitoPaused,
+                isUnderSurveillance = doc.getBoolean("isUnderSurveillance") ?: false,
+                surveillanceReason = doc.getString("surveillanceReason") ?: ""
             ),
             dog = parsedDogs.firstOrNull() ?: firstDog,
             dogs = if (hasPetVal) parsedDogs else emptyList(),

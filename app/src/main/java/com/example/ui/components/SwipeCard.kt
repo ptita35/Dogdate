@@ -471,7 +471,7 @@ fun SwipeCard(
                     IconButton(
                         onClick = onReactToPhoto,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .background(DogCoralPrimary.copy(alpha = 0.88f), CircleShape)
                             .testTag("card_react_photo_button_${profile.id}")
                     ) {
@@ -482,7 +482,7 @@ fun SwipeCard(
                 IconButton(
                     onClick = onAddToFavorites,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .background(Color.White.copy(alpha = 0.28f), CircleShape)
                         .testTag("card_favorite_button_${profile.id}")
                 ) {
@@ -495,7 +495,7 @@ fun SwipeCard(
                 IconButton(
                     onClick = onOpenDetails,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .background(Color.White.copy(alpha = 0.28f), CircleShape)
                         .testTag("card_info_button_${profile.id}")
                 ) {

@@ -1624,7 +1624,19 @@ class DogDatingViewModel(
                 minDogAge = minAge,
                 maxDogAge = maxAge
             ).collect { list ->
-                _uiState.update { it.copy(nearbyProfiles = list, isNearbyLoading = false) }
+                val ownIds = getAllOwnUserIds()
+                val myEmail = _uiState.value.userProfile.email
+                val filteredNearby = list
+                    .filterNot { profile ->
+                        isIgnoredOrAdminProfile(profile) ||
+                            profile.human.isProAccount ||
+                            profile.human.isIncognitoPaused ||
+                            profile.id in ownIds ||
+                            profile.human.id in ownIds ||
+                            (myEmail.isNotBlank() && profile.human.email.equals(myEmail, ignoreCase = true))
+                    }
+                    .map { applySurveillanceToProfile(it) }
+                _uiState.update { it.copy(nearbyProfiles = filteredNearby, isNearbyLoading = false) }
             }
         }
     }
