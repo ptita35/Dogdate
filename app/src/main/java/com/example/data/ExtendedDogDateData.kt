@@ -12,6 +12,7 @@ object ExtendedDogDateData {
     val SHELTER_ADOPTABLE_DOGS: List<ShelterAdoptableDog> = emptyList()
 
     val ILLE_ET_VILAINE_SHELTERS: List<ShelterDirectoryEntry> = emptyList()
+    val FRANCE_SHELTERS: List<ShelterDirectoryEntry> get() = ILLE_ET_VILAINE_SHELTERS
 
     // ============================================================
     // 2. PARRAINAGE / CO-PROMENADE RÉGULIÈRE DE QUARTIER
@@ -45,13 +46,13 @@ object ExtendedDogDateData {
         WouldYouRatherQuestion(
             id = "wyr_4",
             optionA = "Chien ultra sportif pour du canicross 🏃",
-            optionB = "Chien pépère fan de pique-nique au Thabor 🧺",
+            optionB = "Chien pépère fan de pique-nique au parc 🧺",
             categoryEmoji = "⚡"
         ),
         WouldYouRatherQuestion(
             id = "wyr_5",
             optionA = "Week-end road-trip en van avec toutou 🚐",
-            optionB = "Gîte cosy au bord de la mer en Bretagne 🌊",
+            optionB = "Gîte cosy au bord de la mer ou à la montagne 🌊",
             categoryEmoji = "🧳"
         ),
         WouldYouRatherQuestion(
@@ -67,34 +68,34 @@ object ExtendedDogDateData {
     // ============================================================
     val SEASONAL_VIGILANCE_ZONES: List<SeasonalVigilanceZone> = listOf(
         SeasonalVigilanceZone(
-            id = "vig_chasse_foret_rennes",
+            id = "vig_chasse_foret_france",
             title = "Période de Chasse (Battues week-end & jeudi)",
             emoji = "🦌",
             category = "Chasse",
             activePeriod = "Septembre à Février",
-            sector = "Forêt de Rennes / Liffré / Boël",
+            sector = "Forêts, bois et campagnes partout en France",
             riskLevel = "Élevé (matinées)",
             advice = "Équipez votre chien d'un gilet ou collier fluo, restez sur les grands axes balisés et tenez-le en longe si des panneaux « Chasse en cours » sont posés.",
             colorHex = 0xFFD84315
         ),
         SeasonalVigilanceZone(
-            id = "vig_tiques_gayeulles",
+            id = "vig_tiques_prairies",
             title = "Pic de Tiques & Aoûtats (Hautes herbes)",
             emoji = "🕷️",
             category = "Tiques",
             activePeriod = "Mars à Novembre",
-            sector = "Parc des Gayeulles & Prairies Saint-Martin",
+            sector = "Parcs boisés, prairies & hautes herbes",
             riskLevel = "Modéré à Élevé",
             advice = "Vérifiez antiparasitaire à jour et inspectez oreilles, cou, aisselles et entre les coussinets au retour. Gardez un tire-tique dans la pochette laisse.",
             colorHex = 0xFF6D4C41
         ),
         SeasonalVigilanceZone(
-            id = "vig_nidification_vilaine",
+            id = "vig_nidification_berges",
             title = "Zones de Nidification (Laisse obligatoire)",
             emoji = "🦆",
             category = "Nidification",
             activePeriod = "15 Avril au 15 Juillet",
-            sector = "Étangs d'Apigné, Prévalaye & Berges Vilaine",
+            sector = "Étangs, rivières, lacs & littoraux",
             riskLevel = "Sensible (faune)",
             advice = "Respectez les roselières et gardez les chiens en laisse près des berges pour protéger les couvées d'oiseaux d'eau et éviter les amendes.",
             colorHex = 0xFF2E7D32
@@ -107,12 +108,12 @@ object ExtendedDogDateData {
     val INITIAL_MONTHLY_CHALLENGES: List<MonthlyChallenge> = listOf(
         MonthlyChallenge(
             id = "chal_parks",
-            title = "Explorateur des Parcs Rennais",
+            title = "Explorateur des Parcs de France",
             emoji = "🌳",
             description = "Validez un check-in dans 5 spots différents ce mois-ci",
             targetCount = 5,
             currentProgress = 0,
-            badgeReward = "Badge « Éclaireur 35 »",
+            badgeReward = "Badge « Éclaireur France »",
             rankSummary = "Défi mensuel personnel"
         ),
         MonthlyChallenge(
@@ -395,7 +396,7 @@ object ExtendedDogDateData {
         return when (dogProfileMode) {
             "CHIOT" -> CustomLoopSuggestion(
                 title = "Boucle Douce Découverte Chiot",
-                spotName = "Parc du Thabor (allées ombragées)",
+                spotName = "Parc urbain calme (allées ombragées)",
                 durationMinutes = durationMinutes.coerceAtMost(35),
                 distanceKm = distKm.coerceAtMost(1.8),
                 terrainSummary = "Plat, graviers stables, sans escaliers raides",
@@ -408,7 +409,7 @@ object ExtendedDogDateData {
             )
             "SENIOR" -> CustomLoopSuggestion(
                 title = "Boucle Confort & Ombre Senior",
-                spotName = "Parc Oberthür & Berges calmes",
+                spotName = "Jardin arboré & berges calmes",
                 durationMinutes = durationMinutes.coerceAtMost(45),
                 distanceKm = distKm.coerceAtMost(2.2),
                 terrainSummary = "Terrain très plat, 80 % ombragé, revêtement souple",
@@ -421,7 +422,7 @@ object ExtendedDogDateData {
             )
             "TRES_ACTIF" -> CustomLoopSuggestion(
                 title = "Grande Boucle Sportive & Liberté",
-                spotName = "Parc des Gayeulles & Forêt Nord",
+                spotName = "Forêt, grand parc naturel ou sentiers",
                 durationMinutes = durationMinutes,
                 distanceKm = distKm,
                 terrainSummary = "Sous-bois, sentiers terre/herbe, clairières étendues",
@@ -433,8 +434,8 @@ object ExtendedDogDateData {
                 safetyTip = "Prévoyez une longe de 10 m et de l'eau fraîche (pensez aux tiques en sous-bois d'avril à octobre)."
             )
             else -> CustomLoopSuggestion(
-                title = "Boucle Équilibrée Parc & Canal",
-                spotName = "Prairies Saint-Martin & Canal d'Ille-et-Rance",
+                title = "Boucle Équilibrée Parc & Berges",
+                spotName = "Parc naturel & chemin de halage / berges",
                 durationMinutes = durationMinutes,
                 distanceKm = distKm,
                 terrainSummary = "Mixte halage stabilisé + prairies herbeuses",
@@ -607,7 +608,7 @@ object ExtendedDogDateData {
             id = "owner_unexpected_ready",
             emoji = "⚡",
             title = "Réactivité en cas d'imprévu ou d'horaire tardif",
-            description = "Une solution locale fiable à Rennes même pour un déplacement, une garde ou un retard."
+            description = "Une solution locale fiable partout en France même pour un déplacement, une garde ou un retard."
         ),
         WellbeingBenefitItem(
             id = "helper_shared_joy",

@@ -58,7 +58,7 @@ data class ParkBadge(
     val title: String,
     val emoji: String,
     val description: String,
-    val targetParkKey: String, // ex: "thabor", "gayeulles", "prairies", "SHARED_WALKS"
+    val targetParkKey: String, // ex: "parc", "foret", "eau", "SHARED_WALKS"
     val requiredCount: Int
 )
 
@@ -150,7 +150,7 @@ data class AccessorySwapItem(
     val condition: String, // "Neuf", "Très bon état", "Bon état"
     val priceLabel: String, // "Gratuit (Don)" ou "8 €"
     val isFreeDonation: Boolean = true,
-    val sector: String = "Rennes",
+    val sector: String = "France",
     val description: String = "",
     val photoUri: String? = null,
     val isClaimed: Boolean = false,
@@ -201,7 +201,7 @@ data class LiveSittingReport(
 
 data class LastWalkTracker(
     val lastWalkAtMillis: Long = System.currentTimeMillis() - 3L * 3600L * 1000L,
-    val lastSpotName: String = "Quartier Rennes"
+    val lastSpotName: String = "À proximité"
 )
 
 // ==========================================
@@ -233,7 +233,7 @@ data class ProAppointment(
     val serviceType: PetSittingServiceType = PetSittingServiceType.PROMENADE_PRO,
     val dateDisplay: String = "",
     val timeSlot: String = "",
-    val sector: String = "Rennes (Centre / Thabor)",
+    val sector: String = "France",
     val priceLabel: String = "",
     val notes: String = "",
     val status: ProAppointmentStatus = ProAppointmentStatus.CONFIRME,

@@ -384,7 +384,7 @@ fun DogHealthRecordDialog(
                                             appendLine("Dernier antiparasitaire : $lastAntiParasiteDate")
                                             appendLine("Vétérinaire : $attendingVetName (Tél: $attendingVetPhone)")
                                             appendLine("Allergies / Régime : $allergiesOrDiet")
-                                            appendLine("Partagé via l'application DogDate Rennes 🐾")
+                                            appendLine("Partagé via l'application DogDate France 🐾")
                                         }
                                         val sendIntent = Intent().apply {
                                             action = Intent.ACTION_SEND

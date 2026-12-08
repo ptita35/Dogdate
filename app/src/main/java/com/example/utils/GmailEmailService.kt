@@ -83,13 +83,13 @@ object GmailEmailService {
                 val sentGmail = if (isSupervisor) {
                     BackgroundEmailHelper.sendDirectGmailEmail(
                         toEmail = userEmail,
-                        subject = "[DogDate Rennes] Confirmation d'inscription : $walkTitle",
+                        subject = "[DogDate France] Confirmation d'inscription : $walkTitle",
                         bodyText = buildString {
                             append("Bonjour $userName !\n\n")
                             append("Votre inscription avec $dogName pour la balade \"$walkTitle\" est confirmée 🐾\n\n")
                             append("📍 Lieu : $locationName\n")
                             append("📅 Date & heure : $dateTimeDisplay\n\n")
-                            append("À très vite dans les parcs de Rennes !\nL'équipe DogDate (Expéditeur API Gmail : $SUPPORT_GMAIL_SENDER • Support général : ${BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL})")
+                            append("À très vite dans les parcs de France !\nL'équipe DogDate (Expéditeur API Gmail : $SUPPORT_GMAIL_SENDER • Support général : ${BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL})")
                         },
                         replyToEmail = BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
                         context = context

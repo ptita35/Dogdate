@@ -1130,7 +1130,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
 
     // Modal 16: Mode « Une main / Laisse en main »
     if (uiState.isOneHandWalkModeOpen) {
-        val spot = uiState.userProfile.favoriteWalkSpot.ifBlank { "Parc du Thabor" }
+        val spot = uiState.userProfile.favoriteWalkSpot.ifBlank { "Parc à proximité" }
         OneHandWalkModeDialog(
             favoriteSpot = spot,
             hasActiveSafetyWalk = uiState.safetyWalkSessions.any { !it.returnedSafely },
@@ -1188,7 +1188,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         )
     }
 
-    // Modal 20: Espace Refuges SPA & Adoption responsable (Ille-et-Vilaine 35)
+    // Modal 20: Espace Refuges SPA & Adoption responsable (France)
     if (isShelterShowcaseOpen) {
         ShelterAdoptableDogsDialog(
             onDismiss = { isShelterShowcaseOpen = false },

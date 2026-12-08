@@ -121,18 +121,18 @@ object ShelterFilterHelper {
 }
 
 // =========================================================================
-// HUB REFUGES SPA & ADOPTION RESPONSABLE (ILLE-ET-VILAINE 35)
+// HUB REFUGES SPA & ADOPTION RESPONSABLE (FRANCE)
 // =========================================================================
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShelterAdoptableDogsDialog(
     onDismiss: () -> Unit,
     shelterDogs: List<ShelterAdoptableDog> = ExtendedDogDateData.SHELTER_ADOPTABLE_DOGS,
-    shelterDirectory: List<ShelterDirectoryEntry> = ExtendedDogDateData.ILLE_ET_VILAINE_SHELTERS,
+    shelterDirectory: List<ShelterDirectoryEntry> = ExtendedDogDateData.FRANCE_SHELTERS,
     solidarityWalks: List<SolidarityWalkEvent> = emptyList(),
     currentUserId: String = "",
-    userLatitude: Double = 48.1173,
-    userLongitude: Double = -1.6778,
+    userLatitude: Double = com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+    userLongitude: Double = com.example.location.LocationHelper.DEFAULT_FRANCE_LON,
     bookmarkedDogIds: Set<String> = emptySet(),
     onToggleBookmarkDog: (String) -> Unit = {},
     onToggleJoinSolidarityWalk: (String) -> Unit = {},
@@ -341,7 +341,7 @@ fun ShelterAdoptableDogsDialog(
                                 text = if (selectedTab == ShelterDialogTab.ADOPTION)
                                     "Rechercher un chien, une race, un refuge..."
                                 else
-                                    "Filtrer par ville ou refuge (Rennes, Saint-Malo...)",
+                                    "Filtrer par ville ou refuge (Paris, Lyon, Bordeaux...)",
                                 fontSize = 12.5.sp
                             )
                         },
@@ -530,8 +530,8 @@ fun ShelterAdoptableDogsDialog(
                                     onOpenMaps = {
                                         GoogleMapsHelper.openAreaMap(
                                             context = context,
-                                            latitude = 48.1014,
-                                            longitude = -1.6406,
+                                            latitude = userLatitude,
+                                            longitude = userLongitude,
                                             query = "${dog.shelterName} ${dog.city}"
                                         )
                                     },
@@ -739,7 +739,7 @@ fun ShelterAdoptableDogsDialog(
                                             color = DogCoralDark
                                         )
                                         Text(
-                                            text = "Vous êtes bénévole ou responsable d'un refuge en Ille-et-Vilaine ? Transmettez vos coordonnées à l'équipe DogDate pour publier des fiches chiens à l'adoption.",
+                                            text = "Vous êtes bénévole ou responsable d'un refuge en France ? Transmettez vos coordonnées à l'équipe DogDate pour publier des fiches chiens à l'adoption.",
                                             fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -1173,7 +1173,7 @@ private fun ShelterInquiryDialog(
                 OutlinedTextField(
                     value = shelterName,
                     onValueChange = { shelterName = it },
-                    label = { Text("Refuge concerné (ex: SPA Rennes)") },
+                    label = { Text("Refuge concerné (ex: SPA Lyon, Gennevilliers...)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

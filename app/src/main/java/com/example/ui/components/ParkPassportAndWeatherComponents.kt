@@ -54,7 +54,7 @@ fun ParkPassportDialog(
                     Column {
                         Text("🛂 Passeport des Parcs", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(
-                            text = "$unlockedCount / ${badges.size} badges débloqués à Rennes",
+                            text = "$unlockedCount / ${badges.size} badges débloqués en France",
                             fontSize = 12.sp,
                             color = DogTealDark,
                             fontWeight = FontWeight.SemiBold
@@ -264,7 +264,7 @@ fun RainyIndoorSpotsCard(
                             color = Color(0xFF0D47A1)
                         )
                         Text(
-                            text = if (spots.isEmpty()) "Aucun lieu couvert référencé" else "${spots.size} adresses abritées à Rennes",
+                            text = if (spots.isEmpty()) "Aucun lieu couvert référencé" else "${spots.size} adresses abritées référencées",
                             fontSize = 11.sp,
                             color = Color(0xFF1565C0)
                         )

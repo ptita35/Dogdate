@@ -57,7 +57,7 @@ class FirestoreDogDatingRepository(
     }
 
     val currentUserId: String
-        get() = auth.currentUser?.uid ?: "user_rennes_guest"
+        get() = auth.currentUser?.uid ?: "user_dogdate_guest"
 
     val isUserAuthenticated: Boolean
         get() = auth.currentUser != null
@@ -377,9 +377,9 @@ class FirestoreDogDatingRepository(
                 lookingForGender = lookingFor,
                 hasPet = hasPetVal,
                 petPartnerPreference = petPartnerPref,
-                locality = data["locality"] as? String ?: "Rennes (Centre / Thabor)",
-                latitude = (data["latitude"] as? Number)?.toDouble() ?: 48.1173,
-                longitude = (data["longitude"] as? Number)?.toDouble() ?: -1.6778,
+                locality = data["locality"] as? String ?: "France",
+                latitude = (data["latitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+                longitude = (data["longitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LON,
                 birthDate = data["birthDate"] as? String ?: "14/05/1998",
                 calculatedAge = (data["calculatedAge"] as? Number)?.toInt() ?: 28,
                 profession = data["profession"] as? String ?: "Passionné(e) de nature",
@@ -423,7 +423,7 @@ class FirestoreDogDatingRepository(
                 dogEnergy = energy,
                 goodWithKids = data["goodWithKids"] as? Boolean ?: true,
                 dogTemperament = temperament,
-                favoriteWalkSpot = data["favoriteWalkSpot"] as? String ?: "Parc du Thabor (Rennes)",
+                favoriteWalkSpot = data["favoriteWalkSpot"] as? String ?: "Parc local",
                 isAccountCreated = true,
                 dogPhotos = dogPhotos,
                 instagram = data["instagram"] as? String ?: "",
@@ -535,7 +535,7 @@ class FirestoreDogDatingRepository(
                                 partnerName = doc.getString("walkPartnerName") ?: "",
                                 dogName = doc.getString("walkDogName") ?: "",
                                 dogBreed = doc.getString("walkDogBreed") ?: "",
-                                location = doc.getString("walkLocation") ?: "Parc du Thabor (Rennes)",
+                                location = doc.getString("walkLocation") ?: "Parc local",
                                 dateTime = doc.getString("walkDateTime") ?: "Ce samedi",
                                 notes = doc.getString("walkNotes") ?: "",
                                 status = status
@@ -818,9 +818,9 @@ class FirestoreDogDatingRepository(
             val humanGenderStr = doc.getString("humanGender") ?: UserGender.FEMME.name
             val humanGender = UserGender.entries.find { it.name == humanGenderStr } ?: UserGender.FEMME
             val humanProf = doc.getString("humanProfession") ?: ""
-            val humanCity = doc.getString("humanCity") ?: "Rennes"
-            val docLat = doc.getDouble("latitude") ?: 48.1173
-            val docLon = doc.getDouble("longitude") ?: -1.6778
+            val humanCity = doc.getString("humanCity") ?: "France"
+            val docLat = doc.getDouble("latitude") ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LAT
+            val docLon = doc.getDouble("longitude") ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LON
             val humanDistance = doc.getDouble("humanDistanceKm") ?: 2.0
             val datingIntentStr = doc.getString("datingIntent") ?: DatingIntent.COUPLE.name
             val datingIntent = DatingIntent.entries.find { it.name == datingIntentStr } ?: DatingIntent.COUPLE
@@ -848,7 +848,7 @@ class FirestoreDogDatingRepository(
             @Suppress("UNCHECKED_CAST")
             val dogPhotos = (doc.get("dogPhotos") as? List<String>) ?: emptyList()
             @Suppress("UNCHECKED_CAST")
-            val spots = (doc.get("favoriteSpots") as? List<String>) ?: listOf("Parc du Thabor (Rennes)")
+            val spots = (doc.get("favoriteSpots") as? List<String>) ?: emptyList()
 
             val firstDog = DogProfile(
                 id = "dog_$id",
@@ -1286,9 +1286,9 @@ class FirestoreDogDatingRepository(
                         dogName = data["dogName"] as? String ?: "Toutou",
                         dogBreed = data["dogBreed"] as? String ?: "Chien",
                         dogPhotoUri = (data["dogPhotoUri"] as? String)?.takeIf { it.isNotBlank() },
-                        parkName = data["parkName"] as? String ?: "Parc de Rennes",
-                        latitude = (data["latitude"] as? Number)?.toDouble() ?: 48.1144,
-                        longitude = (data["longitude"] as? Number)?.toDouble() ?: -1.6698,
+                        parkName = data["parkName"] as? String ?: "Parc canin",
+                        latitude = (data["latitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+                        longitude = (data["longitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LON,
                         remainingMinutes = remainingMins,
                         startedAtMillis = (data["startedAtMillis"] as? Number)?.toLong() ?: now,
                         expiresAtMillis = expiresAt,
@@ -1381,10 +1381,10 @@ class FirestoreDogDatingRepository(
                         id = data["id"] as? String ?: doc.id,
                         title = data["title"] as? String ?: "Balade de meute",
                         description = data["description"] as? String ?: "",
-                        locationName = data["locationName"] as? String ?: "Parc de Rennes",
-                        sector = data["sector"] as? String ?: "Rennes",
-                        latitude = (data["latitude"] as? Number)?.toDouble() ?: 48.1144,
-                        longitude = (data["longitude"] as? Number)?.toDouble() ?: -1.6698,
+                        locationName = data["locationName"] as? String ?: "Parc canin",
+                        sector = data["sector"] as? String ?: "France",
+                        latitude = (data["latitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+                        longitude = (data["longitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LON,
                         dateTimeDisplay = data["dateTimeDisplay"] as? String ?: "Aujourd'hui",
                         organizerId = data["organizerId"] as? String ?: "",
                         organizerName = data["organizerName"] as? String ?: "Organisateur",
@@ -1493,7 +1493,7 @@ class FirestoreDogDatingRepository(
                         id = data["id"] as? String ?: doc.id,
                         dogName = data["dogName"] as? String ?: "Chien",
                         breed = data["breed"] as? String ?: "",
-                        lastSeenSector = data["lastSeenSector"] as? String ?: "Rennes",
+                        lastSeenSector = data["lastSeenSector"] as? String ?: "France",
                         lastSeenTimeDisplay = data["lastSeenTimeDisplay"] as? String ?: "Aujourd'hui",
                         description = data["description"] as? String ?: "",
                         distinctiveSigns = data["distinctiveSigns"] as? String ?: "",
@@ -1855,7 +1855,7 @@ class FirestoreDogDatingRepository(
                         serviceType = serviceType,
                         title = data["title"] as? String ?: "Service de pet-sitting",
                         description = data["description"] as? String ?: "",
-                        sector = data["sector"] as? String ?: "Rennes",
+                        sector = data["sector"] as? String ?: "France",
                         priceDisplay = data["priceDisplay"] as? String ?: "Sur devis",
                         availabilityDisplay = data["availabilityDisplay"] as? String ?: "À convenir",
                         acceptedDogSizes = sizes,
@@ -1973,7 +1973,7 @@ class FirestoreDogDatingRepository(
                     WalkRouteReview(
                         id = data["id"] as? String ?: doc.id,
                         routeId = data["routeId"] as? String ?: "",
-                        authorName = data["authorName"] as? String ?: "Maître rennais",
+                        authorName = data["authorName"] as? String ?: "Membre DogDate",
                         rating = (data["rating"] as? Number)?.toInt() ?: 5,
                         mudLevel = data["mudLevel"] as? String ?: "Sec",
                         comment = data["comment"] as? String ?: "",
@@ -2119,7 +2119,7 @@ class FirestoreDogDatingRepository(
                         condition = data["condition"] as? String ?: "Bon état",
                         priceLabel = data["priceLabel"] as? String ?: "Gratuit (Don)",
                         isFreeDonation = data["isFreeDonation"] as? Boolean ?: true,
-                        sector = data["sector"] as? String ?: "Rennes",
+                        sector = data["sector"] as? String ?: "France",
                         description = data["description"] as? String ?: "",
                         photoUri = (data["photoUri"] as? String)?.takeIf { it.isNotBlank() },
                         isClaimed = data["isClaimed"] as? Boolean ?: false,
@@ -2166,7 +2166,7 @@ class FirestoreDogDatingRepository(
                         shelterName = data["shelterName"] as? String ?: "Refuge local",
                         title = data["title"] as? String ?: return@mapNotNull null,
                         dateTimeDisplay = data["dateTimeDisplay"] as? String ?: "",
-                        location = data["location"] as? String ?: "Rennes",
+                        location = data["location"] as? String ?: "France",
                         description = data["description"] as? String ?: "",
                         openToPetlessMembers = data["openToPetlessMembers"] as? Boolean ?: true,
                         participantIds = (data["participantIds"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
@@ -2268,11 +2268,11 @@ class FirestoreDogDatingRepository(
                         id = data["id"] as? String ?: doc.id,
                         name = data["name"] as? String ?: return@mapNotNull null,
                         category = data["category"] as? String ?: "Vétérinaire",
-                        sector = data["sector"] as? String ?: "Rennes",
+                        sector = data["sector"] as? String ?: "France",
                         rating = (data["rating"] as? Number)?.toFloat() ?: 4.8f,
                         reviewCount = (data["reviewCount"] as? Number)?.toInt() ?: 1,
                         phone = data["phone"] as? String ?: "",
-                        address = data["address"] as? String ?: "Rennes",
+                        address = data["address"] as? String ?: "France",
                         description = data["description"] as? String ?: "",
                         tags = (data["tags"] as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
                         isCertifiedDogDate = data["isCertifiedDogDate"] as? Boolean ?: true,
@@ -2380,7 +2380,7 @@ class FirestoreDogDatingRepository(
                         serviceType = serviceType,
                         dateDisplay = data["dateDisplay"] as? String ?: "",
                         timeSlot = data["timeSlot"] as? String ?: "",
-                        sector = data["sector"] as? String ?: "Rennes",
+                        sector = data["sector"] as? String ?: "France",
                         priceLabel = data["priceLabel"] as? String ?: "",
                         notes = data["notes"] as? String ?: "",
                         status = status,
@@ -2445,8 +2445,8 @@ class FirestoreDogDatingRepository(
                     WazeMapReport(
                         id = data["id"] as? String ?: doc.id,
                         type = type,
-                        locationName = data["locationName"] as? String ?: "Rennes",
-                        sector = data["sector"] as? String ?: "Rennes",
+                        locationName = data["locationName"] as? String ?: "Parc local",
+                        sector = data["sector"] as? String ?: "France",
                         note = data["note"] as? String ?: "",
                         reporterName = data["reporterName"] as? String ?: "Membre",
                         confirmations = (data["confirmations"] as? Number)?.toInt() ?: 1,
@@ -2601,7 +2601,7 @@ class FirestoreDogDatingRepository(
                         dogName = data["dogName"] as? String ?: "Chien",
                         dogBreed = data["dogBreed"] as? String ?: "",
                         dogSize = data["dogSize"] as? String ?: "",
-                        sector = data["sector"] as? String ?: "Rennes",
+                        sector = data["sector"] as? String ?: "France",
                         scheduleText = data["scheduleText"] as? String ?: "",
                         notes = data["notes"] as? String ?: "",
                         helperId = data["helperId"] as? String ?: "",

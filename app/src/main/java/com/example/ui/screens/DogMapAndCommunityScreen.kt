@@ -138,15 +138,15 @@ fun DogMapAndCommunityScreen(
     onContactPetSitter: (PetSittingOffer) -> Unit = {},
     onActivateProAccount: () -> Unit = {},
     nearbyProfiles: List<DatingProfile> = emptyList(),
-    userLatitude: Double = LocationHelper.DEFAULT_RENNES_LAT,
-    userLongitude: Double = LocationHelper.DEFAULT_RENNES_LON,
+    userLatitude: Double = LocationHelper.DEFAULT_FRANCE_LAT,
+    userLongitude: Double = LocationHelper.DEFAULT_FRANCE_LON,
     onRequestLocation: () -> Unit = {},
     onOpenProfileDetails: (DatingProfile) -> Unit = {},
     activeParkCheckIn: DogWalkCheckIn? = null,
     liveParkCheckIns: List<DogWalkCheckIn> = emptyList(),
     onStartParkCheckIn: (parkName: String, durationMinutes: Int, note: String, latitude: Double?, longitude: Double?, isGoogleVerified: Boolean, distanceMeters: Int?) -> Unit = { _, _, _, _, _, _, _ -> },
     onStopParkCheckIn: () -> Unit = {},
-    walkRoutes: List<WalkRoute> = DogDatingData.RENNES_WALK_ROUTES,
+    walkRoutes: List<WalkRoute> = DogDatingData.FRANCE_WALK_ROUTES,
     routeReviews: List<WalkRouteReview> = emptyList(),
     parkStamps: Map<String, Int> = emptyMap(),
     onAddRouteReview: (WalkRoute, Int, String, String) -> Unit = { _, _, _, _ -> },
@@ -267,7 +267,7 @@ fun DogMapAndCommunityScreen(
                             )
                         }
                         Text(
-                            text = "Communauté Rennes • Menu via le logo en haut ou la barre du bas",
+                            text = "Communauté France • Menu via le logo en haut ou la barre du bas",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -305,8 +305,8 @@ fun DogMapAndCommunityScreen(
         ) {
             when (currentTab) {
                 CommunityTab.MAP -> {
-                    RennesParksMapContent(
-                        spots = DogDatingData.RENNES_PARK_SPOTS,
+                    FranceParksMapContent(
+                        spots = DogDatingData.FRANCE_PARK_SPOTS,
                         routes = walkRoutes,
                         nearbyProfiles = nearbyProfiles,
                         userLatitude = userLatitude,
@@ -610,7 +610,7 @@ fun DogMapAndCommunityScreen(
         )
     }
 
-    // Modal 11: Urgences Vétérinaires Rennes 24/7
+    // Modal 11: Urgences Vétérinaires France 24/7
     if (isVetEmergenciesOpen) {
         VetEmergenciesDialog(
             clinics = vetEmergencies,
@@ -633,7 +633,7 @@ fun DogMapAndCommunityScreen(
         )
     }
 
-    // Modal 14: Passeport des Parcs & Badges Rennes
+    // Modal 14: Passeport des Parcs & Badges France
     if (isParkPassportOpen) {
         ParkPassportDialog(
             parkStamps = parkStamps,
@@ -675,7 +675,7 @@ fun DogMapAndCommunityScreen(
 // ==============================================================================
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RennesParksMapContent(
+private fun FranceParksMapContent(
     spots: List<DogParkSpot>,
     routes: List<WalkRoute>,
     nearbyProfiles: List<DatingProfile>,
@@ -769,7 +769,7 @@ private fun RennesParksMapContent(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .testTag("rennes_parks_map_content"),
+            .testTag("france_parks_map_content"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -865,7 +865,7 @@ private fun RennesParksMapContent(
             }
         }
 
-        // Chiens actuellement en balade dans les parcs de Rennes
+        // Chiens actuellement en balade dans les parcs à proximité
         if (liveParkCheckIns.isNotEmpty()) {
             item {
                 Card(
@@ -907,11 +907,11 @@ private fun RennesParksMapContent(
                                 Button(
                                     onClick = {
                                         try {
-                                            val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode("${checkIn.parkName} Rennes"))
+                                            val gmmIntentUri = Uri.parse("geo:${checkIn.latitude},${checkIn.longitude}?q=" + Uri.encode(checkIn.parkName))
                                             val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
                                             context.startActivity(mapIntent)
                                         } catch (e: Exception) {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode("${checkIn.parkName} Rennes"))))
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(checkIn.parkName))))
                                         }
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
@@ -1123,32 +1123,17 @@ private fun RennesParksMapContent(
                         // Fond de carte
                         drawRect(color = Color(0xFFF2F6F4))
 
-                        // Tracé stylisé de la Vilaine
-                        val riverPath = androidx.compose.ui.graphics.Path().apply {
-                            val rStart = projY(48.106)
-                            val rMid = projY(48.110)
-                            val rEnd = projY(48.113)
-                            moveTo(0f, rStart)
-                            cubicTo(w * 0.35f, rMid, w * 0.65f, rMid, w, rEnd)
+                        // Quadrillage & cercles radar centrés autour de la position utilisateur
+                        val ux = projX(userLongitude)
+                        val uy = projY(userLatitude)
+                        listOf(0.18f, 0.36f, 0.56f).forEach { factor ->
+                            drawCircle(
+                                color = Color(0xFFB2DFDB).copy(alpha = 0.45f),
+                                radius = kotlin.math.min(w, h) * factor,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f),
+                                center = Offset(ux, uy)
+                            )
                         }
-                        drawPath(
-                            path = riverPath,
-                            color = Color(0xFFB3E5FC),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 14f)
-                        )
-
-                        // Canal d'Ille (venant du nord)
-                        val canalPath = androidx.compose.ui.graphics.Path().apply {
-                            val cStart = projX(-1.682)
-                            val cEnd = projX(-1.678)
-                            moveTo(cStart, 0f)
-                            cubicTo(cStart + 20f, h * 0.30f, cEnd, h * 0.45f, cEnd, h * 0.55f)
-                        }
-                        drawPath(
-                            path = canalPath,
-                            color = Color(0xFFB3E5FC),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 10f)
-                        )
 
                         // Itinéraire balisé sélectionné
                         selectedRoute?.let { route ->
@@ -1477,7 +1462,7 @@ private fun RennesParksMapContent(
                                 context = context,
                                 latitude = userLatitude,
                                 longitude = userLongitude,
-                                query = "parc canin rennes"
+                                query = "parc canin à proximité"
                             )
                         },
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White.copy(alpha = 0.95f)),
@@ -1635,7 +1620,7 @@ private fun RennesParksMapContent(
                         ) {
                             Button(
                                 onClick = {
-                                    val gmmIntentUri = Uri.parse("geo:${checkIn.latitude},${checkIn.longitude}?q=" + Uri.encode("${checkIn.parkName} Rennes"))
+                                    val gmmIntentUri = Uri.parse("geo:${checkIn.latitude},${checkIn.longitude}?q=" + Uri.encode(checkIn.parkName))
                                     val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
                                     context.startActivity(mapIntent)
                                 },
@@ -2152,7 +2137,7 @@ private fun RennesParksMapContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isFavoritesOnlyFilter) "🥾 Vos Itinéraires favoris :" else "🥾 Itinéraires balisés à Rennes :",
+                        text = if (isFavoritesOnlyFilter) "🥾 Vos Itinéraires favoris :" else "🥾 Itinéraires balisés en France :",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
@@ -2539,7 +2524,7 @@ private fun CollectiveWalksContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("🐕‍🦺 Sorties de Meute à Rennes", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = DogCoralDark)
+                            Text("🐕‍🦺 Sorties de Meute en France", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = DogCoralDark)
                             Text("Socialisez votre chien et partagez un moment convivial", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Button(
@@ -2752,7 +2737,7 @@ private fun SafetyAlertsContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // SECTION 0 : URGENCES VÉTÉRINAIRES 24/7 RENNES
+        // SECTION 0 : URGENCES VÉTÉRINAIRES 24/7 FRANCE
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -2773,13 +2758,13 @@ private fun SafetyAlertsContent(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Urgences Vétérinaires 24h/24 Rennes",
+                                text = "Urgences Vétérinaires 24h/24 France",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = Color.White
                             )
                             Text(
-                                text = "SOS Vétérinaires, CHV Oniris, Cliniques de garde",
+                                text = "3115 (Gratuit partout en France) & cliniques de garde",
                                 fontSize = 11.sp,
                                 color = Color.White.copy(alpha = 0.9f)
                             )
@@ -2826,7 +2811,7 @@ private fun SafetyAlertsContent(
                                 color = Color(0xFFC62828)
                             )
                             Text(
-                                text = "CAPAE-Ouest (Nantes/Rennes) • 02 40 68 77 40 (24/7)",
+                                text = "CAPAE-Ouest • 02 40 68 77 40 (Toute la France • 24/7)",
                                 fontSize = 10.sp,
                                 color = Color(0xFFB71C1C)
                             )
@@ -2886,7 +2871,7 @@ private fun SafetyAlertsContent(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "SOS Toutou Rennes (Urgences)",
+                                    text = "SOS Toutou France (Urgences)",
                                     fontWeight = FontWeight.Black,
                                     fontSize = 15.sp,
                                     color = Color(0xFFC62828)
@@ -3024,7 +3009,7 @@ private fun SafetyAlertsContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "✅ Aucun chien n'est actuellement signalé perdu à Rennes.",
+                        text = "✅ Aucun chien n'est actuellement signalé perdu.",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
@@ -3499,10 +3484,10 @@ fun CreateCollectiveWalkDialog(
     onCreate: (title: String, desc: String, loc: String, sector: String, dateTime: String, maxDogs: Int, ribbons: List<YellowRibbonStatus>) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
-    var locationName by remember { mutableStateOf("Parc des Gayeulles") }
-    var sector by remember { mutableStateOf("Rennes (Gayeulles)") }
+    var locationName by remember { mutableStateOf("") }
+    var sector by remember { mutableStateOf("France") }
     var dateTime by remember { mutableStateOf("Samedi prochain • 15h00") }
-    var description by remember { mutableStateOf("Petite balade conviviale et jeux d'eau.") }
+    var description by remember { mutableStateOf("Petite balade conviviale et jeux entre chiens.") }
     var maxDogs by remember { mutableStateOf(6) }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -3523,7 +3508,7 @@ fun CreateCollectiveWalkDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Titre de la balade") },
-                    placeholder = { Text("Ex: Ronde des toutous aux Prairies St-Martin") },
+                    placeholder = { Text("Ex: Balade conviviale des toutous au parc") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3531,7 +3516,8 @@ fun CreateCollectiveWalkDialog(
                 OutlinedTextField(
                     value = locationName,
                     onValueChange = { locationName = it },
-                    label = { Text("Lieu et point de RDV") },
+                    label = { Text("Lieu et point de RDV (Ville / Parc)") },
+                    placeholder = { Text("Ex: Parc de la Tête d'Or, Bois de Vincennes...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3594,7 +3580,7 @@ fun ReportDangerDialog(
 ) {
     var selectedType by remember { mutableStateOf(DangerType.CHENILLES_PROCESSIONNAIRES) }
     var title by remember { mutableStateOf("") }
-    var sector by remember { mutableStateOf("Rennes (Gayeulles)") }
+    var sector by remember { mutableStateOf("") }
     var locationDetails by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
 
@@ -3635,7 +3621,8 @@ fun ReportDangerDialog(
                 OutlinedTextField(
                     value = sector,
                     onValueChange = { sector = it },
-                    label = { Text("Quartier / Secteur rennais") },
+                    label = { Text("Ville / Quartier / Parc") },
+                    placeholder = { Text("Ex: Lyon (Tête d'Or), Paris (Vincennes), Nantes...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3685,7 +3672,7 @@ fun ReportLostDogDialog(
     var alertType by remember { mutableStateOf(LostOrFoundType.PERDU) }
     var dogName by remember { mutableStateOf("") }
     var breed by remember { mutableStateOf("Berger Australien") }
-    var sector by remember { mutableStateOf("Rennes (Gayeulles)") }
+    var sector by remember { mutableStateOf("France") }
     var timeDisplay by remember { mutableStateOf("Aujourd'hui vers 14h") }
     var description by remember { mutableStateOf("") }
     var signs by remember { mutableStateOf("Porte un collier rouge avec médaille") }
@@ -4218,7 +4205,7 @@ fun WalkLogbookContent(
                                                     name = log.partnerHumanName,
                                                     age = 28,
                                                     profession = "Ami(e) de balade",
-                                                    city = "Rennes",
+                                                    city = log.spotName.ifBlank { "France" },
                                                     distanceKm = 1.5,
                                                     bio = "Ami(e) de balade enregistré(e) dans le journal de bord",
                                                     favoriteSpots = listOf(log.spotName),
@@ -4280,7 +4267,7 @@ fun AddWalkLogDialog(
     var partnerHumanName by remember { mutableStateOf("") }
     var partnerDogName by remember { mutableStateOf("") }
     var partnerDogBreed by remember { mutableStateOf("") }
-    var spotName by remember { mutableStateOf("Prairies Saint-Martin (Rennes)") }
+    var spotName by remember { mutableStateOf("") }
     var distanceKmText by remember { mutableStateOf("3.5") }
     var durationMinutesText by remember { mutableStateOf("45") }
     var stars by remember { mutableStateOf(5) }
@@ -4357,7 +4344,8 @@ fun AddWalkLogDialog(
                 OutlinedTextField(
                     value = spotName,
                     onValueChange = { spotName = it },
-                    label = { Text("Lieu / Parc à Rennes") },
+                    label = { Text("Lieu / Parc") },
+                    placeholder = { Text("Ex: Parc de la Tête d'Or, Bord de Loire...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -4572,7 +4560,7 @@ private fun CanineWeatherCard(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Météo Rennes : ${weather.airTempC}°C",
+                                text = "Météo locale : ${weather.airTempC}°C",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
@@ -4646,7 +4634,7 @@ private fun CanineWeatherCard(
                 }
             }
 
-            // Alertes Environnementales Rennaises : Qualité de l'Air, Poussières & Cyanobactéries
+            // Alertes Environnementales : Qualité de l'Air, Poussières & Cyanobactéries
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -4671,7 +4659,7 @@ private fun CanineWeatherCard(
                         }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${weather.airQualityLabel} (Indice ${weather.airQualityIndex}/5 Rennes)",
+                            text = "${weather.airQualityLabel} (Indice ${weather.airQualityIndex}/5)",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF1B5E20)
@@ -4699,7 +4687,7 @@ private fun CanineWeatherCard(
                             Text(if (weather.cyanobacteriaWarning) "⚠️" else "💧", fontSize = 12.sp)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Plans d'eau Rennes",
+                                text = "Plans d'eau",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (weather.cyanobacteriaWarning) Color(0xFFC62828) else Color(0xFF0277BD)
@@ -4713,7 +4701,7 @@ private fun CanineWeatherCard(
                             color = if (weather.cyanobacteriaWarning) Color(0xFFB71C1C) else Color(0xFF01579B)
                         )
                         Text(
-                            text = "Apigné, Vilaine, Gayeulles",
+                            text = "Lacs, étangs, rivières & littoraux",
                             fontSize = 9.sp,
                             lineHeight = 12.sp,
                             color = if (weather.cyanobacteriaWarning) Color(0xFFC62828) else Color(0xFF0288D1),
@@ -4885,7 +4873,7 @@ private fun ServicesAndCommunityHelpContent(
     }
 
     val availableSectors = remember(mergedRequests) {
-        (listOf("Thabor", "Saint-Martin", "Gayeulles", "Villejean", "Gare", "Bréquigny", "Beaulieu") +
+        (listOf("Paris", "Lyon", "Marseille", "Toulouse", "Bordeaux", "Nantes", "Lille", "Rennes") +
             mergedRequests.mapNotNull { req -> req.sector.takeIf { it.isNotBlank() } })
             .distinct()
     }
@@ -4962,7 +4950,7 @@ private fun ServicesAndCommunityHelpContent(
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)) {
                             Text(
-                                text = "🎖️ Pros Rennes",
+                                text = "🎖️ Pros Canins",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
                                 color = if (subTab == 2) Color.White else MaterialTheme.colorScheme.onSurface
@@ -5568,7 +5556,7 @@ private fun ServicesAndCommunityHelpContent(
                             color = DogCoralDark
                         )
                         Text(
-                            text = "Resto, ciné, concert, travail tardif ou imprévu : demandez une garde bienveillante ou proposez de garder le chien d'un voisin rennais.",
+                            text = "Resto, ciné, concert, travail tardif ou imprévu : demandez une garde bienveillante ou proposez de garder le chien d'un voisin près de chez vous.",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 15.sp
@@ -5612,7 +5600,7 @@ private fun ServicesAndCommunityHelpContent(
                 )
             }
 
-            // Filtres par type d'entraide, créneau horaire & secteur Rennes
+            // Filtres par type d'entraide, créneau horaire & ville / secteur
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -5862,14 +5850,14 @@ private fun ServicesAndCommunityHelpContent(
                             Text("🎖️", fontSize = 20.sp)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Annuaire Pros Canins DogDate Rennes",
+                                text = "Annuaire Pros Canins DogDate France",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = DogTealDark
                             )
                         }
                         Text(
-                            text = "Professionnels bienveillants certifiés par la communauté canine rennaise (méthodes positives, respect du bien-être animal).",
+                            text = "Professionnels bienveillants recommandés par la communauté canine partout en France (méthodes positives, respect du bien-être animal).",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

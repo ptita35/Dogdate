@@ -34,7 +34,7 @@ fun NeighborhoodSectorPicker(
     onSectorSelected: (String) -> Unit,
     onCoordinatesDetected: ((Double, Double) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    label: String = "Quartier / Secteur de balade (Rennes) *"
+    label: String = "Ville / Secteur de balade (France) *"
 ) {
     val context = LocalContext.current
     var isExpanded by remember { mutableStateOf(false) }
@@ -64,11 +64,11 @@ fun NeighborhoodSectorPicker(
                     isExpanded = true
                 },
                 label = { Text(label) },
-                placeholder = { Text("Ex: Gayeulles, Maurepas, Thabor, Centre...") },
+                placeholder = { Text("Ex: Paris, Lyon, Marseille, Bordeaux, Rennes...") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.LocationOn,
-                        contentDescription = "Quartier",
+                        contentDescription = "Ville ou quartier",
                         tint = DogCoralPrimary
                     )
                 },
@@ -135,7 +135,16 @@ fun NeighborhoodSectorPicker(
                             onClick = {
                                 searchQuery = item.name
                                 onSectorSelected(item.name)
-                                onCoordinatesDetected?.invoke(item.latitude, item.longitude)
+                                if (item.id.startsWith("custom_")) {
+                                    NeighborhoodHelper.geocodeCityInFrance(context, item.name) { lat, lon, resolvedName ->
+                                        onCoordinatesDetected?.invoke(lat, lon)
+                                        if (!resolvedName.isNullOrBlank()) {
+                                            detectedMessage = "📍 Ville localisée : $resolvedName"
+                                        }
+                                    }
+                                } else {
+                                    onCoordinatesDetected?.invoke(item.latitude, item.longitude)
+                                }
                                 isExpanded = false
                             },
                             contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
@@ -156,7 +165,7 @@ fun NeighborhoodSectorPicker(
                     searchQuery = detectedItem.name
                     onSectorSelected(detectedItem.name)
                     onCoordinatesDetected?.invoke(detectedItem.latitude, detectedItem.longitude)
-                    detectedMessage = "📍 Quartier détecté via GPS : ${detectedItem.fullName}"
+                    detectedMessage = "📍 Ville détectée via GPS : ${detectedItem.fullName}"
                 }
             },
             colors = ButtonDefaults.filledTonalButtonColors(
@@ -184,7 +193,7 @@ fun NeighborhoodSectorPicker(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Auto-détecter mon quartier (Google Maps GPS)",
+                    text = "Auto-détecter ma ville (Google Maps GPS)",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -209,9 +218,9 @@ fun NeighborhoodSectorPicker(
             }
         }
 
-        // Puces d'accès direct aux quartiers phares (Gayeulles, Maurepas, Thabor / Centre, etc.)
+        // Puces d'accès direct aux principales villes de France
         Text(
-            text = "Accès rapide aux quartiers populaires :",
+            text = "Accès rapide aux villes de France :",
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -221,16 +230,18 @@ fun NeighborhoodSectorPicker(
             modifier = Modifier.fillMaxWidth()
         ) {
             val quickPicks = listOf(
-                "Gayeulles" to "🌳 Gayeulles",
-                "Maurepas" to "🏘️ Maurepas",
-                "Centre / Thabor" to "🌸 Thabor / Centre",
-                "Prairies Saint-Martin" to "🌾 Prairies St-Martin",
-                "Beauregard" to "🌾 Beauregard",
-                "Mail Mitterrand" to "🌊 Mail Mitterrand",
-                "Baud-Chardonnet" to "🏖️ Baud-Chardonnet",
-                "Sud-Gare" to "🚉 Sud-Gare",
-                "Bréquigny" to "🌲 Bréquigny",
-                "Cesson-Sévigné" to "🛶 Cesson-Sévigné"
+                "Paris" to "🗼 Paris",
+                "Lyon" to "🦁 Lyon",
+                "Marseille" to "⚓ Marseille",
+                "Toulouse" to "🌸 Toulouse",
+                "Bordeaux" to "🍇 Bordeaux",
+                "Nantes" to "⛵ Nantes",
+                "Lille" to "🧱 Lille",
+                "Strasbourg" to "🦢 Strasbourg",
+                "Nice" to "☀️ Nice",
+                "Montpellier" to "🌞 Montpellier",
+                "Rennes" to "🌳 Rennes",
+                "Grenoble" to "🏔️ Grenoble"
             )
             items(quickPicks) { (code, label) ->
                 FilterChip(

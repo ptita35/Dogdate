@@ -173,14 +173,14 @@ fun PawAsphaltExplainerDialog(
                         }
                     }
 
-                    // Bons réflexes à Rennes
+                    // Bons réflexes en balade
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("🌿 Les bons réflexes pour la balade :", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("1. Privilégiez les parcs ombragés et herbeux (Prairies Saint-Martin, Gayeulles, Bois de Champagne).", fontSize = 12.sp)
+                            Text("1. Privilégiez les parcs ombragés, sous-bois et chemins herbeux.", fontSize = 12.sp)
                             Text("2. Baladez tôt le matin (avant 10h) ou tard le soir (après 19h30).", fontSize = 12.sp)
                             Text("3. Marchez toujours côté herbe plutôt que sur le trottoir goudronné.", fontSize = 12.sp)
                             Text("4. Emportez une gourde d'eau fraîche et offrez des gorgées régulières.", fontSize = 12.sp)

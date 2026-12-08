@@ -38,7 +38,7 @@ import coil.compose.AsyncImage
 import com.example.model.LostDogAlert
 
 /**
- * Dialogue affichant une affiche officielle prête à imprimer ou à partager pour un chien perdu à Rennes
+ * Dialogue affichant une affiche officielle prête à imprimer ou à partager pour un chien perdu en France
  */
 @Composable
 fun LostDogPosterDialog(
@@ -48,7 +48,7 @@ fun LostDogPosterDialog(
     val context = LocalContext.current
 
     val shareText = """
-🚨 AVIS DE RECHERCHE - CHIEN PERDU À RENNES 🚨
+🚨 AVIS DE RECHERCHE - CHIEN PERDU 🚨
 
 Nom : ${alert.dogName.uppercase()}
 Race : ${alert.breed}
@@ -63,7 +63,7 @@ ${if (alert.distinctiveSigns.isNotBlank()) "Signes distinctifs : ${alert.distinc
 Maître : ${alert.ownerName}
 Téléphone : ${alert.ownerPhone}
 
-Partagé depuis l'application canine communautaire de Rennes 🐕
+Partagé depuis l'application canine communautaire DogDate France 🐕
     """.trimIndent()
 
     Dialog(
@@ -141,7 +141,7 @@ Partagé depuis l'application canine communautaire de Rennes 🐕
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
-                                        text = "CHIEN PERDU À RENNES & MÉTROPOLE",
+                                        text = "CHIEN PERDU • ALERTE NATIONALE",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
                                         color = Color(0xFFFFEBEE),

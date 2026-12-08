@@ -90,7 +90,7 @@ fun SosPoisonEmergencyView(
                             color = Color(0xFFC62828)
                         )
                         Text(
-                            text = "CAPAE-Ouest (Oniris Nantes / Rennes) • 24h/24 & 7j/7",
+                            text = "CAPAE-Ouest (Oniris Nantes) • Couverture France 24h/24 & 7j/7",
                             fontSize = 10.sp,
                             color = Color(0xFFB71C1C)
                         )

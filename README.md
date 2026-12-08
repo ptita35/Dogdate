@@ -1,6 +1,6 @@
 # 🐾 DogDate — Balades, Rencontres & Communauté Canine
 
-**DogDate** est une application Android pensée pour les propriétaires de chiens, les passionnés d'animaux et les pet-sitters autour de **Rennes Métropole**. Elle réunit dans une même application l'organisation de balades adaptées au caractère de chaque chien, la découverte des parcs locaux, le suivi santé et bien-être au quotidien, la sécurité en promenade et l'entraide locale.
+**DogDate** est une application Android pensée pour les propriétaires de chiens, les passionnés d'animaux et les pet-sitters partout en **France**. Elle réunit dans une même application l'organisation de balades adaptées au caractère de chaque chien, la découverte des parcs locaux, le suivi santé et bien-être au quotidien, la sécurité en promenade et l'entraide locale.
 
 - 🌐 **Site Web DogDate** : [Accéder au site en ligne](https://ais-pre-e5ygfuls7h5k35strea3zh-574165838451.europe-west2.run.app)
 - 📦 **Dépôt GitHub** : [github.com/ptita35/Dogdate](https://github.com/ptita35/Dogdate)
@@ -29,14 +29,14 @@
   - Indicateur **Ruban Jaune** (sensibilité, sociabilité et besoin d'espace).
   - Entente détaillée (mâles, femelles, grands chiens, petits chiens, enfants) et statut de stérilisation.
 - **Favoris Secrets ⭐** : enregistrement en favori avec envoi différé programmable (de 2 jours à 1 semaine) accompagné d'un message d'accroche sans notification ni pression.
-- **Recherche avancée & Filtres multicritères** : tri et filtrage par race, âge, taille, niveau d'énergie, distance maximale, secteur/quartier de Rennes Métropole et présence ou non d'animal.
+- **Recherche avancée & Filtres multicritères** : tri et filtrage par race, âge, taille, niveau d'énergie, distance maximale, ville ou secteur en France et présence ou non d'animal.
 - **Onglet À Proximité** : détection géolocalisée des profils autour de soi avec rayon ajustable en temps réel.
 - **Balade Éclair ⚡** : signalement de disponibilité immédiate (1h ou 2h) dans un rayon de 2 km pour trouver un binôme sur l'instant.
 
 ### 3. Messagerie, Matchs & Planification Duo
 - **Espace 3 sections** : *Messagerie*, *Affinités (Matchs)* et *Favoris*, avec recherche instantanée par maître, chien, secteur ou contenu de message.
 - **Chat en temps réel** : envoi de messages et de photos, invitation à une **balade en duo** (avec ajout possible au calendrier Android) et check-list de première rencontre.
-- **Assistant IA d'accroche** : suggestions de messages personnalisés selon 4 tons (*Compliment Canin*, *Balade à Rennes*, *Humour & Fun*, *De toutou à toutou*) et consignes libres.
+- **Assistant IA d'accroche** : suggestions de messages personnalisés selon 4 tons (*Compliment Canin*, *Balade locale*, *Humour & Fun*, *De toutou à toutou*) et consignes libres.
 
 ### 4. Carte Interactive, Parcs & Communauté (7 onglets)
 - **Carte & Parcs** :
@@ -56,7 +56,7 @@
 - **Minuteur de dernière sortie** : suivi du temps écoulé depuis la dernière promenade.
 - **Balade en sécurité** : session partagée avec un proche de confiance, heure de retour prévue et alerte SMS / notification en cas de retard.
 - **SOS Chien Perdu / Trouvé** : alerte géolocalisée dans un rayon configurable et générateur d'affiche d'urgence prête à partager (WhatsApp, SMS, presse-papier).
-- **Urgences Vétérinaires & Anti-Poison** : appel direct en 1 clic vers le **CAPAE-Ouest** (`02 40 68 77 40`) et le **CNITV Lyon**, annuaire des urgences vétérinaires 24/7 à Rennes et fiches toxicologiques.
+- **Urgences Vétérinaires & Anti-Poison** : appel direct en 1 clic vers le **CAPAE-Ouest** (`02 40 68 77 40`), le **CNITV Lyon** et le **3115** (urgences vétérinaires gratuit partout en France), annuaire des urgences 24/7 par géolocalisation et fiches toxicologiques.
 
 ### 6. Santé, Nutrition, Éducation & Calculateurs Canins
 - **Carnet de Santé complet (6 onglets)** :

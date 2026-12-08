@@ -193,7 +193,7 @@ fun AddLocalProfessionalDialog(
 ) {
     var name by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Vétérinaire") }
-    var sector by remember { mutableStateOf("Rennes Centre") }
+    var sector by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
@@ -207,7 +207,7 @@ fun AddLocalProfessionalDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Partagez un vétérinaire, ostéo, toiletteur ou éducateur bienveillant à Rennes.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Partagez un vétérinaire, ostéo, toiletteur ou éducateur bienveillant près de chez vous.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 categories.forEach { cat ->
                     FilterChip(
                         selected = category == cat,
@@ -216,7 +216,7 @@ fun AddLocalProfessionalDialog(
                     )
                 }
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nom du cabinet / professionnel") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = sector, onValueChange = { sector = it }, label = { Text("Secteur (ex: Rennes Thabor)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = sector, onValueChange = { sector = it }, label = { Text("Ville / Secteur (ex: Lyon, Paris, Bordeaux...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Adresse") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Téléphone") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Pourquoi vous le recommandez") }, maxLines = 2, modifier = Modifier.fillMaxWidth())

@@ -204,7 +204,7 @@ fun HeatCycleTrackerView(
 
                     Text(
                         text = if (isInHeatNow)
-                            "Pendant toute la durée des chaleurs, les balades de groupe et les caniparcs (Thabor, Gayeulles) sont formellement déconseillés. Les phéromones féminines rendent les mâles entiers particulièrement excités et peuvent provoquer de violentes bagarres de meute."
+                            "Pendant toute la durée des chaleurs, les balades de groupe et les caniparcs sont formellement déconseillés. Les phéromones féminines rendent les mâles entiers particulièrement excités et peuvent provoquer de violentes bagarres de meute."
                         else
                             "Les chaleurs surviennent généralement tous les 6 mois (au printemps et à l'automne). Pensez à tenir votre chienne en laisse courte dès l'apparition des premiers saignements.",
                         fontSize = 10.sp,

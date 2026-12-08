@@ -227,7 +227,7 @@ fun MasterCertificationDialog(
                         value = certText,
                         onValueChange = { certText = it },
                         label = { Text("Texte de validation") },
-                        placeholder = { Text("Ex: DogDate - Lucas & Max à Rennes") },
+                        placeholder = { Text("Ex: DogDate - Lucas & Max") },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("certif_text_field"),

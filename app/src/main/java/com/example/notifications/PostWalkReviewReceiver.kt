@@ -10,7 +10,7 @@ class PostWalkReviewReceiver : BroadcastReceiver() {
         val partnerName = intent.getStringExtra(EXTRA_PARTNER_NAME) ?: "votre binôme"
         val dogName = intent.getStringExtra(EXTRA_DOG_NAME) ?: "son chien"
         val walkId = intent.getStringExtra(EXTRA_WALK_ID) ?: "walk_${System.currentTimeMillis()}"
-        val spotName = intent.getStringExtra(EXTRA_SPOT_NAME) ?: "Parc de Rennes"
+        val spotName = intent.getStringExtra(EXTRA_SPOT_NAME) ?: "Parc de balade"
 
         DogDatingNotificationHelper.showPostWalkReviewNotification(
             context = context,

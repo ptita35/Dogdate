@@ -101,7 +101,7 @@ object BetaFeedbackHelper {
     val FAVORITE_FEATURES_OPTIONS = listOf(
         "Rencontres & Découverte",
         "Balade Éclair & Proximité",
-        "Carte Rennes & Signalements",
+        "Carte France & Signalements",
         "Traceur de parcours & Boucles",
         "Garde Pro & Rendez-vous",
         "Quiz Adoption & Refuges",
@@ -144,7 +144,7 @@ object BetaFeedbackHelper {
         "Alléger les écrans",
         "Plus de filtres de recherche",
         "Synchro Google Agenda",
-        "Plus de refuges / SPA 35",
+        "Plus de refuges / SPA",
         "Messagerie vocale améliorée",
         "Parrainage entre voisins",
         "Mode hors-ligne complet"
@@ -238,7 +238,7 @@ object BetaFeedbackHelper {
 
         return buildString {
             appendLine("=== QUESTIONNAIRE PÉRIODE DE TEST BÊTA ===")
-            appendLine("Testeur / Pseudo : $participantDisplay · Secteur : ${locality.ifBlank { "Rennes" }}")
+            appendLine("Testeur / Pseudo : $participantDisplay · Secteur : ${locality.ifBlank { "France" }}")
             appendLine("Parcours testé : ${submission.testedMode}")
             appendLine()
             appendLine("📊 ÉVALUATION GLOBALE")
@@ -1342,7 +1342,7 @@ private fun BetaSubmissionSuccessView(
         )
 
         Text(
-            text = "Votre questionnaire (${submission.overallRating}/5 ★ · NPS ${submission.npsScore}/10) a bien été transmis au support officiel dogdate@netc.fr et enregistré dans le dossier « Google AI studio » / tableau « DogDate Rennes - Avis Bêta ».",
+            text = "Votre questionnaire (${submission.overallRating}/5 ★ · NPS ${submission.npsScore}/10) a bien été transmis au support officiel dogdate@netc.fr et enregistré dans le dossier « Google AI studio » / tableau « DogDate France - Avis Bêta ».",
             fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

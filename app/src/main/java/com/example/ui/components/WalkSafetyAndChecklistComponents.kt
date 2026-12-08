@@ -44,7 +44,7 @@ fun SafetyWalkDialog(
     val context = LocalContext.current
     var contactName by remember { mutableStateOf(savedTrustedContact.name) }
     var contactPhone by remember { mutableStateOf(savedTrustedContact.phone) }
-    var location by remember { mutableStateOf(defaultLocation.ifBlank { "Parc du Thabor (Rennes)" }) }
+    var location by remember { mutableStateOf(defaultLocation.ifBlank { "Parc à proximité" }) }
     var dateTime by remember { mutableStateOf(defaultDateTime.ifBlank { "Aujourd'hui" }) }
     var expectedDurationMinutes by remember { mutableIntStateOf(90) }
 

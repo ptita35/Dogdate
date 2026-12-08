@@ -309,7 +309,7 @@ fun AdminDashboardDialog(
                                     }
                                 }
                                 Text(
-                                    text = "$adminEmail • DogDate Rennes",
+                                    text = "$adminEmail • DogDate France",
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp,
                                     color = Color(0xFFCBD5E1),
@@ -1122,8 +1122,8 @@ fun AdminDashboardDialog(
                                 item {
                                     AssistChip(
                                         onClick = {
-                                            broadcastTitle = "Balade collective ce week-end à Rennes 🐾"
-                                            broadcastMessage = "Rejoignez-nous samedi matin aux Prairies Saint-Martin ! Pensez à l'eau et aux friandises."
+                                            broadcastTitle = "Balade collective ce week-end 🐾"
+                                            broadcastMessage = "Rejoignez-nous ce week-end pour une grande balade au parc ! Pensez à l'eau et aux friandises."
                                         },
                                         label = { Text("🌳 Balade Meute", fontSize = 10.5.sp) }
                                     )
@@ -1246,7 +1246,7 @@ fun AdminDashboardDialog(
                                 value = broadcastTitle,
                                 onValueChange = { broadcastTitle = it },
                                 label = { Text("Titre de la notification / annonce") },
-                                placeholder = { Text("Ex: Nouvelle balade au Thabor ce weekend !") },
+                                placeholder = { Text("Ex: Nouvelle balade collective ce weekend !") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )

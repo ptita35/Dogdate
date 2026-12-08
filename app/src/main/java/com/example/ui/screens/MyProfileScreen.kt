@@ -694,7 +694,7 @@ fun MyProfileScreen(
                     )
                     val ageLabel = if (userProfile.calculatedAge > 0) ", ${userProfile.calculatedAge} ans" else ""
                     Text(
-                        text = "${userProfile.firstName.ifBlank { "Membre" }}$ageLabel • ${userProfile.locality.ifBlank { "Rennes" }}",
+                        text = "${userProfile.firstName.ifBlank { "Membre" }}$ageLabel • ${userProfile.locality.ifBlank { "France" }}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = DogCoralPrimary
@@ -1203,7 +1203,7 @@ fun MyProfileScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Passeport des Parcs & Badges Rennes",
+                            text = "Passeport des Parcs & Badges",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
@@ -1785,7 +1785,7 @@ fun MyProfileScreen(
                         value = businessInput,
                         onValueChange = { businessInput = it },
                         label = { Text("Nom commercial / Enseigne") },
-                        placeholder = { Text("Ex: Les Pattes Rennaises") },
+                        placeholder = { Text("Ex: Les Pattes Heureuses") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2265,7 +2265,7 @@ fun MyProfileScreen(
 
                     // APERÇU DE LA CARTE EN RECHERCHE :
                     // 1. Prénom, Âge
-                    // 2. Secteur/Quartier (Gayeulles, Maurepas, Centre, etc.)
+                    // 2. Ville / Secteur (Paris, Lyon, Bordeaux, etc.)
                     // 3. Nom toutou, Âge toutou, Race toutou
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         // 1. Prénom, Âge
@@ -2678,7 +2678,7 @@ fun MyProfileScreen(
                             fontSize = 15.sp
                         )
                         Text(
-                            text = "Gayeulles, Maurepas, Thabor / Centre, etc. (avec auto-fill GPS)",
+                            text = "Paris, Lyon, Marseille, Bordeaux, Nantes, Rennes... (avec auto-fill GPS)",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -3352,7 +3352,7 @@ fun MyProfileScreen(
                     }
                 } else {
                     Text(
-                        text = "Validez votre compte en vous prenant en photo avec votre chien ou un mot manuscrit 'DogDate' pour rassurer les autres maîtres rennais (non obligatoire).",
+                        text = "Validez votre compte en vous prenant en photo avec votre chien ou un mot manuscrit 'DogDate' pour rassurer les autres membres (non obligatoire).",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3999,7 +3999,7 @@ fun MyProfileScreen(
                     .testTag("profile_open_shelter_showcase_button"),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DogCoralDark)
             ) {
-                Text("🏡 Refuges SPA 35", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("🏡 Refuges SPA", fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
 
@@ -4172,7 +4172,7 @@ fun MyProfileScreen(
                     )
                 }
                 Text(
-                    text = "DogDate Rennes Métropole • Support : dogdate@netc.fr",
+                    text = "DogDate France • Support : dogdate@netc.fr",
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -4371,7 +4371,7 @@ fun MyProfileScreen(
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text("• Votre profil et coordonnées à Rennes", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("• Vos informations de profil et localisation", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text("• Vos toutous (${userProfile.dogName.ifBlank { "vos chiens" }})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text("• Vos selfies et photos", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text("• Vos messages et vos matchs", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -4467,7 +4467,7 @@ fun MyProfileScreen(
         )
     }
 
-    // Modal Urgences Vétérinaires Rennes 24/7
+    // Modal Urgences Vétérinaires 24/7 France
     if (isVetEmergenciesOpen) {
         VetEmergenciesDialog(
             clinics = DogDatingData.RENNES_VET_EMERGENCIES,
@@ -4517,7 +4517,7 @@ fun MyProfileScreen(
                 ) {
                     CguSection(
                         title = "1. Objet de l'application DogDate",
-                        body = "DogDate met en relation les propriétaires de chiens à Rennes Métropole pour organiser des balades conviviales, suivre le carnet de santé canin, signaler les dangers locaux et consulter des offres de pet-sitting."
+                        body = "DogDate met en relation les propriétaires et passionnés de chiens partout en France pour organiser des balades conviviales, suivre le carnet de santé canin, signaler les dangers locaux et consulter des offres de pet-sitting."
                     )
                     CguSection(
                         title = "2. Compte utilisateur & Âge minimum",

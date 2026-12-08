@@ -82,7 +82,7 @@ import com.google.android.gms.tasks.CancellationTokenSource
 
 /**
  * Modale de Check-in « En balade maintenant » propulsée par l'API de localisation Google Play Services.
- * Détecte le parc canin le plus proche à Rennes, calcule les distances réelles et signale la présence en temps réel sur la carte.
+ * Détecte le parc canin le plus proche partout en France, calcule les distances réelles et signale la présence en temps réel sur la carte.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -102,7 +102,7 @@ fun GoogleWalkCheckInDialog(
     ) -> Unit
 ) {
     val context = LocalContext.current
-    val allSpots = remember { DogDatingData.RENNES_PARK_SPOTS }
+    val allSpots = remember { DogDatingData.FRANCE_PARK_SPOTS }
 
     // État de la géolocalisation Google Play Services
     var isLocating by remember { mutableStateOf(false) }
@@ -111,7 +111,7 @@ fun GoogleWalkCheckInDialog(
             if (initialLatitude != null && initialLongitude != null && initialLatitude != 0.0) {
                 initialLatitude to initialLongitude
             } else {
-                LocationHelper.DEFAULT_RENNES_LAT to LocationHelper.DEFAULT_RENNES_LON
+                LocationHelper.DEFAULT_FRANCE_LAT to LocationHelper.DEFAULT_FRANCE_LON
             }
         )
     }
@@ -211,7 +211,7 @@ fun GoogleWalkCheckInDialog(
                                 }
                             } else {
                                 isGoogleVerified = false
-                                locationStatusMessage = "Signal GPS indisponible. Utilisation de la position par défaut (Rennes)."
+                                locationStatusMessage = "Signal GPS indisponible. Vous pouvez choisir ou saisir un parc manuellement."
                             }
                         }
                     }

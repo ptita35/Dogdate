@@ -52,7 +52,7 @@ fun SosPoisonEmergencyDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "CAPAE-Ouest (Oniris Nantes/Rennes) • 24/7",
+                                text = "CAPAE-Ouest & CNITV Lyon • France 24/7",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

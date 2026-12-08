@@ -310,7 +310,7 @@ object BackgroundEmailHelper {
                 toEmail = DOGDATE_SUPPORT_EMAIL,
                 replyToEmail = DOGDATE_SUPPORT_EMAIL,
                 subject = "[DogDate Test Gmail API] Vérification boîte $DOGDATE_SUPPORT_EMAIL",
-                bodyText = "Bonjour,\n\nCeci est un test de diagnostic envoyé via l'API officielle Gmail (OAuth 2.0) depuis DogDate Rennes le $nowStr.\nExpéditeur : $ADMIN_GMAIL_ACCOUNT\nDestinataire : $DOGDATE_SUPPORT_EMAIL\n\nSi vous lisez ce message dans votre boîte DogDate, l'envoi sécurisé fonctionne parfaitement !\n\nÉquipe DogDate",
+                bodyText = "Bonjour,\n\nCeci est un test de diagnostic envoyé via l'API officielle Gmail (OAuth 2.0) depuis DogDate France le $nowStr.\nExpéditeur : $ADMIN_GMAIL_ACCOUNT\nDestinataire : $DOGDATE_SUPPORT_EMAIL\n\nSi vous lisez ce message dans votre boîte DogDate, l'envoi sécurisé fonctionne parfaitement !\n\nÉquipe DogDate",
                 attachmentBytes = null,
                 attachmentFilename = ""
             )
@@ -332,7 +332,7 @@ object BackgroundEmailHelper {
         attachmentBytes: ByteArray?
     ): PendingEmailPayload {
         val emailBody = buildString {
-            append("Nouvelle demande transmise depuis DogDate Rennes :\n\n")
+            append("Nouvelle demande transmise depuis DogDate France :\n\n")
             append("Expéditeur : ${item.userName} (${item.senderEmail})\n")
             if (item.senderUserId.isNotBlank()) append("ID Utilisateur : ${item.senderUserId}\n")
             if (item.dogName.isNotBlank()) append("Chien : ${item.dogName}\n")
@@ -615,7 +615,7 @@ object BackgroundEmailHelper {
             sb.append("Reply-To: <$replyToEmail>\r\n")
         }
         sb.append("Subject: =?UTF-8?B?$encodedSubject?=\r\n")
-        sb.append("X-Mailer: DogDate-Rennes/1.0\r\n")
+        sb.append("X-Mailer: DogDate-France/1.0\r\n")
         sb.append("MIME-Version: 1.0\r\n")
 
         if (attachmentBytes != null && attachmentBytes.isNotEmpty()) {

@@ -100,7 +100,7 @@ fun WidgetPreviewDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("🐾 DogDate • Santé Canin", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFFE64A19))
-                            Text("Rennes 📍", fontSize = 10.sp, color = Color(0xFF78909C))
+                            Text("France 📍", fontSize = 10.sp, color = Color(0xFF78909C))
                         }
 
                         HorizontalDivider(color = Color(0xFFFFE0B2), thickness = 1.dp)

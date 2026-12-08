@@ -105,7 +105,8 @@ object DiscoveryFilterHelper {
                     kidsMatch && temperamentMatch && playStyleMatch
             }
 
-            val cityMatch = criteria.selectedCity == "Tous les secteurs" ||
+            val cityMatch = criteria.selectedCity == "Toute la France" ||
+                criteria.selectedCity == "Tous les secteurs" ||
                 profile.human.city.contains(criteria.selectedCity.substringBefore(" ("), ignoreCase = true) ||
                 criteria.selectedCity.contains(profile.human.city.substringBefore(" ("), ignoreCase = true)
 

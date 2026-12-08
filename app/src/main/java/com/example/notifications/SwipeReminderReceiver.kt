@@ -11,7 +11,7 @@ class SwipeReminderReceiver : BroadcastReceiver() {
         Log.d("SwipeReminderReceiver", "Alarm fired: triggering swipe reminder notification")
         DogDatingNotificationHelper.showSwipeReminderNotification(
             context = context,
-            title = "🐾 De nouveaux toutous vous attendent à Rennes !",
+            title = "🐾 De nouveaux toutous vous attendent près de chez vous !",
             message = "Des maîtres ont ajouté leurs profils aujourd'hui. Venez swiper pour trouver de nouveaux amis de balade !"
         )
     }

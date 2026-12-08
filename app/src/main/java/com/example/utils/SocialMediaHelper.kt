@@ -6,7 +6,7 @@ import android.net.Uri
 import android.widget.Toast
 
 /**
- * Utilitaire pour ouvrir et formater les réseaux sociaux des maîtres et chiens de Rennes
+ * Utilitaire pour ouvrir et formater les réseaux sociaux des maîtres et chiens en France
  */
 object SocialMediaHelper {
 

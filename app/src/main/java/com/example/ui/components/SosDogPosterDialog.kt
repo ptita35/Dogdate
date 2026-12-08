@@ -55,8 +55,8 @@ fun SosDogPosterDialog(
                 
                 📞 CONTACTEZ LE MAÎTRE EN URGENCE : ${alert.ownerPhone} (${alert.ownerName})
                 
-                Partagez au maximum autour de Rennes et alentours ! Merci pour votre aide.
-                #DogDate #ChienPerdu #Rennes #SolidariteCanine
+                Partagez au maximum autour de ${alert.lastSeenSector.ifBlank { "vous" }} et alentours ! Merci pour votre aide.
+                #DogDate #ChienPerdu #France #SolidariteCanine
             """.trimIndent()
 
             val sendIntent = Intent().apply {
@@ -321,7 +321,7 @@ fun SosDogPosterDialog(
 
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Affiche générée par l'application DogDate Rennes • Ne pas arracher",
+                            text = "Affiche générée par l'application DogDate France • Ne pas arracher",
                             fontSize = 10.sp,
                             color = Color.Gray,
                             textAlign = TextAlign.Center

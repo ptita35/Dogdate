@@ -197,7 +197,7 @@ class ExampleUnitTest {
 
     val valid = invalid.copy(
       overallRating = 4,
-      favoriteFeatures = setOf("Rencontres & Découverte", "Carte Rennes & Signalements", "Bien-être, Alimentation & Éduc"),
+      favoriteFeatures = setOf("Rencontres & Découverte", "Carte France & Signalements", "Bien-être, Alimentation & Éduc"),
       improvementAreas = setOf("Interface trop dense", "Navigation entre onglets"),
       bugStatuses = multiBugSet,
       affectedScreens = setOf("Carte / Parcs", "Messages & Favoris"),
@@ -218,7 +218,7 @@ class ExampleUnitTest {
     val report = com.example.ui.components.BetaFeedbackHelper.buildFormattedReport(valid, "Camille", "Rennes Thabor")
     assertTrue(report.contains("CamilleRennes"))
     assertTrue(report.contains("Rennes Thabor"))
-    assertTrue(report.contains("Carte Rennes & Signalements"))
+    assertTrue(report.contains("Carte France & Signalements"))
     assertTrue(report.contains("Interface trop dense, Navigation entre onglets"))
     assertTrue(report.contains("Problème visuel / mise en page, Lenteur / blocage"))
     assertTrue(report.contains("Carte / Parcs, Messages & Favoris"))
@@ -750,5 +750,67 @@ class ExampleUnitTest {
     assertEquals("ad_1", com.example.ui.SponsorAdSelector.selectAdForSwipe(listOf(ad1, adInactive, ad3), 60)?.id)
     assertNull(com.example.ui.SponsorAdSelector.selectAdForSwipe(listOf(adInactive), 20))
     assertNull(com.example.ui.SponsorAdSelector.selectAdForSwipe(emptyList(), 20))
+  }
+
+  @Test
+  fun `neighborhood helper covers major french cities nationwide`() {
+    val names = com.example.location.NeighborhoodHelper.ALL_NEIGHBORHOODS.map { it.name }
+    val expectedCities = listOf("Paris", "Lyon", "Marseille", "Toulouse", "Bordeaux", "Nantes", "Lille", "Nice", "Strasbourg", "Rennes")
+    expectedCities.forEach { city ->
+      assertTrue("NeighborhoodHelper should include $city", city in names)
+    }
+    assertTrue(com.example.data.DogDatingData.CITIES.first() == "Toute la France")
+    assertTrue(com.example.data.DogDatingData.CITIES.containsAll(listOf("Paris", "Lyon", "Marseille", "Bordeaux")))
+  }
+
+  @Test
+  fun `discovery filter helper matches Toute la France across cities and filters specific French cities`() {
+    val lyonProfile = com.example.model.DatingProfile(
+      id = "user_lyon",
+      human = com.example.model.HumanProfile(
+        id = "h_lyon",
+        name = "Chloé",
+        gender = com.example.model.UserGender.FEMME,
+        datingIntent = com.example.model.DatingIntent.AMITIE,
+        age = 27,
+        profession = "Illustratrice",
+        city = "Lyon",
+        distanceKm = 2.0,
+        bio = "Balades au Parc de la Tête d'Or",
+        favoriteSpots = listOf("Parc de la Tête d'Or"),
+        walkHabits = "Matin",
+        hasPet = true
+      ),
+      dog = com.example.model.DogProfile(
+        name = "Nala",
+        breed = com.example.model.DogBreed.GOLDEN_RETRIEVER,
+        ageYears = 3,
+        size = com.example.model.DogSize.MOYEN,
+        energy = com.example.model.DogEnergy.TRES_ACTIF
+      ),
+      compatibilityPercentage = 92
+    )
+    val parisProfile = lyonProfile.copy(
+      id = "user_paris",
+      human = lyonProfile.human.copy(id = "h_paris", name = "Julien", gender = com.example.model.UserGender.HOMME, city = "Paris"),
+      dog = lyonProfile.dog.copy(name = "Rocky")
+    )
+    val allFrance = com.example.ui.DiscoveryFilterHelper.filterProfiles(
+      profiles = listOf(lyonProfile, parisProfile),
+      criteria = com.example.model.FilterCriteria(selectedCity = "Toute la France", maxDistanceKm = 50f),
+      userPreferences = UserProfileData(isAccountCreated = false),
+      currentUserId = "me_fr",
+      isIgnoredOrAdmin = { false }
+    )
+    assertEquals(listOf("user_lyon", "user_paris"), allFrance.profiles.map { it.id })
+
+    val lyonOnly = com.example.ui.DiscoveryFilterHelper.filterProfiles(
+      profiles = listOf(lyonProfile, parisProfile),
+      criteria = com.example.model.FilterCriteria(selectedCity = "Lyon", maxDistanceKm = 50f),
+      userPreferences = UserProfileData(isAccountCreated = false),
+      currentUserId = "me_fr",
+      isIgnoredOrAdmin = { false }
+    )
+    assertEquals(listOf("user_lyon"), lyonOnly.profiles.map { it.id })
   }
 }

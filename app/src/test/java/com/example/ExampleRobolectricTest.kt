@@ -229,6 +229,35 @@ class ExampleRobolectricTest {
   }
 
   @Test
+  fun `verify weather spot suggestion service works nationwide in Lyon Paris and rural France`() {
+    val lyonSpot = com.example.data.WeatherSpotService.suggestBestSpot(
+      userLat = 45.7640,
+      userLon = 4.8357,
+      partnerLat = 45.7772,
+      partnerLon = 4.8552
+    )
+    org.junit.Assert.assertTrue("Expected Lyon spot, got ${lyonSpot.spotName}", lyonSpot.spotName.contains("Lyon", ignoreCase = true))
+
+    val parisSpot = com.example.data.WeatherSpotService.suggestBestSpot(
+      userLat = 48.8566,
+      userLon = 2.3522,
+      partnerLat = 48.8809,
+      partnerLon = 2.3828
+    )
+    org.junit.Assert.assertTrue("Expected Paris spot, got ${parisSpot.spotName}", parisSpot.spotName.contains("Paris", ignoreCase = true))
+
+    val creuseMidpoint = com.example.data.WeatherSpotService.suggestBestSpot(
+      userLat = 46.1700,
+      userLon = 1.8700,
+      partnerLat = 46.1800,
+      partnerLon = 1.8800
+    )
+    org.junit.Assert.assertTrue(creuseMidpoint.spotName.isNotBlank())
+    org.junit.Assert.assertTrue(creuseMidpoint.latitude in 46.17..46.18)
+    org.junit.Assert.assertTrue(creuseMidpoint.longitude in 1.87..1.88)
+  }
+
+  @Test
   fun `verify dog multiple photos and master certification models`() {
     val dog = com.example.model.DogProfile(
       id = "dog_1",

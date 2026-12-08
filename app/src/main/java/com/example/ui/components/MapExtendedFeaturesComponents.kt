@@ -48,7 +48,7 @@ fun LiveGpsWalkTrackerCard(
     var isRunning by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     var distanceKm by remember { mutableDoubleStateOf(0.0) }
-    var selectedSpot by remember { mutableStateOf(DogDatingData.RENNES_PARK_SPOTS.first().name) }
+    var selectedSpot by remember { mutableStateOf(DogDatingData.FRANCE_PARK_SPOTS.first().name) }
 
     LaunchedEffect(isRunning) {
         while (isRunning) {
@@ -99,7 +99,7 @@ fun LiveGpsWalkTrackerCard(
             }
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(DogDatingData.RENNES_PARK_SPOTS.take(5)) { spot ->
+                items(DogDatingData.FRANCE_PARK_SPOTS.take(6)) { spot ->
                     FilterChip(
                         selected = selectedSpot == spot.name,
                         onClick = { selectedSpot = spot.name },
@@ -331,9 +331,9 @@ fun WazeMapReportsSection(
                         onClick = {
                             GoogleMapsHelper.openAreaMap(
                                 context = context,
-                                latitude = 48.1173,
-                                longitude = -1.6778,
-                                query = "${report.locationName} Rennes"
+                                latitude = com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+                                longitude = com.example.location.LocationHelper.DEFAULT_FRANCE_LON,
+                                query = report.locationName
                             )
                         },
                         modifier = Modifier
@@ -360,8 +360,8 @@ fun WazeMapReportsSection(
     }
 
     selectedTypeToAdd?.let { reportType ->
-        var locationName by remember { mutableStateOf(DogDatingData.RENNES_PARK_SPOTS.first().name) }
-        var sector by remember { mutableStateOf(DogDatingData.RENNES_PARK_SPOTS.first().sector) }
+        var locationName by remember { mutableStateOf("") }
+        var sector by remember { mutableStateOf("France") }
         var note by remember { mutableStateOf("") }
 
         AlertDialog(
@@ -600,8 +600,8 @@ fun CollectiveWalkPollsAndAlbumSection(
 
     if (isCreatePollOpen) {
         var question by remember { mutableStateOf("Quel créneau vous arrange le mieux ?") }
-        var opt1 by remember { mutableStateOf("Samedi 10h · Gayeulles") }
-        var opt2 by remember { mutableStateOf("Dimanche 14h · Thabor") }
+        var opt1 by remember { mutableStateOf("Samedi 10h · Grand Parc") }
+        var opt2 by remember { mutableStateOf("Dimanche 14h · Bord de l'eau") }
 
         AlertDialog(
             onDismissRequest = { isCreatePollOpen = false },

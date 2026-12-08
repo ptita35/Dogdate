@@ -57,8 +57,9 @@ fun NearbyDogsScreen(
     fallbackProfiles: List<DatingProfile> = emptyList(),
     modifier: Modifier = Modifier
 ) {
-    val displayLat = userLatitude ?: 48.1173
-    val displayLon = userLongitude ?: -1.6778
+    val hasLiveGps = userLatitude != null && userLongitude != null
+    val displayLat = userLatitude ?: 0.0
+    val displayLon = userLongitude ?: 0.0
     var isAroundMeDropdownExpanded by remember { mutableStateOf(false) }
     var isLegendVisible by remember { mutableStateOf(false) }
     var focusFilter by remember { mutableStateOf("ALL") } // ALL, WITH_PET, NO_PET
@@ -155,8 +156,13 @@ fun NearbyDogsScreen(
                                 fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            val lonDir = if (displayLon >= 0) "E" else "O"
                             Text(
-                                text = "Rencontres près de ${String.format("%.3f", displayLat)}°N, ${String.format("%.3f", displayLon)}°O",
+                                text = if (hasLiveGps) {
+                                    "Rencontres près de ${String.format("%.3f", displayLat)}°N, ${String.format("%.3f", kotlin.math.abs(displayLon))}°$lonDir"
+                                } else {
+                                    "Rencontres partout en France (GPS en attente)"
+                                },
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

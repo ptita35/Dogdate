@@ -233,7 +233,7 @@ fun AiSupportChatDialog(
                                     }
                                 }
                                 Text(
-                                    text = "Support en direct 24/7 • DogDate Rennes",
+                                    text = "Support en direct 24/7 • DogDate France",
                                     fontSize = 11.sp,
                                     color = Color.White.copy(alpha = 0.85f)
                                 )

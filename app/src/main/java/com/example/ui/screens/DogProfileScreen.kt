@@ -817,7 +817,7 @@ fun DogProfileScreen(
         )
     }
 
-    // Modal Urgences Vétérinaires Rennes
+    // Modal Urgences Vétérinaires (France)
     if (isEmergenciesOpen) {
         VetEmergenciesDialog(
             clinics = DogDatingData.RENNES_VET_EMERGENCIES,

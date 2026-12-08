@@ -79,7 +79,7 @@ fun VetEmergenciesDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Rennes & Métropole • 24h/24 7j/7",
+                                text = "Partout en France • 24h/24 7j/7",
                                 fontSize = 11.sp,
                                 color = Color(0xFFC62828),
                                 fontWeight = FontWeight.SemiBold
@@ -122,7 +122,7 @@ fun VetEmergenciesDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Cliniques de garde et permanences rennaises :",
+                    text = "Cliniques de garde et permanences vétérinaires :",
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface
@@ -145,19 +145,59 @@ fun VetEmergenciesDialog(
                             ) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = "Aucune clinique vétérinaire de garde pré-enregistrée",
+                                        text = "Service de garde partout en France",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.5.sp
                                     )
                                     Text(
-                                        text = "En cas d'urgence vitale, contactez directement votre vétérinaire traitant ou recherchez le service de garde vétérinaire officiel de votre secteur.",
+                                        text = "En cas d'urgence vitale, appelez votre vétérinaire traitant, composez le 3115 (service d'urgences vétérinaires gratuit partout en France) ou recherchez la clinique ouverte la plus proche autour de votre position GPS.",
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         lineHeight = 16.sp
                                     )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                try {
+                                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:3115")))
+                                                } catch (e: Exception) {
+                                                    Toast.makeText(context, "Composez le 3115", Toast.LENGTH_LONG).show()
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color(0xFFC62828),
+                                                contentColor = Color.White
+                                            ),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        ) {
+                                            Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Appeler le 3115", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                try {
+                                                    val uri = Uri.parse("geo:0,0?q=${Uri.encode("vétérinaire urgence ouvert 24/24")}")
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                                } catch (e: Exception) {
+                                                    Toast.makeText(context, "Ouvrez Google Maps pour localiser un vétérinaire", Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        ) {
+                                            Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Carte Maps", fontSize = 12.sp)
+                                        }
+                                    }
                                 }
                             }
                         }

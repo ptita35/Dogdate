@@ -34,7 +34,7 @@ data class SurveillanceAiAuditResult(
 
 enum class AiMessageTone(val label: String, val emoji: String, val description: String) {
     COMPLIMENT("Compliment Canin", "🐕", "Chaleureux, flatte le toutou et son maître"),
-    WALK_PROPOSAL("Balade à Rennes", "🌳", "Propose un spot de balade sympa à Rennes"),
+    WALK_PROPOSAL("Balade à proximité", "🌳", "Propose un spot de balade sympa près de chez vous"),
     HUMOR("Humour & Fun", "😄", "Plein d'esprit et brise-glace original"),
     DOG_PERSPECTIVE("De toutou à toutou", "🐾", "Comme si nos chiens voulaient se renifler le museau !")
 }
@@ -45,7 +45,7 @@ class GeminiService {
         private const val TAG = "GeminiService"
         const val MODEL_NAME = "gemini-3.8-flash"
 
-        const val OFF_TOPIC_WARNING = "⚠️ Cette demande ne concerne pas l'application DogDate ou le support canin.\n\nL'assistant IA de DogDate est exclusivement dédié à l'entraide entre maîtres, à la préparation des balades à Rennes, aux profils canins et au support technique de l'application.\n\nMerci de poser une question relative à votre toutou, aux balades ou à l'utilisation de DogDate !"
+        const val OFF_TOPIC_WARNING = "⚠️ Cette demande ne concerne pas l'application DogDate ou le support canin.\n\nL'assistant IA de DogDate est exclusivement dédié à l'entraide entre maîtres, à la préparation des balades partout en France, aux profils canins et au support technique de l'application.\n\nMerci de poser une question relative à votre toutou, aux balades ou à l'utilisation de DogDate !"
 
         fun isQueryOffTopic(query: String): Boolean {
             val q = query.lowercase().trim()
@@ -55,7 +55,7 @@ class GeminiService {
             val supportKeywords = listOf(
                 "contact", "mail", "email", "joindre", "support", "aide", "écrire", "assistance",
                 "question", "problème", "bug", "équipe", "adresse", "téléphone", "message",
-                "chien", "toutou", "chiot", "canin", "dogdate", "balade", "rennes", "profil", "compte"
+                "chien", "toutou", "chiot", "canin", "dogdate", "balade", "france", "ville", "profil", "compte"
             )
             if (supportKeywords.any { q.contains(it) }) {
                 return false
@@ -144,14 +144,14 @@ class GeminiService {
         }
 
         val prompt = buildString {
-            append("Tu es le copilote IA d'une application de rencontres pour propriétaires de chiens à Rennes (DogDate Duo).\n")
+            append("Tu es le copilote IA d'une application de rencontres pour propriétaires et amis des chiens en France (DogDate).\n")
             append("Rédige un message court, naturel, convivial et engageant (2 à 3 phrases maximum) pour aborder $partnerHumanName suite à un match mutuel.\n\n")
             append("Informations sur la personne à aborder :\n")
             append("- Prénom : $partnerHumanName\n")
             append("- Nom de son chien : $partnerDogName\n")
             append("- Race : $partnerDogBreed\n")
             append("- Tempérament/Énergie : $partnerDogEnergy\n")
-            append("- Lieu de balade favori à Rennes : $favoriteWalkSpot\n\n")
+            append("- Lieu de balade favori : $favoriteWalkSpot\n\n")
             append("Informations sur l'expéditeur :\n")
             append("- Nom de mon chien : $myDogName ($myDogBreed)\n\n")
             append("Style / Ton demandé : ${tone.label} (${tone.description})\n")
@@ -160,7 +160,7 @@ class GeminiService {
             }
             append("\nContraintes :\n")
             append("- En français, amical, sans tutoiement forcé ni familiarité excessive.\n")
-            append("- Mentionne subtilement un détail sur son chien ($partnerDogName) ou un lieu rennais sympa.\n")
+            append("- Mentionne subtilement un détail sur son chien ($partnerDogName) ou une idée de balade conviviale.\n")
             append("- Ne mets pas de guillemets, ni d'en-tête, juste le texte prêt à envoyer.")
         }
 
@@ -193,9 +193,9 @@ class GeminiService {
         userNote: String
     ): Result<String> = withContext(Dispatchers.IO) {
         val prompt = buildString {
-            append("Tu es le copilote de confiance de l'application DogDate (rencontres de chiens et maîtres à Rennes).\n")
+            append("Tu es le copilote de confiance de l'application DogDate (rencontres entre maîtres et passionnés d'animaux en France).\n")
             append("Rédige un compte-rendu certifié, chaleureux et valorisant (2 phrases précises) suite à une balade terminée.\n")
-            append("Ce compte-rendu apporte des étoiles et de la confiance à la communauté des maîtres rennais.\n\n")
+            append("Ce compte-rendu apporte des étoiles et de la confiance à la communauté DogDate.\n\n")
             append("Détails de l'évaluation :\n")
             append("- Partenaire : $partnerHumanName avec le chien $partnerDogName\n")
             append("- Note globale : $stars / 5 étoiles ⭐\n")
@@ -239,7 +239,7 @@ class GeminiService {
         }
 
         val prompt = buildString {
-            append("Tu es l'assistant de support officiel et bienveillant de l'application mobile DogDate (rencontres canines et balades à Rennes).\n")
+            append("Tu es l'assistant de support officiel et bienveillant de l'application mobile DogDate (rencontres et balades partout en France).\n")
             append("Page actuelle de l'utilisateur : $contextPage (options : 'LOGIN' = connexion, 'PROFILE' = profil et compte).\n\n")
             append("INSTRUCTION IMPORTANTE SUR LA COMPRÉHENSION DE LA DEMANDE :\n")
             append("- Analyse d'abord l'intention réelle de l'utilisateur avec bon sens et bienveillance.\n")
@@ -250,7 +250,7 @@ class GeminiService {
             append("Connaissances clés de l'application DogDate :\n")
             append("- Support & Contact par email : dogdate@netc.fr (notre équipe répond personnellement par email)\n")
             append("- Connexion : Google Sign-In ou Email et mot de passe sécurisé.\n")
-            append("- Profil : Nom, prénom, date de naissance (18+ ans), ville/secteur (avec autocomplétion des quartiers rennais et GPS), infos du chien (race, énergie, style de jeu, sociabilité enfants).\n")
+            append("- Profil : Nom, prénom, date de naissance (18+ ans), ville/secteur en France (avec géocodage et GPS), infos du chien (race, énergie, style de jeu, sociabilité enfants).\n")
             append("- Styles de jeu canin : 5 styles (Sprinter, Lutteur, Calme Renifleur, Timide & Doux, Balle/Jouet) pour éviter qu'un chien vif effraie un chien réservé.\n")
             append("- SOS Chien Perdu : Générateur d'affiche d'urgence prêt à être partagé sur WhatsApp, Instagram, Facebook ou imprimé.\n")
             append("- Maître Certifié : Badge bouclier 🛡️ obtenu après vérification d'un selfie avec mot manuscrit.\n")
@@ -320,11 +320,11 @@ class GeminiService {
         val q = question.lowercase()
         return when {
             q.contains("mail") || q.contains("email") || q.contains("contact") || q.contains("joindre") || q.contains("support") || q.contains("équipe") || q.contains("écrire") ->
-                "Pour contacter directement l'équipe de DogDate Rennes, vous pouvez nous écrire par email à : dogdate@netc.fr. Nous serons ravis de vous aider ! 🐾"
+                "Pour contacter directement l'équipe de DogDate France, vous pouvez nous écrire par email à : dogdate@netc.fr. Nous serons ravis de vous aider ! 🐾"
             q.contains("google") || q.contains("connect") || q.contains("connexion") ->
                 "Pour vous connecter, appuyez sur 'Continuer avec Google' ou utilisez votre Email et mot de passe. Si vous préférez, vous pouvez aussi renseigner vos coordonnées et votre toutou dans le formulaire puis valider !"
             q.contains("certif") || q.contains("maître certifié") || q.contains("bouclier") ->
-                "Pour obtenir le badge 'Maître Certifié 🛡️', rendez-vous sur votre profil et touchez 'Obtenir la certification'. Prenez simplement un selfie avec un mot manuscrit pour prouver votre authenticité et rassurer les autres maîtres rennais."
+                "Pour obtenir le badge 'Maître Certifié 🛡️', rendez-vous sur votre profil et touchez 'Obtenir la certification'. Prenez simplement un selfie avec un mot manuscrit pour prouver votre authenticité et rassurer les autres membres."
             q.contains("photo") || q.contains("galerie") || q.contains("caméra") ->
                 "Vous pouvez ajouter plusieurs photos de votre toutou en appuyant sur 'Prendre photo 📸' ou 'Galerie 🖼️' dans la section Photos de votre profil. Vous pouvez aussi immortaliser chaque balade avec une photo souvenir !"
             q.contains("favori") || q.contains("secret") || q.contains("délai") ->
@@ -366,7 +366,7 @@ class GeminiService {
             AiMessageTone.HUMOR ->
                 "Salut $partnerHumanName ! Mon chien a aperçu $partnerDogName sur DogDate et m'a presque forcé la patte pour liker votre profil. On valide une balade test ?"
             AiMessageTone.DOG_PERSPECTIVE ->
-                "Wouf $partnerDogName ! Je suis le toutou de mon maître et je cherche un(e) acolyte joueur(se) pour courir à Rennes. Tu serais partant(e) ?"
+                "Wouf $partnerDogName ! Je suis le toutou de mon maître et je cherche un(e) acolyte joueur(se) pour courir ensemble. Tu serais partant(e) ?"
         }
     }
 
@@ -377,7 +377,7 @@ class GeminiService {
         details: String
     ): Result<String> = withContext(Dispatchers.IO) {
         val prompt = """
-            Tu es l'assistant de modération officiel et bienveillant de l'application DogDate (rencontres canines et balades à Rennes Métropole).
+            Tu es l'assistant de modération officiel et bienveillant de l'application DogDate (rencontres et balades partout en France).
             Un incident ou comportement inapproprié a été signalé par un utilisateur.
             
             Détails du signalement :
@@ -556,7 +556,7 @@ class GeminiService {
             untilMillis = status.untilMillis
         )
         val promptText = buildString {
-            append("Tu es l'auditeur sécurité et modération IA de DogDate Rennes.\n")
+            append("Tu es l'auditeur sécurité et modération IA de DogDate France.\n")
             append("Effectue une vérification TOTALE de ce compte sous surveillance de 14 jours (Jour $elapsedDay/14, $remainingDays jour(s) restant(s)).\n\n")
             append("=== PROFIL UTILISATEUR ===\n")
             append("- ID : ${profile.id}\n")
@@ -628,7 +628,7 @@ class GeminiService {
         supervisorHint: String
     ): Result<String> = withContext(Dispatchers.IO) {
         val promptText = buildString {
-            append("Tu es l'assistant du superviseur officiel de l'application DogDate (rencontres humaines autour de l'amour des chiens et des animaux, secteur Rennes).\n")
+            append("Tu es l'assistant du superviseur officiel de l'application DogDate (rencontres humaines autour de l'amour des chiens et des animaux en France).\n")
             append("Rédige une proposition de réponse directe, polie, rassurante et concrète au ticket support ci-dessous.\n\n")
             append("Utilisateur : ${userName.ifBlank { "Membre DogDate" }}")
             if (dogName.isNotBlank()) append(" (compagnon : $dogName)")

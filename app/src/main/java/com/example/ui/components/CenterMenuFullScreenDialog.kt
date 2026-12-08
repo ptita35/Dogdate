@@ -174,7 +174,7 @@ fun CenterMenuFullScreenDialog(
                     id = "nearby",
                     emoji = "📍",
                     title = "À proximité",
-                    subtitle = "Autour de vous à Rennes",
+                    subtitle = "Autour de vous en France",
                     accentColor = DogTealSecondary,
                     isActive = currentTab == MainNavTab.NEARBY,
                     onClick = {
@@ -282,7 +282,7 @@ fun CenterMenuFullScreenDialog(
                     isServices -> "Pet-Sitting, Soirées & Pros"
                     isSolidarity && solidarityWalkCount > 0 -> "$solidarityWalkCount marche(s) • Clubs & SPA"
                     isSolidarity -> "Clubs, Troc, SPA & Entraide"
-                    else -> "Rennes Métropole"
+                    else -> "Communauté France"
                 },
                 accentColor = when {
                     isSos && hasLostDogAlert -> Color(0xFFD32F2F)
@@ -381,7 +381,7 @@ fun CenterMenuFullScreenDialog(
                     },
                     accentColor = Color(0xFF2E7D32),
                     badgeText = if (spaBadgeCount > 0) spaBadgeCount.toString() else null,
-                    searchKeywords = "spa refuge adoption bénévolat chenil ille-et-vilaine rennes famille accueil",
+                    searchKeywords = "spa refuge adoption bénévolat chenil france famille accueil",
                     onClick = {
                         onDismiss()
                         onOpenShelterShowcase()
@@ -536,7 +536,7 @@ fun CenterMenuFullScreenDialog(
                                                 text = when {
                                                     isSupervisor -> "Superviseur"
                                                     isProAccount -> "Espace Pro"
-                                                    else -> "Rennes"
+                                                    else -> "France"
                                                 },
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -788,7 +788,7 @@ fun CenterMenuFullScreenDialog(
                                 Box(modifier = Modifier.onGloballyPositioned { communitySectionY = it.positionInParent().y.roundToInt() }) {
                                     CenterMenuSommaireCard(
                                         chapterNumber = "2",
-                                        sectionTitle = "Parcs, Gardes & Communauté Rennes",
+                                        sectionTitle = "Parcs, Gardes & Communauté France",
                                         accentColor = DogTealSecondary,
                                         items = fCommunity
                                     )
@@ -868,7 +868,7 @@ fun CenterMenuFullScreenDialog(
                         if (fCommunity.isNotEmpty()) {
                             Box(modifier = Modifier.onGloballyPositioned { communitySectionY = it.positionInParent().y.roundToInt() }) {
                                 CenterMenuSectionGrid(
-                                    sectionTitle = "2. 🌳 PARCS, GARDE & COMMUNAUTÉ RENNES",
+                                    sectionTitle = "2. 🌳 PARCS, GARDE & COMMUNAUTÉ FRANCE",
                                     sectionColor = DogTealSecondary,
                                     items = fCommunity
                                 )

@@ -812,7 +812,7 @@ fun CreateAccountDialog(
                             value = prompt2Answer,
                             onValueChange = { prompt2Answer = it },
                             label = { Text(prompt2Question, fontSize = 11.sp) },
-                            placeholder = { Text("Ex: Un grand tour au Thabor puis café en terrasse !") },
+                            placeholder = { Text("Ex: Un grand tour au parc puis café en terrasse !") },
                             singleLine = false,
                             maxLines = 2,
                             shape = RoundedCornerShape(12.dp),
@@ -1415,7 +1415,7 @@ fun CreateAccountDialog(
                                     color = Color(0xFF0F766E)
                                 )
                                 Text(
-                                    text = "📍 ${proInterventionSectors.ifBlank { locality.ifBlank { "Rennes" } }} • ${proRateSummary.ifBlank { "Tarifs sur devis" }}",
+                                    text = "📍 ${proInterventionSectors.ifBlank { locality.ifBlank { "France" } }} • ${proRateSummary.ifBlank { "Tarifs sur devis" }}",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -1523,7 +1523,7 @@ fun CreateAccountDialog(
                             value = instagram,
                             onValueChange = { instagram = it.trim() },
                             label = { Text("Instagram Maître(sse)") },
-                            placeholder = { Text("ex. @camille_rennes") },
+                            placeholder = { Text("ex. @camille_dogdate") },
                             leadingIcon = { Text("📷", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
@@ -1535,7 +1535,7 @@ fun CreateAccountDialog(
                             value = petInstagram,
                             onValueChange = { petInstagram = it.trim() },
                             label = { Text("Instagram du Toutou (Petfluencer)") },
-                            placeholder = { Text("ex. @maya_golden_rennes") },
+                            placeholder = { Text("ex. @maya_golden") },
                             leadingIcon = { Text("🐶", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
@@ -1547,7 +1547,7 @@ fun CreateAccountDialog(
                             value = tiktok,
                             onValueChange = { tiktok = it.trim() },
                             label = { Text("TikTok") },
-                            placeholder = { Text("ex. @toutou_breizh") },
+                            placeholder = { Text("ex. @toutou_duo_fr") },
                             leadingIcon = { Text("🎵", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),

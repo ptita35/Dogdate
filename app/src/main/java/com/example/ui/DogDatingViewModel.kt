@@ -44,14 +44,14 @@ data class UserProfileData(
     val lookingForGender: LookingForGender = LookingForGender.TOUS, // Type de sexe recherché
     val hasPet: Boolean = true, // A un animal ou non
     val petPartnerPreference: PetPartnerPreference = PetPartnerPreference.WITH_PET_OR_LOVES_ANIMALS, // Recherche personne avec animal ou qui aime les animaux
-    val locality: String = "Rennes (Centre / Thabor)", // Localité basée à Rennes
+    val locality: String = "France",
     val birthDate: String = "", // Date de naissance
     val calculatedAge: Int = 0, // Âge affiché calculé
     val profession: String = "",
     val bio: String = "",
     val isAccountCreated: Boolean = false,
-    val latitude: Double = 48.1173,
-    val longitude: Double = -1.6778,
+    val latitude: Double = 46.6034,
+    val longitude: Double = 1.8883,
     val isCertifiedMaster: Boolean = false, // Badge Maître Certifié (selfie + texte de validation)
     val certificationStatus: String = "NOT_REQUESTED", // NOT_REQUESTED, PENDING_VERIFICATION, CERTIFIED, REJECTED
     val certificationPhotoUri: String? = null,
@@ -547,10 +547,10 @@ class DogDatingViewModel(
                 age = 30,
                 hasPet = false,
                 profession = "Support & Annonces officielles",
-                city = "Rennes Métropole",
+                city = "France",
                 distanceKm = 0.0,
                 bio = "Compte officiel DogDate pour les annonces communautaires, l'assistance technique et la modération.",
-                favoriteSpots = listOf("Rennes Métropole"),
+                favoriteSpots = listOf("Toute la France"),
                 walkHabits = "Support officiel 7j/7",
                 isCertifiedMaster = true,
                 certificationStatus = "CERTIFIED",
@@ -608,7 +608,7 @@ class DogDatingViewModel(
                 ChatMessage(
                     id = "admin_welcome",
                     sender = "THEM",
-                    text = "📢 Bienvenue sur DogDate Rennes !\n\nCet espace officiel vous permet de recevoir les annonces de l'équipe, les alertes canines et d'échanger avec nous.",
+                    text = "📢 Bienvenue sur DogDate France !\n\nCet espace officiel vous permet de recevoir les annonces de l'équipe, les alertes canines et d'échanger avec nous.",
                     timestamp = "Support"
                 )
             )
@@ -632,7 +632,7 @@ class DogDatingViewModel(
                     ChatMessage(
                         id = "admin_welcome",
                         sender = "THEM",
-                        text = "📢 Bienvenue sur DogDate Rennes !\n\nCet espace officiel vous permet de recevoir les annonces de l'équipe, les alertes canines et d'échanger avec nous.",
+                        text = "📢 Bienvenue sur DogDate France !\n\nCet espace officiel vous permet de recevoir les annonces de l'équipe, les alertes canines et d'échanger avec nous.",
                         timestamp = "Support"
                     )
                 )
@@ -797,9 +797,9 @@ class DogDatingViewModel(
             lookingForGender = looking,
             hasPet = if (isAdminUser) false else hasPetSaved,
             petPartnerPreference = petPref,
-            locality = prefs.getString("prof_locality", "Rennes (Centre / Thabor)") ?: "Rennes (Centre / Thabor)",
-            latitude = prefs.getFloat("prof_lat", 48.1173f).toDouble(),
-            longitude = prefs.getFloat("prof_lon", -1.6778f).toDouble(),
+            locality = prefs.getString("prof_locality", "France") ?: "France",
+            latitude = prefs.getFloat("prof_lat", 46.6034f).toDouble(),
+            longitude = prefs.getFloat("prof_lon", 1.8883f).toDouble(),
             birthDate = prefs.getString("prof_birth_date", "") ?: "",
             calculatedAge = prefs.getInt("prof_age", 0),
             profession = prefs.getString("prof_profession", "") ?: "",
@@ -1156,7 +1156,7 @@ class DogDatingViewModel(
         routeReviewsJob?.cancel()
         routeReviewsJob = viewModelScope.launch {
             repo.observeWalkRouteReviews().collect { reviews ->
-                val baseRoutes = DogDatingData.RENNES_WALK_ROUTES.map { route ->
+                val baseRoutes = DogDatingData.FRANCE_WALK_ROUTES.map { route ->
                     val routeSpecific = reviews.filter { it.routeId == route.id }
                     if (routeSpecific.isEmpty()) route
                     else {
@@ -1376,11 +1376,11 @@ class DogDatingViewModel(
                                     name = partnerNameFallback,
                                     age = 28,
                                     profession = "Maître DogDate",
-                                    city = "Rennes",
+                                    city = "France",
                                     distanceKm = 2.0,
                                     bio = "",
-                                    favoriteSpots = listOf("Parc du Thabor (Rennes)"),
-                                    walkHabits = "En balade à Rennes"
+                                    favoriteSpots = listOf("Parc à proximité"),
+                                    walkHabits = "En balade près de chez vous"
                                 ),
                                 dog = DogProfile(
                                     name = "Toutou",
@@ -1675,7 +1675,7 @@ class DogDatingViewModel(
                     it.copy(
                         firebaseUserId = currentUser.uid,
                         firebaseAuthEmail = currentUser.email,
-                        firebaseStatusMessage = "Connecté à Firebase (Rennes)",
+                        firebaseStatusMessage = "Connecté à Firebase (France)",
                         loginBanErrorMessage = null
                     )
                 }
@@ -2109,7 +2109,7 @@ class DogDatingViewModel(
     }
 
     // ==========================================
-    // 🗺️ CARTE DES PARCS RENNAIS & DÉTAILS
+    // 🗺️ CARTE DES PARCS EN FRANCE & DÉTAILS
     // ==========================================
     fun openSpotDetail(spot: DogParkSpot) {
         _uiState.update { it.copy(selectedSpotForDetail = spot) }
@@ -2141,10 +2141,12 @@ class DogDatingViewModel(
     ) {
         val user = _uiState.value.userProfile
         val userId = getEffectiveUserId()
-        val spot = DogDatingData.RENNES_PARK_SPOTS.find {
+        val spot = DogDatingData.FRANCE_PARK_SPOTS.find {
             it.name.contains(locationName, ignoreCase = true) || locationName.contains(it.name, ignoreCase = true)
         }
-        val (lat, lon) = (spot?.latitude ?: 48.1144) to (spot?.longitude ?: -1.6698)
+        val fallbackLat = if (user.latitude != 0.0) user.latitude else LocationHelper.DEFAULT_FRANCE_LAT
+        val fallbackLon = if (user.longitude != 0.0) user.longitude else LocationHelper.DEFAULT_FRANCE_LON
+        val (lat, lon) = (spot?.latitude ?: fallbackLat) to (spot?.longitude ?: fallbackLon)
 
         val newWalk = CollectiveWalk(
             id = "walk_${System.currentTimeMillis()}",
@@ -2711,10 +2713,12 @@ class DogDatingViewModel(
         val (resolvedLat, resolvedLon) = if (latitude != null && longitude != null && latitude != 0.0 && longitude != 0.0) {
             latitude to longitude
         } else {
-            val spot = DogDatingData.RENNES_PARK_SPOTS.find {
+            val spot = DogDatingData.FRANCE_PARK_SPOTS.find {
                 it.name.contains(parkName, ignoreCase = true) || parkName.contains(it.name, ignoreCase = true)
             }
-            (spot?.latitude ?: 48.1144) to (spot?.longitude ?: -1.6698)
+            val fallbackLat = if (user.latitude != 0.0) user.latitude else LocationHelper.DEFAULT_FRANCE_LAT
+            val fallbackLon = if (user.longitude != 0.0) user.longitude else LocationHelper.DEFAULT_FRANCE_LON
+            (spot?.latitude ?: fallbackLat) to (spot?.longitude ?: fallbackLon)
         }
 
         val currentUserId = getEffectiveUserId()
@@ -2745,14 +2749,15 @@ class DogDatingViewModel(
         )
         _uiState.update { state ->
             val updatedStamps = state.parkStamps.toMutableMap()
-            val parkKey = when {
-                parkName.contains("Thabor", ignoreCase = true) -> "thabor"
-                parkName.contains("Gayeulles", ignoreCase = true) -> "gayeulles"
-                parkName.contains("Prairies", ignoreCase = true) || parkName.contains("Saint-Martin", ignoreCase = true) -> "prairies"
-                parkName.contains("Apign", ignoreCase = true) -> "apigne"
-                else -> "autre_rennes"
+            val normalizedPark = parkName.lowercase()
+            if (normalizedPark.contains("bois") || normalizedPark.contains("forêt") || normalizedPark.contains("foret") || normalizedPark.contains("gayeulles") || normalizedPark.contains("vincennes")) {
+                updatedStamps["foret"] = (updatedStamps["foret"] ?: 0) + 1
             }
-            updatedStamps[parkKey] = (updatedStamps[parkKey] ?: 0) + 1
+            if (normalizedPark.contains("lac") || normalizedPark.contains("étang") || normalizedPark.contains("etang") || normalizedPark.contains("rivière") || normalizedPark.contains("canal") || normalizedPark.contains("berges") || normalizedPark.contains("erdre") || normalizedPark.contains("rhône") || normalizedPark.contains("garonne") || normalizedPark.contains("vilaine") || normalizedPark.contains("prairies") || normalizedPark.contains("apign") || normalizedPark.contains("plage") || normalizedPark.contains("mer") || normalizedPark.contains("eau")) {
+                updatedStamps["eau"] = (updatedStamps["eau"] ?: 0) + 1
+            }
+            updatedStamps["parc"] = (updatedStamps["parc"] ?: 0) + 1
+            updatedStamps["france_explorer"] = (updatedStamps["france_explorer"] ?: 0) + 1
             updatedStamps["SHARED_WALKS"] = (updatedStamps["SHARED_WALKS"] ?: 0) + 1
             saveParkStampsToPrefs(updatedStamps)
             val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
@@ -3020,7 +3025,7 @@ class DogDatingViewModel(
                 hasPet = false,
                 dogName = "",
                 dogs = emptyList(),
-                locality = account.locality.ifBlank { "Rennes Métropole" }
+                locality = account.locality.ifBlank { "France" }
             )
         } else {
             account.copy(
@@ -3087,7 +3092,7 @@ class DogDatingViewModel(
             _uiState.update {
                 it.copy(
                     isFirebaseSyncing = false,
-                    firebaseStatusMessage = if (success) "Profil directement enregistré dans Firebase (Rennes)" else "Synchronisation en cours"
+                    firebaseStatusMessage = if (success) "Profil directement enregistré dans Firebase" else "Synchronisation en cours"
                 )
             }
             startAllRealtimeObservers()
@@ -3931,7 +3936,7 @@ class DogDatingViewModel(
                 dogName = "",
                 hasPet = false,
                 isProAccount = false,
-                locality = "Rennes Métropole",
+                locality = "France",
                 isAdmin = true,
                 isAccountCreated = true
             )
@@ -4007,9 +4012,9 @@ class DogDatingViewModel(
 
     private fun deliverPartnerReplyForFavorite(item: FavoriteProfileItem) {
         val partnerReplies = listOf(
-            "Coucou ! ${item.profile.dog.name} a tellement hâte de faire la connaissance de ton chien ! On va souvent courir aux Prairies Saint-Martin 🐾",
+            "Coucou ! ${item.profile.dog.name} a tellement hâte de faire la connaissance de ton chien ! On va souvent courir au parc près de chez nous 🐾",
             "Hello ! Avec grand plaisir pour une balade canine ensemble ! ${item.profile.dog.name} est super sociable et adore les copains de jeu.",
-            "Salut ! Super idée, on est ravis que tu nous aies écrit ! Quel jour serais-tu dispo pour une première rencontre au parc du Thabor ?",
+            "Salut ! Super idée, on est ravis que tu nous aies écrit ! Quel jour serais-tu dispo pour une première rencontre dans un parc du secteur ?",
             "Bonjour ! C'est un grand oui ! ${item.profile.dog.name} cherchait justement un compagnon de balade pour ce week-end 🐕"
         )
         val replyText = partnerReplies.random()
@@ -4121,7 +4126,7 @@ class DogDatingViewModel(
                     partnerDogName = m.profile.dog.name,
                     partnerDogBreed = m.profile.dog.displayBreed,
                     dateDisplay = walk?.dateTime ?: "Récemment",
-                    spotName = walk?.location ?: "Parc à Rennes",
+                    spotName = walk?.location ?: "Parc à proximité",
                     durationMinutes = 45,
                     distanceKm = 3.2,
                     photoSouvenirUri = souvenirPhotoUri ?: walk?.souvenirPhotoUri,
@@ -4915,7 +4920,7 @@ class DogDatingViewModel(
     }
 
     fun addWalkRouteReview(routeId: String, rating: Int, mudLevel: String, comment: String) {
-        val author = _uiState.value.userProfile.firstName.ifBlank { "Maître rennais" }
+        val author = _uiState.value.userProfile.firstName.ifBlank { "Membre DogDate" }
         val review = WalkRouteReview(
             routeId = routeId,
             authorName = author,
@@ -5493,7 +5498,7 @@ class DogDatingViewModel(
         val tx = TimeCreditTransaction(
             title = title,
             deltaPoints = -costPoints,
-            partnerName = "Entraide Rennes",
+            partnerName = "Entraide DogDate",
             timestampDisplay = getCurrentTimeString()
         )
         _uiState.update {
@@ -5565,7 +5570,7 @@ class DogDatingViewModel(
         val calories = (distanceKm * 55).toInt().coerceAtLeast(15)
         val sdf = SimpleDateFormat("dd/MM HH:mm", Locale.FRANCE)
         val track = WalkGpsTrack(
-            spotName = spotName.ifBlank { "Balade à Rennes" },
+            spotName = spotName.ifBlank { "Balade à proximité" },
             dogName = dogName,
             distanceKm = (distanceKm * 10.0).toInt() / 10.0,
             durationMinutes = durationMinutes.coerceAtLeast(1),

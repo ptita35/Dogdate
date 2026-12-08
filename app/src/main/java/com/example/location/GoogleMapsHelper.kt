@@ -48,7 +48,7 @@ object GoogleMapsHelper {
         context: Context,
         latitude: Double,
         longitude: Double,
-        query: String = "parc canin rennes"
+        query: String = "parc canin à proximité"
     ) {
         try {
             val geoUri = Uri.parse("geo:$latitude,$longitude?q=${Uri.encode(query)}")

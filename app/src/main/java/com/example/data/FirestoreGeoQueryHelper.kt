@@ -205,8 +205,8 @@ object FirestoreGeoQueryHelper {
         }
 
         // 1. Coordonnées géographiques stockées
-        val docLat = doc.getDouble("latitude") ?: 48.1173 // Par défaut centre de Rennes
-        val docLon = doc.getDouble("longitude") ?: -1.6778
+        val docLat = doc.getDouble("latitude") ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LAT
+        val docLon = doc.getDouble("longitude") ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LON
 
         // Vérification Bounding Box
         if (docLat < boundingBox.minLat || docLat > boundingBox.maxLat ||
@@ -245,7 +245,7 @@ object FirestoreGeoQueryHelper {
         @Suppress("UNCHECKED_CAST")
         val dogPhotos = (doc.get("dogPhotos") as? List<String>) ?: emptyList()
         @Suppress("UNCHECKED_CAST")
-        val spots = (doc.get("favoriteSpots") as? List<String>) ?: listOf("Parc du Thabor (Rennes)")
+        val spots = (doc.get("favoriteSpots") as? List<String>) ?: emptyList()
 
         val firstDog = DogProfile(
             id = "dog_$id",
@@ -324,7 +324,7 @@ object FirestoreGeoQueryHelper {
         val humanGenderStr = doc.getString("humanGender") ?: UserGender.FEMME.name
         val humanGender = UserGender.entries.find { it.name == humanGenderStr } ?: UserGender.FEMME
         val humanProf = doc.getString("humanProfession") ?: ""
-        val humanCity = doc.getString("humanCity") ?: "Rennes"
+        val humanCity = doc.getString("humanCity") ?: "France"
         val datingIntentStr = doc.getString("datingIntent") ?: DatingIntent.COUPLE.name
         val datingIntent = DatingIntent.entries.find { it.name == datingIntentStr } ?: DatingIntent.COUPLE
         val petPrefStr = doc.getString("petPartnerPreference") ?: PetPartnerPreference.WITH_PET_OR_LOVES_ANIMALS.name

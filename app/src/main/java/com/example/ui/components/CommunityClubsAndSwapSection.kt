@@ -109,7 +109,7 @@ fun CommunityClubsAndSwapTabContent(
                         fontSize = 16.sp
                     )
                     Text(
-                        text = "Rejoignez les groupes de votre quartier à Rennes pour échanger et sortir ensemble.",
+                        text = "Rejoignez les groupes près de chez vous pour échanger et sortir ensemble.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -510,7 +510,7 @@ private fun AddAccessorySwapDialog(
     var condition by remember { mutableStateOf("Très bon état") }
     var isFree by remember { mutableStateOf(true) }
     var priceText by remember { mutableStateOf("") }
-    var sector by remember { mutableStateOf("Rennes Centre") }
+    var sector by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
     var photoUri by remember { mutableStateOf<String?>(null) }
 
@@ -534,7 +534,7 @@ private fun AddAccessorySwapDialog(
                 if (!isFree) {
                     OutlinedTextField(value = priceText, onValueChange = { priceText = it }, label = { Text("Prix (ex: 8 €)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
-                OutlinedTextField(value = sector, onValueChange = { sector = it }, label = { Text("Quartier à Rennes") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = sector, onValueChange = { sector = it }, label = { Text("Ville / Quartier (ex: Lyon, Paris, Bordeaux...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Précisions (taille, état...)") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
                 OutlinedButton(
                     onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },

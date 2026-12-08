@@ -246,8 +246,8 @@ fun ProOnboardingFieldsSection(
             OutlinedTextField(
                 value = interventionSectors,
                 onValueChange = onInterventionSectorsChange,
-                label = { Text("Secteurs d'intervention à Rennes") },
-                placeholder = { Text("Ex: Thabor, Centre, Gayeulles, Cesson-Sévigné") },
+                label = { Text("Villes / Secteurs d'intervention") },
+                placeholder = { Text("Ex: Paris 12e, Lyon 6e, Bordeaux Centre, Nantes...") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

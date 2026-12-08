@@ -484,7 +484,7 @@ private fun MatchesListView(
                                         Spacer(modifier = Modifier.height(3.dp))
 
                                         Text(
-                                            text = lastAdminMsg?.text ?: "Annonces officielles, assistance et alertes canines de Rennes Métropole.",
+                                            text = lastAdminMsg?.text ?: "Annonces officielles, assistance et alertes canines partout en France.",
                                             fontSize = 13.sp,
                                             color = if (hasAdminUnread) DogCoralPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontWeight = if (hasAdminUnread) FontWeight.SemiBold else FontWeight.Normal,
@@ -603,7 +603,7 @@ private fun MatchesListView(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = when {
-                                            searchQuery.isNotBlank() -> "Essayez un autre prénom, nom de chien ou quartier de Rennes."
+                                            searchQuery.isNotBlank() -> "Essayez un autre prénom, nom de chien ou ville en France."
                                             isProAccount -> "Dès qu'un propriétaire réserve un rendez-vous ou vous contacte pour une garde, la conversation apparaît ici."
                                             else -> "Dès qu'un coup de cœur est mutuel avec un maître, votre discussion apparaît ici. Consultez aussi l'onglet « Affinités » !"
                                         },
@@ -1903,7 +1903,7 @@ private fun ChatDetailView(
     if (isSafetyWalkDialogOpen) {
         SafetyWalkDialog(
             partnerName = match.profile.human.name,
-            defaultLocation = match.profile.human.favoriteSpots.firstOrNull() ?: "Parc du Thabor (Rennes)",
+            defaultLocation = match.profile.human.favoriteSpots.firstOrNull() ?: "Parc à proximité",
             defaultDateTime = "Aujourd'hui",
             savedTrustedContact = trustedSafetyContact,
             activeSessions = safetyWalkSessions,
@@ -1968,14 +1968,29 @@ private fun ChatDetailView(
 
     // Modal Fixer un Rendez-vous de Balade
     if (isScheduleAppointmentOpen) {
-        val rennesSpots = listOf(
-            "Parc du Thabor (Roseraie)",
-            "Parc des Gayeulles (Zone caniparc)",
-            "Prairies Saint-Martin (Bords du canal)",
-            "Plaine de Baud (Plage & herbe)",
-            "Étangs d'Apigné (Grand tour)",
-            "Parc de Bréquigny"
-        )
+        val partnerCity = match.profile.human.city.trim()
+        val cityParks = com.example.data.DogDatingData.FRANCE_PARK_SPOTS
+            .filter { spot ->
+                partnerCity.isNotBlank() && (
+                    partnerCity.contains(spot.sector, ignoreCase = true) ||
+                        spot.sector.contains(partnerCity, ignoreCase = true)
+                    )
+            }
+            .map { it.name }
+        val suggestedSpots = (
+            match.profile.human.favoriteSpots.filter { it.isNotBlank() } +
+                cityParks +
+                listOf(
+                    if (partnerCity.isNotBlank() && !partnerCity.equals("France", ignoreCase = true)) {
+                        "Parc principal ($partnerCity)"
+                    } else {
+                        "Parc ou espace vert à proximité"
+                    },
+                    "Caniparc du secteur",
+                    "Berges / Chemin piéton calme",
+                    "Café dog-friendly"
+                )
+            ).distinct()
         val timeOptions = listOf(
             "Aujourd'hui à 17h30",
             "Demain à 11h00",
@@ -1984,7 +1999,7 @@ private fun ChatDetailView(
             "Samedi à 14h30",
             "Dimanche à 15h00"
         )
-        var selectedSpot by remember { mutableStateOf(rennesSpots.first()) }
+        var selectedSpot by remember { mutableStateOf(suggestedSpots.first()) }
         var selectedTime by remember { mutableStateOf(timeOptions.first()) }
         var customNote by remember { mutableStateOf("On apporte la balle et les friandises !") }
 
@@ -1999,7 +2014,7 @@ private fun ChatDetailView(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Lieu de la balade :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    rennesSpots.take(4).forEach { spot ->
+                    suggestedSpots.take(4).forEach { spot ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -2059,12 +2074,37 @@ private fun ChatDetailView(
 
     // Modal Partager un Point de Rendez-vous GPS
     if (isShareLocationOpen) {
-        val spots = listOf(
-            Triple("Parc du Thabor (Entrée Est)", 48.1147, -1.6702),
-            Triple("Parc des Gayeulles (Entrée piscine)", 48.1345, -1.6421),
-            Triple("Prairies Saint-Martin (Passerelle)", 48.1250, -1.6765),
-            Triple("Plaine de Baud (Guinguette)", 48.1098, -1.6490)
-        )
+        val partnerCity = match.profile.human.city.trim()
+        val partnerLat = match.profile.human.latitude
+        val partnerLon = match.profile.human.longitude
+        val matchingCitySpots = com.example.data.DogDatingData.FRANCE_PARK_SPOTS
+            .filter {
+                it.type != com.example.model.SpotType.VETERINAIRE_URGENCE && (
+                    partnerCity.contains(it.sector, ignoreCase = true) ||
+                        it.sector.contains(partnerCity, ignoreCase = true)
+                    )
+            }
+            .take(4)
+            .map { Triple(it.name, it.latitude, it.longitude) }
+        val spots = if (matchingCitySpots.isNotEmpty()) {
+            matchingCitySpots
+        } else {
+            val baseSpots = listOf(
+                Triple(
+                    if (partnerCity.isNotBlank() && !partnerCity.equals("France", ignoreCase = true)) {
+                        "Point de rencontre — $partnerCity"
+                    } else {
+                        "Parc / Point de rencontre secteur"
+                    },
+                    partnerLat,
+                    partnerLon
+                )
+            )
+            baseSpots + com.example.data.DogDatingData.FRANCE_PARK_SPOTS
+                .filter { it.type != com.example.model.SpotType.VETERINAIRE_URGENCE }
+                .take(3)
+                .map { Triple(it.name, it.latitude, it.longitude) }
+        }
         AlertDialog(
             onDismissRequest = { isShareLocationOpen = false },
             icon = { Icon(Icons.Default.Place, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(36.dp)) },
@@ -2284,11 +2324,11 @@ private fun MessageBubble(
                             Button(
                                 onClick = {
                                     try {
-                                        val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode("${appt.locationName} Rennes"))
+                                        val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode(appt.locationName))
                                         val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
                                         context.startActivity(mapIntent)
                                     } catch (e: Exception) {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode("${appt.locationName} Rennes"))))
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(appt.locationName))))
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
@@ -2348,11 +2388,19 @@ private fun MessageBubble(
                         Button(
                             onClick = {
                                 try {
-                                    val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode("${message.text} Rennes"))
+                                    val parts = message.locationData?.split("|")
+                                    val lat = parts?.getOrNull(1)?.toDoubleOrNull()
+                                    val lon = parts?.getOrNull(2)?.toDoubleOrNull()
+                                    val queryName = parts?.getOrNull(0)?.takeIf { it.isNotBlank() } ?: message.text
+                                    val gmmIntentUri = if (lat != null && lon != null && lat != 0.0 && lon != 0.0) {
+                                        Uri.parse("geo:$lat,$lon?q=" + Uri.encode(queryName))
+                                    } else {
+                                        Uri.parse("geo:0,0?q=" + Uri.encode(queryName))
+                                    }
                                     val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
                                     context.startActivity(mapIntent)
                                 } catch (e: Exception) {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode("${message.text} Rennes"))))
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(message.text))))
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),

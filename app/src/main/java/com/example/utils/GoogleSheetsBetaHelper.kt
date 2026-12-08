@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Enregistre automatiquement chaque réponse du questionnaire Avis Bêta
- * dans un Google Sheet hébergé sur Google Drive ("DogDate Rennes - Avis Bêta").
+ * dans un Google Sheet hébergé sur Google Drive ("DogDate France - Avis Bêta").
  */
 object GoogleSheetsBetaHelper {
 
@@ -46,7 +46,7 @@ object GoogleSheetsBetaHelper {
     private const val CURRENT_HEADER_VERSION = 2
 
     const val BETA_DRIVE_FOLDER_NAME = "Google AI studio"
-    private const val SPREADSHEET_TITLE = "DogDate Rennes - Avis Bêta"
+    private const val SPREADSHEET_TITLE = "DogDate France - Avis Bêta"
     private const val SHEET_TAB_NAME = "Avis Bêta"
 
     private const val SCOPE_SHEETS = "https://www.googleapis.com/auth/spreadsheets"
@@ -130,7 +130,7 @@ object GoogleSheetsBetaHelper {
             participateLabel,
             channelLabel,
             notifStatusLabel,
-            locality.ifBlank { "Rennes" },
+            locality.ifBlank { "France" },
             submission.testedMode,
             "${submission.overallRating}/5",
             "${submission.npsScore}/10",

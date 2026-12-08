@@ -451,7 +451,7 @@ fun AdminOverviewTabContent(
                     OutlinedButton(
                         onClick = {
                             val summary = buildString {
-                                appendLine("=== Rapport Superviseur DogDate Rennes ===")
+                                appendLine("=== Rapport Superviseur DogDate France ===")
                                 appendLine("Membres inscrits : ${profiles.size} (Certifiés : $certifiedCount, Pros : $proCount dont $proSubCount Pro+, Premium : $premiumCount, Sans animal : $petlessCount, Surveillés : $surveillanceCount)")
                                 appendLine("Sponsors actifs : $activeSponsorsCount / ${sponsorAds.size}")
                                 appendLine("Support : $openTickets à traiter / ${inboxItems.size} total (Urgents : $urgentTickets, Gmail OK : $gmailDeliveredCount)")

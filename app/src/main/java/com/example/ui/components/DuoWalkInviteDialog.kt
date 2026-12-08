@@ -232,7 +232,7 @@ fun DuoWalkInviteDialog(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         // Spots recommendations
-                        Text("Autres spots populaires à Rennes :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Autres spots populaires :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(6.dp))
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),

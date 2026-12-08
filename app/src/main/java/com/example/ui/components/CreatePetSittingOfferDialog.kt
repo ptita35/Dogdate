@@ -49,7 +49,7 @@ fun CreatePetSittingOfferDialog(
     var serviceType by remember(initialServiceType) { mutableStateOf(initialServiceType) }
     var businessName by remember { mutableStateOf(defaultBusinessName) }
     var title by remember { mutableStateOf("") }
-    var sector by remember { mutableStateOf(defaultSector.ifBlank { "Rennes (Centre / Thabor)" }) }
+    var sector by remember { mutableStateOf(defaultSector.ifBlank { "France" }) }
     var priceDisplay by remember(initialServiceType) {
         mutableStateOf(if (initialServiceType == PetSittingServiceType.GARDE_SOIREE) "25 € / soirée" else "22 € / jour")
     }
@@ -81,14 +81,18 @@ fun CreatePetSittingOfferDialog(
         "Week-end"
     )
 
-    val rennesSectors = listOf(
-        "Rennes (Centre / Thabor)",
-        "Rennes (Gayeulles / Fougères)",
-        "Rennes (Prairies Saint-Martin)",
-        "Rennes (Villejean / Beauregard)",
-        "Rennes (Bréquigny / Sud)",
-        "Rennes (Mail François Mitterrand)",
-        "Rennes Métropole (Cesson / Saint-Grégoire)"
+    val franceCities = listOf(
+        "Paris",
+        "Lyon",
+        "Marseille",
+        "Toulouse",
+        "Bordeaux",
+        "Nantes",
+        "Lille",
+        "Strasbourg",
+        "Nice",
+        "Montpellier",
+        "Rennes"
     )
 
     val dogSizes = listOf("Petit", "Moyen", "Grand")
@@ -160,7 +164,7 @@ fun CreatePetSittingOfferDialog(
                         value = businessName,
                         onValueChange = { businessName = it },
                         label = { Text("Nom pro / Enseigne (optionnel)") },
-                        placeholder = { Text("Ex: Les Pattes Rennaises • Lucas Pro") },
+                        placeholder = { Text("Ex: Les Pattes Heureuses • Lucas Pro") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -171,25 +175,28 @@ fun CreatePetSittingOfferDialog(
                         value = title,
                         onValueChange = { title = it },
                         label = { Text("Titre de votre proposition *") },
-                        placeholder = { Text("Ex: Garde familiale avec jardin clos près du Thabor") },
+                        placeholder = { Text("Ex: Garde familiale avec jardin clos près du parc") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("petsit_title_input")
                     )
 
-                    Text("Secteur d'intervention :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Ville / Secteur d'intervention :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = sector,
+                        onValueChange = { sector = it },
+                        label = { Text("Ville et/ou quartier *") },
+                        placeholder = { Text("Ex: Lyon 6e, Paris 12e, Bordeaux...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(rennesSectors) { sec ->
+                        items(franceCities) { sec ->
                             FilterChip(
                                 selected = sector == sec,
                                 onClick = { sector = sec },
-                                label = {
-                                    Text(
-                                        sec.substringAfter("Rennes (").substringBefore(")").ifBlank { sec },
-                                        fontSize = 11.sp
-                                    )
-                                }
+                                label = { Text(sec, fontSize = 11.sp) }
                             )
                         }
                     }

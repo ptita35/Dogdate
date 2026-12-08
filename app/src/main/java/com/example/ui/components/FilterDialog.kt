@@ -110,7 +110,8 @@ fun FilterDialog(
                 }
 
                 val distanceMatch = profile.human.distanceKm <= maxDistance
-                val cityMatch = selectedCity == "Tous les secteurs" ||
+                val cityMatch = selectedCity == "Toute la France" ||
+                        selectedCity == "Tous les secteurs" ||
                         profile.human.city.contains(selectedCity.substringBefore(" ("), ignoreCase = true) ||
                         selectedCity.contains(profile.human.city.substringBefore(" ("), ignoreCase = true)
 
@@ -656,7 +657,7 @@ fun FilterDialog(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "Secteur de balade",
+                            text = "Ville / Secteur en France",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )

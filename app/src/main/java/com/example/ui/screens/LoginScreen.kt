@@ -125,7 +125,7 @@ fun LoginScreen(
     var selectedLookingFor by remember { mutableStateOf(currentData.lookingForGender) }
     var hasPet by remember { mutableStateOf(currentData.hasPet) }
     var selectedPetPreference by remember { mutableStateOf(currentData.petPartnerPreference) }
-    var locality by remember { mutableStateOf(currentData.locality.ifBlank { "Rennes (Centre / Thabor)" }) }
+    var locality by remember { mutableStateOf(currentData.locality.ifBlank { "France" }) }
     var userLat by remember { mutableStateOf(currentData.latitude) }
     var userLon by remember { mutableStateOf(currentData.longitude) }
     var profession by remember { mutableStateOf(currentData.profession) }
@@ -300,7 +300,7 @@ fun LoginScreen(
                     dogName = "",
                     hasPet = false,
                     isProAccount = false,
-                    locality = "Rennes Métropole",
+                    locality = "France",
                     authProvider = providerName,
                     isAdmin = true,
                     isAccountCreated = true
@@ -313,7 +313,7 @@ fun LoginScreen(
                     firstName = if (savedFirst.isNotBlank()) savedFirst else (user.displayName?.split(" ")?.firstOrNull() ?: fallbackDisplayName ?: "Maître"),
                     lastName = prefs.getString("prof_last_name", "") ?: (user.displayName?.split(" ")?.drop(1)?.joinToString(" ") ?: ""),
                     dogName = if (savedDog.isNotBlank()) savedDog else "Mon Chien",
-                    locality = prefs.getString("prof_locality", "Rennes Métropole") ?: "Rennes Métropole",
+                    locality = prefs.getString("prof_locality", "France") ?: "France",
                     authProvider = providerName,
                     isAdmin = false,
                     isAccountCreated = true
@@ -350,25 +350,6 @@ fun LoginScreen(
         }
     }
 
-    val rennesSectors = listOf(
-        "🌸 Rennes (Centre / Thabor)",
-        "🌳 Rennes (Parc des Gayeulles)",
-        "🌾 Rennes (Prairies Saint-Martin)",
-        "🏖️ Rennes (Plaine de Baud)",
-        "🌊 Rennes (Mail F. Mitterrand)",
-        "🏘️ Rennes (Sainte-Anne / Hoche)",
-        "🌲 Rennes (Bréquigny)",
-        "🏢 Rennes (Villejean / Beauregard)",
-        "🚉 Rennes (Sud-Gare / Colombier)",
-        "🛶 Cesson-Sévigné",
-        "🏰 Saint-Grégoire",
-        "🍃 Chantepie",
-        "⛵ Bruz",
-        "🌾 Pacé",
-        "🌿 Betton",
-        "🐕 Saint-Jacques-de-la-Lande"
-    )
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -384,7 +365,7 @@ fun LoginScreen(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_dog_walk_hero),
-                contentDescription = "DogDate Rennes",
+                contentDescription = "DogDate France",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
@@ -751,7 +732,7 @@ fun LoginScreen(
                                 errorMessage = null
                             },
                             label = { Text("Adresse email *") },
-                            placeholder = { Text("ex. monchien@rennes.fr") },
+                            placeholder = { Text("ex. monchien@email.fr") },
                             leadingIcon = {
                                 Icon(Icons.Default.Email, contentDescription = null, tint = DogCoralPrimary)
                             },
@@ -889,7 +870,7 @@ fun LoginScreen(
                                                     dogName = "",
                                                     hasPet = false,
                                                     isProAccount = false,
-                                                    locality = "Rennes Métropole",
+                                                    locality = "France",
                                                     authProvider = "Email",
                                                     isAdmin = true,
                                                     isAccountCreated = true
@@ -1899,8 +1880,8 @@ fun LoginScreen(
                         OutlinedTextField(
                             value = favoriteWalkSpot,
                             onValueChange = { favoriteWalkSpot = it },
-                            label = { Text("Lieu de promenade favori à Rennes") },
-                            placeholder = { Text("Ex: Parc du Thabor & Prairies Saint-Martin") },
+                            label = { Text("Lieu de promenade favori") },
+                            placeholder = { Text("Ex: Bois de Vincennes, Parc de la Tête d'Or...") },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -2007,7 +1988,7 @@ fun LoginScreen(
                                     Text("🌟 Photo Principale : Selfie Duo (Vous + Toutou)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = DogCoralDark)
                                 }
                                 Text(
-                                    text = "Cette photo s'affiche en premier sur votre carte lors des swipes à Rennes.",
+                                    text = "Cette photo s'affiche en premier sur votre carte lors des swipes.",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2253,7 +2234,7 @@ fun LoginScreen(
                             value = instagram,
                             onValueChange = { instagram = it.trim() },
                             label = { Text("Instagram Maître(sse)") },
-                            placeholder = { Text("ex. @camille_rennes") },
+                            placeholder = { Text("ex. @camille_dogdate") },
                             leadingIcon = { Text("📷", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
@@ -2265,7 +2246,7 @@ fun LoginScreen(
                             value = petInstagram,
                             onValueChange = { petInstagram = it.trim() },
                             label = { Text("Instagram du Toutou (Petfluencer)") },
-                            placeholder = { Text("ex. @maya_golden_rennes") },
+                            placeholder = { Text("ex. @maya_golden") },
                             leadingIcon = { Text("🐶", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
@@ -2277,7 +2258,7 @@ fun LoginScreen(
                             value = tiktok,
                             onValueChange = { tiktok = it.trim() },
                             label = { Text("TikTok (Vidéos canines)") },
-                            placeholder = { Text("ex. @toutou_duo_breizh") },
+                            placeholder = { Text("ex. @toutou_duo_fr") },
                             leadingIcon = { Text("🎵", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
@@ -2466,7 +2447,7 @@ fun LoginScreen(
                             return@Button
                         }
                         if (locality.isBlank()) {
-                            errorMessage = "Veuillez choisir votre quartier / localité à Rennes."
+                            errorMessage = "Veuillez choisir votre ville / secteur en France."
                             return@Button
                         }
                         if (isProAccount && proBusinessName.isBlank()) {
@@ -2496,7 +2477,7 @@ fun LoginScreen(
                                 playStyle = dogPlayStyle,
                                 goodWithKids = goodWithKids,
                                 temperament = selectedTemperaments.toList(),
-                                favoriteWalkType = favoriteWalkSpot.trim().ifBlank { "Parc du Thabor & Prairies Saint-Martin (Rennes)" },
+                                favoriteWalkType = favoriteWalkSpot.trim().ifBlank { locality.ifBlank { "Parc à proximité" } },
                                 photoUris = dogPhotosList
                             )
                             listOf(primaryDog) + additionalDogs
@@ -2539,7 +2520,7 @@ fun LoginScreen(
                             dogPlayStyle = dogPlayStyle,
                             goodWithKids = goodWithKids,
                             dogTemperament = if (effectiveHasPet) selectedTemperaments.toList() else emptyList(),
-                            favoriteWalkSpot = favoriteWalkSpot.trim().ifBlank { "Parc du Thabor & Prairies Saint-Martin (Rennes)" },
+                            favoriteWalkSpot = favoriteWalkSpot.trim().ifBlank { locality.ifBlank { "Parc à proximité" } },
                             dogPhotos = if (effectiveHasPet) dogPhotosList else emptyList(),
                             yellowRibbon = dogYellowRibbon,
                             dogs = allProfileDogs,
@@ -2572,7 +2553,7 @@ fun LoginScreen(
                             }
                             Toast.makeText(
                                 context,
-                                if (isProAccount) "Compte Pro validé ! Bienvenue dans votre Carnet de RDV 💼" else "Informations validées ! Bienvenue sur DogDate Rennes ❤️🐾",
+                                if (isProAccount) "Compte Pro validé ! Bienvenue dans votre Carnet de RDV 💼" else "Informations validées ! Bienvenue sur DogDate ❤️🐾",
                                 Toast.LENGTH_LONG
                             ).show()
                             onLogin(account)
@@ -2588,7 +2569,7 @@ fun LoginScreen(
                         .testTag("submit_login_button")
                 ) {
                     Text(
-                        text = if (isProAccount) "Valider mon Compte Pro & Carnet de RDV 💼" else "Valider et Découvrir les Profils à Rennes ❤️🐾",
+                        text = if (isProAccount) "Valider mon Compte Pro & Carnet de RDV 💼" else "Valider et Découvrir les Profils ❤️🐾",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )

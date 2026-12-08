@@ -47,9 +47,9 @@ fun AddToFavoritesDialog(
     }
 
     val quickQuestions = listOf(
-        "Bonjour ! Quel est le spot de balade préféré de ${targetProfile.dog.name} à Rennes ?",
+        "Bonjour ! Quel est le spot de balade préféré de ${targetProfile.dog.name} ?",
         "Hello ! Votre toutou est-il joueur avec les autres chiens lors des sorties ?",
-        "Salut ${targetProfile.human.name} ! Ça vous dirait une balade ensemble aux Prairies Saint-Martin ?"
+        "Salut ${targetProfile.human.name} ! Ça vous dirait une balade ensemble dans un parc près de chez vous ?"
     )
 
     Dialog(

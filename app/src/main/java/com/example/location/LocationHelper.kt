@@ -15,7 +15,11 @@ object LocationHelper {
 
     private const val TAG = "LocationHelper"
 
-    // Coordonnées par défaut : Centre de Rennes
+    // Coordonnées par défaut : Centre géographique de la France
+    const val DEFAULT_FRANCE_LAT = 46.6034
+    const val DEFAULT_FRANCE_LON = 1.8883
+
+    // Alias historiques conservés pour compatibilité ascendante
     const val DEFAULT_RENNES_LAT = 48.1173
     const val DEFAULT_RENNES_LON = -1.6778
 
@@ -40,8 +44,8 @@ object LocationHelper {
         onLocationReceived: (latitude: Double, longitude: Double) -> Unit
     ) {
         if (!hasLocationPermission(context)) {
-            Log.w(TAG, "Location permission not granted, fallback to Rennes default coordinates")
-            onLocationReceived(DEFAULT_RENNES_LAT, DEFAULT_RENNES_LON)
+            Log.w(TAG, "Location permission not granted, fallback to France default coordinates")
+            onLocationReceived(DEFAULT_FRANCE_LAT, DEFAULT_FRANCE_LON)
             return
         }
 
@@ -62,20 +66,20 @@ object LocationHelper {
                             Log.d(TAG, "LastLocation received: ${lastLoc.latitude}, ${lastLoc.longitude}")
                             onLocationReceived(lastLoc.latitude, lastLoc.longitude)
                         } else {
-                            Log.w(TAG, "No location fix, using default Rennes coordinates")
-                            onLocationReceived(DEFAULT_RENNES_LAT, DEFAULT_RENNES_LON)
+                            Log.w(TAG, "No location fix, using default France coordinates")
+                            onLocationReceived(DEFAULT_FRANCE_LAT, DEFAULT_FRANCE_LON)
                         }
                     }.addOnFailureListener {
-                        onLocationReceived(DEFAULT_RENNES_LAT, DEFAULT_RENNES_LON)
+                        onLocationReceived(DEFAULT_FRANCE_LAT, DEFAULT_FRANCE_LON)
                     }
                 }
             }.addOnFailureListener { e ->
                 Log.e(TAG, "Failed to get current location from Play Services", e)
-                onLocationReceived(DEFAULT_RENNES_LAT, DEFAULT_RENNES_LON)
+                onLocationReceived(DEFAULT_FRANCE_LAT, DEFAULT_FRANCE_LON)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Exception accessing fusedLocationClient", e)
-            onLocationReceived(DEFAULT_RENNES_LAT, DEFAULT_RENNES_LON)
+            onLocationReceived(DEFAULT_FRANCE_LAT, DEFAULT_FRANCE_LON)
         }
     }
 
@@ -95,23 +99,23 @@ object LocationHelper {
     }
 
     /**
-     * Retourne ou extrapole des coordonnées géographiques réelles dans Rennes pour un profil
+     * Retourne les coordonnées GPS du profil partout en France (ou extrapole si absentes)
      */
     fun getProfileCoordinates(latitude: Double, longitude: Double, profileId: String): Pair<Double, Double> {
-        if (latitude != 0.0 && longitude != 0.0 && !(latitude == DEFAULT_RENNES_LAT && longitude == DEFAULT_RENNES_LON)) {
+        if (latitude != 0.0 && longitude != 0.0) {
             return latitude to longitude
         }
         val sectors = listOf(
-            48.1147 to -1.6700, // Parc du Thabor
-            48.1250 to -1.6730, // Prairies Saint-Martin
-            48.1360 to -1.6440, // Gayeulles
-            48.1110 to -1.6470, // Plaine de Baud
-            48.1140 to -1.6810, // Sainte-Anne / Hoche
-            48.1090 to -1.6910, // Mail François Mitterrand
-            48.0900 to -1.6850, // Bréquigny
-            48.1180 to -1.6030, // Cesson-Sévigné
-            48.0850 to -1.6600, // Poterie
-            48.1290 to -1.6920  // Beauregard
+            48.8566 to 2.3522,  // Paris
+            45.7640 to 4.8357,  // Lyon
+            43.2965 to 5.3698,  // Marseille
+            43.6047 to 1.4442,  // Toulouse
+            44.8378 to -0.5792, // Bordeaux
+            47.2184 to -1.5536, // Nantes
+            50.6292 to 3.0573,  // Lille
+            48.5734 to 7.7521,  // Strasbourg
+            43.7102 to 7.2620,  // Nice
+            48.1147 to -1.6700  // Rennes
         )
         val hash = kotlin.math.abs(profileId.hashCode())
         val base = sectors[hash % sectors.size]

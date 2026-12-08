@@ -494,7 +494,7 @@ fun ProWorkspaceScreen(
                         ) {
                             Text("Aucune offre publiée pour le moment", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text(
-                                "Publiez vos tarifs (balade 30 min, visite, garde à domicile) pour recevoir des demandes de RDV des maîtres rennais.",
+                                "Publiez vos tarifs (balade 30 min, visite, garde à domicile) pour recevoir des demandes de RDV des maîtres près de chez vous.",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

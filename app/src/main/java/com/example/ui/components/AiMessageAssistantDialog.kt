@@ -208,7 +208,7 @@ fun AiMessageAssistantDialog(
                     value = customInstruction,
                     onValueChange = { customInstruction = it },
                     label = { Text("Détail ou idée personnelle (facultatif)", fontSize = 12.sp) },
-                    placeholder = { Text("Ex: mentionner qu'on a un café près du Thabor...", fontSize = 12.sp) },
+                    placeholder = { Text("Ex: mentionner qu'on a un café près du parc...", fontSize = 12.sp) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("ai_custom_instruction_input"),

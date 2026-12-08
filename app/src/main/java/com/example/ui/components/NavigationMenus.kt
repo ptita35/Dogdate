@@ -248,7 +248,7 @@ fun DogDateLogoTopBar(
                                     color = DogCoralPrimary
                                 )
                                 Text(
-                                    text = "Rennes",
+                                    text = "France",
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp,
                                     fontWeight = FontWeight.Bold,
@@ -340,8 +340,8 @@ fun DogDateLogoTopBar(
                                     Text(
                                         text = when {
                                             isSupervisor -> "Superviseur • Accès complet"
-                                            isProAccount -> "Espace Pro • Rennes"
-                                            else -> "Rennes Métropole"
+                                            isProAccount -> "Espace Pro • France"
+                                            else -> "Communauté France"
                                         },
                                         fontSize = 10.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant

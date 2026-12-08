@@ -311,7 +311,7 @@ fun DiscoveryWalkProposalDialog(
             if (profile.human.hasPet) {
                 "Bonjour ${profile.human.name} ! Je n'ai pas de chien mais j'adore les animaux : ça vous dirait une co-balade découverte avec ${profile.dog.name} ?"
             } else {
-                "Bonjour ${profile.human.name} ! Partant(e) pour une balade découverte conviviale dans un parc à Rennes ?"
+                "Bonjour ${profile.human.name} ! Partant(e) pour une balade découverte conviviale dans un parc près de chez nous ?"
             }
         )
     }

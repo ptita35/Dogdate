@@ -21,7 +21,7 @@ class DogHealthWidgetProvider : AppWidgetProvider() {
         val dogName = prefs.getString(KEY_DOG_NAME, "Mon Toutou") ?: "Mon Toutou"
         val isVaccinated = prefs.getBoolean(KEY_IS_VACCINATED, true)
         val nextReminder = prefs.getString(KEY_NEXT_REMINDER, "⏰ Aucun rappel programmé") ?: "⏰ Aucun rappel programmé"
-        val weatherInfo = prefs.getString(KEY_WEATHER_INFO, "🌤️ Rennes • Météo canine") ?: "🌤️ Rennes • Météo canine"
+        val weatherInfo = prefs.getString(KEY_WEATHER_INFO, "🌤️ France • Météo canine") ?: "🌤️ France • Météo canine"
 
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId, dogName, isVaccinated, nextReminder, weatherInfo)

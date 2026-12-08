@@ -53,7 +53,7 @@ object DogDatingNotificationHelper {
                 "Rappels de Rencontres Canines",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Rappels quotidiens pour découvrir et swiper de nouveaux toutous à Rennes"
+                description = "Rappels quotidiens pour découvrir et swiper de nouveaux toutous en France"
                 enableVibration(true)
             }
 
@@ -115,7 +115,7 @@ object DogDatingNotificationHelper {
     fun showSwipeReminderNotification(
         context: Context,
         title: String = "🐾 Nouveaux toutous à découvrir !",
-        message: String = "Des maîtres et toutous n'attendent que votre swipe à Rennes pour organiser une balade. Venez les découvrir !"
+        message: String = "Des maîtres et toutous n'attendent que votre swipe près de chez vous pour organiser une balade. Venez les découvrir !"
     ) {
         if (!hasNotificationPermission(context)) {
             Log.w(TAG, "Cannot show swipe notification: permission not granted")
@@ -276,7 +276,7 @@ object DogDatingNotificationHelper {
         )
 
         val title = "❤️ Coup de foudre canin !"
-        val text = "Vous et $partnerName ($dogName) avez matché ! Dites-lui wouaf ou préparez une balade au Thabor."
+        val text = "Vous et $partnerName ($dogName) avez matché ! Dites-lui wouaf ou préparez votre prochaine balade."
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_MESSAGES)
             .setSmallIcon(R.mipmap.ic_launcher)

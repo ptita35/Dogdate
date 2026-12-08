@@ -42,7 +42,7 @@ fun CreateSittingHelpDialog(
 ) {
     val context = LocalContext.current
     var selectedType by remember(initialType) { mutableStateOf(initialType) }
-    var sector by remember { mutableStateOf("Rennes (Gayeulles / Fougères)") }
+    var sector by remember { mutableStateOf("") }
     var dateDisplay by remember(initialType) {
         mutableStateOf(
             when (initialType) {
@@ -55,14 +55,18 @@ fun CreateSittingHelpDialog(
     var selectedOccasion by remember { mutableStateOf<SittingOccasionPreset?>(null) }
     var message by remember { mutableStateOf("") }
 
-    val rennesSectors = listOf(
-        "Rennes (Gayeulles / Fougères)",
-        "Rennes (Prairies Saint-Martin)",
-        "Rennes (Centre / Thabor)",
-        "Rennes (Villejean / Beauregard)",
-        "Rennes (Bréquigny / Sud)",
-        "Rennes (Mail François Mitterrand)",
-        "Rennes Métropole (Cesson / Saint-Grégoire)"
+    val franceCities = listOf(
+        "Paris",
+        "Lyon",
+        "Marseille",
+        "Toulouse",
+        "Bordeaux",
+        "Nantes",
+        "Lille",
+        "Strasbourg",
+        "Nice",
+        "Montpellier",
+        "Rennes"
     )
 
     Dialog(
@@ -100,7 +104,7 @@ fun CreateSittingHelpDialog(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Soirées, sorties, imprévus ou dépanne-balade entre voisins rennais",
+                            text = "Soirées, sorties, imprévus ou dépanne-balade entre voisins près de chez vous",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -214,14 +218,22 @@ fun CreateSittingHelpDialog(
                         }
                     }
 
-                    // 2. Secteur de Rennes
-                    Text("Secteur à Rennes :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    // 2. Ville / Secteur
+                    Text("Ville / Secteur en France :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = sector,
+                        onValueChange = { sector = it },
+                        label = { Text("Ville / Quartier *") },
+                        placeholder = { Text("Ex: Paris 11e, Lyon, Bordeaux...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(rennesSectors) { sec ->
+                        items(franceCities) { sec ->
                             FilterChip(
                                 selected = sector == sec,
                                 onClick = { sector = sec },
-                                label = { Text(sec.substringAfter("Rennes (").substringBefore(")").ifBlank { sec }, fontSize = 11.sp) }
+                                label = { Text(sec, fontSize = 11.sp) }
                             )
                         }
                     }

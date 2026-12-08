@@ -414,7 +414,7 @@ fun NeighborhoodCoWalkAndCreditsSection(
         var dogName by remember { mutableStateOf("") }
         var dogBreed by remember { mutableStateOf("") }
         var dogSize by remember { mutableStateOf("Moyen (15 kg)") }
-        var sector by remember { mutableStateOf(DogDatingData.RENNES_PARK_SPOTS.first().sector) }
+        var sector by remember { mutableStateOf("") }
         var schedule by remember { mutableStateOf("Mardi & Jeudi 18h (40 min)") }
         var notes by remember { mutableStateOf("") }
 

@@ -78,7 +78,7 @@ fun EditSocialNetworksDialog(
                             color = DogCoralDark
                         )
                         Text(
-                            text = "Visibles sur votre carte publique par les maîtres rennais",
+                            text = "Visibles sur votre carte publique par les autres membres",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -95,7 +95,7 @@ fun EditSocialNetworksDialog(
                     value = instagram,
                     onValueChange = { instagram = it.trim() },
                     label = { Text("Instagram Maître(sse)") },
-                    placeholder = { Text("ex. @camille_rennes") },
+                    placeholder = { Text("ex. @camille_dogdate") },
                     leadingIcon = { Text("📷", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -109,7 +109,7 @@ fun EditSocialNetworksDialog(
                     value = petInstagram,
                     onValueChange = { petInstagram = it.trim() },
                     label = { Text("Instagram du Toutou (Petfluencer)") },
-                    placeholder = { Text("ex. @maya_golden_rennes") },
+                    placeholder = { Text("ex. @maya_golden") },
                     leadingIcon = { Text("🐶", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -123,7 +123,7 @@ fun EditSocialNetworksDialog(
                     value = tiktok,
                     onValueChange = { tiktok = it.trim() },
                     label = { Text("TikTok (Vidéos canines)") },
-                    placeholder = { Text("ex. @toutou_breizh") },
+                    placeholder = { Text("ex. @toutou_duo_fr") },
                     leadingIcon = { Text("🎵", fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),

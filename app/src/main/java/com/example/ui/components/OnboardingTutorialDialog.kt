@@ -503,7 +503,7 @@ private fun Step1WelcomeModesContent(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_dog_walk_hero),
-                contentDescription = "Balades et rencontres DogDate à Rennes",
+                contentDescription = "Balades et rencontres DogDate en France",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
@@ -529,7 +529,7 @@ private fun Step1WelcomeModesContent(
                     color = DogCoralPrimary
                 ) {
                     Text(
-                        text = "🐾 BIENVENUE SUR DOGDATE RENNES",
+                        text = "🐾 BIENVENUE SUR DOGDATE FRANCE",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
@@ -638,8 +638,8 @@ private fun Step1WelcomeModesContent(
             iconColor = PassRed,
             iconBg = PassRed.copy(alpha = 0.14f),
             badge = "ANTI-SPA",
-            title = "🐶 Test « Suis-je fait pour avoir un chien ? » & Refuges 35",
-            description = "Évaluez votre quotidien en 10 questions avant d'adopter et découvrez les toutous des refuges d'Ille-et-Vilaine."
+            title = "🐶 Test « Suis-je fait pour avoir un chien ? » & Refuges SPA",
+            description = "Évaluez votre quotidien en 10 questions avant d'adopter et découvrez les toutous des refuges partenaires en France."
         )
 
         val context = LocalContext.current
@@ -959,7 +959,7 @@ private fun Step5MapCommunityContent() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TutorialHeroBanner(
             emoji = "🗺️",
-            title = "Carte de Rennes, GPS, Entraide & Clubs",
+            title = "Carte de France, GPS, Entraide & Clubs",
             description = "Explorez les parcs, enregistrez vos parcours GPS, signalez les aléas terrain et partagez des sorties de quartier.",
             accentColor = DogTealSecondary
         )
@@ -972,7 +972,7 @@ private fun Step5MapCommunityContent() {
             iconBg = SuperWoofBlue.copy(alpha = 0.14f),
             badge = "CHECK-IN LIVE",
             title = "🌳 Parcs, Check-in & Passeport des Parcs",
-            description = "Repérez points d'eau, distributeurs et zones sans laisse (Thabor, Gayeulles, Prairies Saint-Martin…). Validez vos Check-ins pour débloquer des badges !"
+            description = "Repérez points d'eau, distributeurs et zones sans laisse partout en France (Paris, Lyon, Bordeaux, Nantes, Rennes…). Validez vos Check-ins pour débloquer des badges !"
         )
 
         TutorialActionCard(
@@ -1018,7 +1018,7 @@ private fun Step5MapCommunityContent() {
             iconColor = DogCoralPrimary,
             iconBg = DogCoralPrimary.copy(alpha = 0.14f),
             title = "🏥 Annuaire collaboratif des Pros locaux",
-            description = "Consultez et recommandez vétérinaires, ostéopathes, toiletteurs et éducateurs bienveillants autour de Rennes."
+            description = "Consultez et recommandez vétérinaires, ostéopathes, toiletteurs et éducateurs bienveillants près de chez vous."
         )
     }
 }

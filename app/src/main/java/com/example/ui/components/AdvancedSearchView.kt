@@ -198,7 +198,7 @@ fun AdvancedSearchView(
                     onValueChange = { searchQuery = it },
                     placeholder = {
                         Text(
-                            text = "Rechercher un chien, un maître ou un quartier...",
+                            text = "Rechercher un chien, un maître ou une ville...",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -306,7 +306,7 @@ fun AdvancedSearchView(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "📍 Distance max (Rennes & alentours)",
+                                text = "📍 Distance max (Partout en France)",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface

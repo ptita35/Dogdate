@@ -260,8 +260,8 @@ data class HumanProfile(
     val favoriteSpots: List<String>,
     val walkHabits: String,
     val avatarBgColorHex: Long = 0xFFFF5A5F,
-    val latitude: Double = 48.1173,
-    val longitude: Double = -1.6778,
+    val latitude: Double = 46.6034,
+    val longitude: Double = 1.8883,
     val isCertifiedMaster: Boolean = false, // Badge Maître Certifié (vérifié par selfie + texte)
     val certificationStatus: String = "NOT_REQUESTED", // "NOT_REQUESTED", "PENDING_VERIFICATION", "CERTIFIED", "REJECTED"
     val certificationPhotoUri: String? = null,
@@ -410,7 +410,7 @@ data class FilterCriteria(
     val onlyGoodWithKids: Boolean = false,
     val selectedTemperaments: Set<String> = emptySet(),
     val sortBy: DogSortOption = DogSortOption.PROXIMITY,
-    val selectedCity: String = "Tous les secteurs",
+    val selectedCity: String = "Toute la France",
     val filterByIntent: DatingIntent? = null,
     val filterByGender: LookingForGender = LookingForGender.TOUS,
     val selectedPlayStyles: Set<DogPlayStyle> = emptySet(),
@@ -434,7 +434,7 @@ data class FilterCriteria(
             if (selectedTemperaments.isNotEmpty()) count++
             if (selectedPlayStyles.isNotEmpty()) count++
             if (sortBy != DogSortOption.PROXIMITY) count++
-            if (selectedCity != "Tous les secteurs") count++
+            if (selectedCity != "Toute la France" && selectedCity != "Tous les secteurs") count++
             if (filterByIntent != null) count++
             if (filterByGender != LookingForGender.TOUS) count++
             if (petOwnershipFilter != PetOwnershipFilter.TOUS) count++
@@ -449,9 +449,9 @@ data class DogWalkCheckIn(
     val dogName: String,
     val dogBreed: String,
     val dogPhotoUri: String? = null,
-    val parkName: String, // ex: "Parc du Thabor", "Parc des Gayeulles"
-    val latitude: Double = 48.1144,
-    val longitude: Double = -1.6698,
+    val parkName: String, // ex: "Parc de la Tête d'Or", "Bois de Vincennes", "Parc du Thabor"
+    val latitude: Double = 46.6034,
+    val longitude: Double = 1.8883,
     val remainingMinutes: Int = 45,
     val startedAtMillis: Long = System.currentTimeMillis(),
     val expiresAtMillis: Long = System.currentTimeMillis() + remainingMinutes * 60 * 1000L,
@@ -583,7 +583,7 @@ data class FavoriteProfileItem(
 )
 
 // ==========================================
-// 1. CARTE DES PARCS & ITINÉRAIRES (RENNES)
+// 1. CARTE DES PARCS & ITINÉRAIRES (FRANCE)
 // ==========================================
 enum class SpotType(val label: String, val emoji: String, val badgeColorHex: Long) {
     PARC_CANIN("Caniparc clôturé", "🐕", 0xFF2E7D32),
@@ -695,8 +695,8 @@ data class DangerAlert(
     val timestampDisplay: String,
     val confirmationsCount: Int = 1,
     val isResolved: Boolean = false,
-    val latitude: Double = 48.1173,
-    val longitude: Double = -1.6778
+    val latitude: Double = 46.6034,
+    val longitude: Double = 1.8883
 )
 
 data class LostDogAlert(
@@ -742,7 +742,7 @@ data class WalkLogEntry(
     val partnerDogName: String,
     val partnerDogBreed: String = "",
     val dateDisplay: String, // ex: "Samedi 24 Octobre • 15h30"
-    val spotName: String, // ex: "Parc des Gayeulles (Rennes)"
+    val spotName: String, // ex: "Bois de Vincennes (Paris)" / "Parc de la Tête d'Or (Lyon)"
     val durationMinutes: Int = 45,
     val distanceKm: Double = 3.5,
     val photoSouvenirUri: String? = null,
@@ -849,8 +849,8 @@ data class ToxicSubstanceGuide(
 )
 
 object CaninePoisonDatabase {
-    const val CAPAE_OUEST_PHONE = "02 40 68 77 40" // Centre Antipoison Vétérinaire Oniris Nantes / Rennes
-    const val CNITV_LYON_PHONE = "04 78 87 10 40"   // Centre Antipoison Vétérinaire Lyon
+    const val CAPAE_OUEST_PHONE = "02 40 68 77 40" // Centre Antipoison Vétérinaire Oniris (couverture nationale)
+    const val CNITV_LYON_PHONE = "04 78 87 10 40"   // Centre Antipoison Vétérinaire CNITV Lyon (couverture nationale)
 
     val TOXIC_SUBSTANCES: List<ToxicSubstanceGuide> = listOf(
         ToxicSubstanceGuide(
@@ -915,7 +915,7 @@ object CaninePoisonDatabase {
             category = "Extérieur & Végétaux",
             dangerLevel = "🔴 URGENCE VITALE IMMÉDIATE",
             dangerColorHex = 0xFFC62828,
-            toxicDoseOrDanger = "Poils microscopiques urticants libérant la thaumétopoïne (très fréquents en Bretagne autour des pins et chênes au printemps). Le chien renifle ou prend la chenille dans sa gueule.",
+            toxicDoseOrDanger = "Poils microscopiques urticants libérant la thaumétopoïne (fréquents en France autour des pins et chênes au printemps). Le chien renifle ou prend la chenille dans sa gueule.",
             symptoms = "Salivation intense et bave écumeuse, langue qui gonfle démesurément et noircit (nécrose tissulaire rapide), risque d'amputation de la langue ou étouffement.",
             firstAidReflexes = "Rincer abondamment la gueule avec un jet d'eau tiède ou une bouteille en orientant la tête vers le bas pour ne pas qu'il avale les poils. NE SURTOUT PAS FROTTER ! Foncez aux urgences vétérinaires."
         ),
@@ -926,7 +926,7 @@ object CaninePoisonDatabase {
             category = "Extérieur & Végétaux",
             dangerLevel = "🔴 URGENCE VITALE IMMÉDIATE",
             dangerColorHex = 0xFFC62828,
-            toxicDoseOrDanger = "Micro-algues toxiques proliférant dans les eaux douces stagnantes ou tièdes en été (flocs verdâtres/bleutés en surface, par ex. étangs d'Apigné ou berges calmes). Neurotoxines et hépatotoxines fulgurantes.",
+            toxicDoseOrDanger = "Micro-algues toxiques proliférant dans les eaux douces stagnantes ou tièdes en été (flocs verdâtres/bleutés en surface sur étangs, lacs et rivières en France). Neurotoxines et hépatotoxines fulgurantes.",
             symptoms = "Tremblements, perte d'équilibre, convulsions, coma, détresse respiratoire. Décès possible en 30 minutes après ingestion de quelques gorgées d'eau ou léchage du pelage souillé !",
             firstAidReflexes = "Rincer immédiatement tout le chien à l'eau claire s'il sort de l'eau. Se rendre aux urgences vétérinaires dans les minutes qui suivent."
         ),
@@ -1044,7 +1044,7 @@ object CanineNutritionAndHealthHelper {
                 dewormerFrequency = "Tous les 3 mois",
                 antiparasitePipette = "Pipette format M (10 - 25 kg) ou comprimé mensuel Nexgard / Bravecto",
                 pipetteFrequency = "1 pipette toutes les 4 semaines ou collier Seresto (8 mois)",
-                expertTip = "Pour les chiens fréquentant les caniparcs de Rennes (Thabor, Gayeulles), la protection antipuces et tiques doit être continue."
+                expertTip = "Pour les chiens fréquentant les parcs et caniparcs en France, la protection antipuces et tiques doit être continue."
             )
             weightKg < 40.0 -> ParasiteDosageAdvice(
                 weightCategory = "Grand Chien (25 - 40 kg)",
@@ -1185,7 +1185,7 @@ data class PetSittingOffer(
     val serviceType: PetSittingServiceType = PetSittingServiceType.GARDE_DOMICILE,
     val title: String = "",
     val description: String = "",
-    val sector: String = "Rennes (Centre / Thabor)",
+    val sector: String = "France",
     val priceDisplay: String = "",
     val availabilityDisplay: String = "",
     val acceptedDogSizes: List<String> = listOf("Petit", "Moyen", "Grand"),
@@ -1222,14 +1222,14 @@ data class CanineWeatherInfo(
     val conditionEmoji: String = "⛅",
     val asphaltRisk: PawAsphaltRisk = PawAsphaltRisk.SAFE,
     val recommendedWaterMl: Int = 500,
-    val adviceHeadline: String = "Excellentes conditions de balade à Rennes",
+    val adviceHeadline: String = "Excellentes conditions de balade",
     val adviceDetail: String = "Température idéale pour tous les gabarits. Pensez à faire boire votre chien à mi-parcours aux points d'eau des parcs.",
     val airQualityIndex: Int = 2,
     val airQualityLabel: String = "Bonne (Faible pollution urbaine)",
-    val airQualityDetails: String = "Indice 2/5 (Atmo Bretagne). Excellente respiration pour toutes les races, y compris brachycéphales.",
+    val airQualityDetails: String = "Indice 2/5 (Atmo France). Excellente respiration pour toutes les races, y compris brachycéphales.",
     val pollenDustAlert: String = "Graminées faibles • Poussière modérée sur chemins secs de gravier",
     val cyanobacteriaWarning: Boolean = false,
-    val cyanobacteriaMessage: String = "Eau sûre aux plans d'eau de Rennes (Apigné, Vilaine, Gayeulles). Pas d'alerte toxique signalée.",
+    val cyanobacteriaMessage: String = "Vérifiez toujours les arrêtés locaux avant toute baignade en étang, lac ou rivière.",
     val heatstrokeRiskLevel: String = "Faible",
     val checklist: List<String> = listOf("Gourde d'eau fraîche 💧", "Sacs à déjections 💩", "Longe 10m ou laisse 🦮", "Pince à tiques 🩹")
 )

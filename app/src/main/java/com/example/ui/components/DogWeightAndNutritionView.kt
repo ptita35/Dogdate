@@ -495,7 +495,7 @@ fun DogWeightAndNutritionView(
                     OutlinedTextField(
                         value = inputNote,
                         onValueChange = { inputNote = it },
-                        label = { Text("Note facultative (ex: Clinique des Gayeulles)") },
+                        label = { Text("Note facultative (ex: Clinique vétérinaire)") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
