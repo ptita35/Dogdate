@@ -608,9 +608,9 @@ fun RealtimeDogProfileCard(
                         .background(DogCoralLight),
                     contentAlignment = Alignment.Center
                 ) {
-                    val firstPhoto = profile.dog.photoUris.firstOrNull()
+                    val firstPhoto = profile.allCardPhotos.firstOrNull()?.first ?: profile.dog.photoUris.firstOrNull()
                     if (firstPhoto != null) {
-                        AsyncImage(
+                        AvatarOrPhotoImage(
                             model = firstPhoto,
                             contentDescription = profile.dog.name,
                             contentScale = ContentScale.Crop,

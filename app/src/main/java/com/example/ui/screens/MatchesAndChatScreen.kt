@@ -55,6 +55,7 @@ import com.example.ui.components.AiMessageAssistantDialog
 import com.example.ui.components.FirstMeetupChecklistDialog
 import com.example.ui.components.SafetyWalkDialog
 import coil.compose.AsyncImage
+import com.example.ui.components.AvatarOrPhotoImage
 
 @Composable
 fun MatchesAndChatScreen(
@@ -2560,9 +2561,10 @@ private fun FavoritesSectionView(
                                     .clip(CircleShape)
                                     .border(1.5.dp, DogAmberTertiary, CircleShape)
                             ) {
-                                if (item.profile.dog.photoUris.isNotEmpty()) {
-                                    AsyncImage(
-                                        model = item.profile.dog.photoUris.first(),
+                                val favPhoto = item.profile.allCardPhotos.firstOrNull()?.first ?: item.profile.dog.photoUris.firstOrNull()
+                                if (!favPhoto.isNullOrBlank()) {
+                                    AvatarOrPhotoImage(
+                                        model = favPhoto,
                                         contentDescription = item.profile.dog.name,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()

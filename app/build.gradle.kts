@@ -127,6 +127,7 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.play.services.auth)
   implementation(libs.play.services.location)
+  implementation(libs.osmdroid.android)
   implementation(libs.android.billing)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

@@ -61,6 +61,8 @@ import com.example.data.PendingOAuthResult
 import com.example.model.*
 import com.example.ui.DogDatingViewModel
 import com.example.ui.UserProfileData
+import com.example.ui.components.AvatarAndEmojiPickerDialog
+import com.example.ui.components.AvatarOrPhotoImage
 import com.example.ui.components.NeighborhoodSectorPicker
 import com.example.ui.components.ProOnboardingFieldsSection
 import com.example.ui.theme.*
@@ -210,6 +212,7 @@ fun LoginScreen(
     var selfieDuoPhotoUri by remember { mutableStateOf<String?>(currentData.selfieDuoPhotoUri) }
     var personPhotoUri by remember { mutableStateOf<String?>(currentData.personPhotoUri) }
     var dogPhotosList by remember { mutableStateOf<List<String>>(currentData.dogPhotos) }
+    var activeAvatarTarget by remember { mutableStateOf<String?>(null) }
     var notifyOnNewNearbyProfile by remember { mutableStateOf(currentData.notifyOnNewNearbyProfile) }
 
     // Launchers Photos
@@ -2065,8 +2068,13 @@ fun LoginScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("📸", fontSize = 18.sp)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("3. Photos de la Carte de Rencontre", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("3. Photos ou Avatar Emoji (sans photo possible)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
+                        Text(
+                            text = "Vous préférez rester discret(e) ? Choisissez un emoji ou créez un avatar à la place des photos.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
                         // 1. SELFIE DUO (PERSONNE + CHIEN) - UNIQUEMENT SI L'UTILISATEUR A UN ANIMAL
                         if (hasPet) {
@@ -2093,9 +2101,9 @@ fun LoginScreen(
                                             .height(160.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                     ) {
-                                        AsyncImage(
+                                        AvatarOrPhotoImage(
                                             model = selfieDuoPhotoUri,
-                                            contentDescription = "Selfie Duo",
+                                            contentDescription = "Selfie Duo ou Avatar",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -2110,29 +2118,41 @@ fun LoginScreen(
                                         }
                                     }
                                 } else {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Button(
-                                            onClick = { selfieDuoCameraLauncher.launch(null) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
-                                            shape = RoundedCornerShape(10.dp),
-                                            modifier = Modifier.weight(1f).testTag("selfie_duo_camera_btn")
-                                        ) {
-                                            Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Selfie Caméra 📸", fontSize = 11.sp)
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            Button(
+                                                onClick = { selfieDuoCameraLauncher.launch(null) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.weight(1f).testTag("selfie_duo_camera_btn")
+                                            ) {
+                                                Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Selfie Caméra 📸", fontSize = 11.sp)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    selfieDuoGalleryLauncher.launch(
+                                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.weight(1f).testTag("selfie_duo_gallery_btn")
+                                            ) {
+                                                Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Galerie 🖼️", fontSize = 11.sp)
+                                            }
                                         }
-                                        OutlinedButton(
-                                            onClick = {
-                                                selfieDuoGalleryLauncher.launch(
-                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                                )
-                                            },
+                                        FilledTonalButton(
+                                            onClick = { activeAvatarTarget = "DUO" },
                                             shape = RoundedCornerShape(10.dp),
-                                            modifier = Modifier.weight(1f).testTag("selfie_duo_gallery_btn")
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("selfie_duo_avatar_btn")
                                         ) {
-                                            Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Galerie 🖼️", fontSize = 11.sp)
+                                            Text("🎨 Choisir un Emoji ou créer un Avatar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -2171,9 +2191,9 @@ fun LoginScreen(
                                             .height(140.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                     ) {
-                                        AsyncImage(
+                                        AvatarOrPhotoImage(
                                             model = personPhotoUri,
-                                            contentDescription = "Photo du Maître",
+                                            contentDescription = "Photo ou Avatar du Maître",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -2188,29 +2208,41 @@ fun LoginScreen(
                                         }
                                     }
                                 } else {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Button(
-                                            onClick = { personCameraLauncher.launch(null) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                                            shape = RoundedCornerShape(10.dp),
-                                            modifier = Modifier.weight(1f).testTag("person_camera_btn")
-                                        ) {
-                                            Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Prendre Photo 📸", fontSize = 11.sp)
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            Button(
+                                                onClick = { personCameraLauncher.launch(null) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.weight(1f).testTag("person_camera_btn")
+                                            ) {
+                                                Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Prendre Photo 📸", fontSize = 11.sp)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    personGalleryLauncher.launch(
+                                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.weight(1f).testTag("person_gallery_btn")
+                                            ) {
+                                                Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Galerie 🖼️", fontSize = 11.sp)
+                                            }
                                         }
-                                        OutlinedButton(
-                                            onClick = {
-                                                personGalleryLauncher.launch(
-                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                                )
-                                            },
+                                        FilledTonalButton(
+                                            onClick = { activeAvatarTarget = "PERSON" },
                                             shape = RoundedCornerShape(10.dp),
-                                            modifier = Modifier.weight(1f).testTag("person_gallery_btn")
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("person_avatar_btn")
                                         ) {
-                                            Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Galerie 🖼️", fontSize = 11.sp)
+                                            Text("🎨 Choisir un Emoji ou créer un Avatar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -2233,29 +2265,41 @@ fun LoginScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Button(
-                                        onClick = { dogCameraLauncher.launch(null) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = DogAmberTertiary),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.weight(1f).testTag("dog_photos_camera_btn")
-                                    ) {
-                                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Photo Chien 📸", fontSize = 11.sp)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Button(
+                                            onClick = { dogCameraLauncher.launch(null) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = DogAmberTertiary),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f).testTag("dog_photos_camera_btn")
+                                        ) {
+                                            Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Photo Chien 📸", fontSize = 11.sp)
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                dogGalleryLauncher.launch(
+                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f).testTag("dog_photos_gallery_btn")
+                                        ) {
+                                            Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Galerie Chien 🖼️", fontSize = 11.sp)
+                                        }
                                     }
-                                    OutlinedButton(
-                                        onClick = {
-                                            dogGalleryLauncher.launch(
-                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                            )
-                                        },
+                                    FilledTonalButton(
+                                        onClick = { activeAvatarTarget = "DOG" },
                                         shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.weight(1f).testTag("dog_photos_gallery_btn")
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("dog_photos_avatar_btn")
                                     ) {
-                                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Galerie Chien 🖼️", fontSize = 11.sp)
+                                        Text("🎨 Ajouter un Emoji ou Avatar Chien", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
 
@@ -2267,9 +2311,9 @@ fun LoginScreen(
                                                     .size(70.dp)
                                                     .clip(RoundedCornerShape(8.dp))
                                             ) {
-                                                AsyncImage(
+                                                AvatarOrPhotoImage(
                                                     model = uri,
-                                                    contentDescription = "Photo Chien",
+                                                    contentDescription = "Photo ou Avatar Chien",
                                                     contentScale = ContentScale.Crop,
                                                     modifier = Modifier.fillMaxSize()
                                                 )
@@ -2408,7 +2452,7 @@ fun LoginScreen(
                             ) {
                                 val previewPhoto = if (hasPet) (selfieDuoPhotoUri ?: personPhotoUri) else (personPhotoUri ?: selfieDuoPhotoUri)
                                 if (previewPhoto != null) {
-                                    AsyncImage(
+                                    AvatarOrPhotoImage(
                                         model = previewPhoto,
                                         contentDescription = "Aperçu Profil",
                                         contentScale = ContentScale.Crop,
@@ -2819,6 +2863,32 @@ fun LoginScreen(
                 TextButton(onClick = { isAddingDogDialogVisible = false }) {
                     Text("Annuler")
                 }
+            }
+        )
+    }
+
+    activeAvatarTarget?.let { target ->
+        AvatarAndEmojiPickerDialog(
+            title = when (target) {
+                "DUO" -> "🎨 Avatar Carte Duo"
+                "DOG" -> "🐕 Avatar du Toutou"
+                else -> "👤 Avatar Maître"
+            },
+            initialUri = when (target) {
+                "DUO" -> selfieDuoPhotoUri
+                "PERSON" -> personPhotoUri
+                else -> dogPhotosList.lastOrNull()
+            },
+            isDogMode = target == "DOG",
+            isDuoMode = target == "DUO",
+            onDismiss = { activeAvatarTarget = null },
+            onConfirm = { encoded ->
+                when (target) {
+                    "DUO" -> selfieDuoPhotoUri = encoded
+                    "PERSON" -> personPhotoUri = encoded
+                    "DOG" -> dogPhotosList = dogPhotosList + encoded
+                }
+                activeAvatarTarget = null
             }
         )
     }

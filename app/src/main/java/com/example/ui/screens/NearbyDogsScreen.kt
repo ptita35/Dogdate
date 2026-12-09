@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.model.*
+import com.example.ui.components.AvatarOrPhotoImage
 import com.example.ui.theme.*
 
 /**
@@ -60,6 +61,7 @@ fun NearbyDogsScreen(
     val hasLiveGps = userLatitude != null && userLongitude != null
     val displayLat = userLatitude ?: 0.0
     val displayLon = userLongitude ?: 0.0
+    var isFiltersExpanded by remember { mutableStateOf(false) }
     var isAroundMeDropdownExpanded by remember { mutableStateOf(false) }
     var isLegendVisible by remember { mutableStateOf(false) }
     var focusFilter by remember { mutableStateOf("ALL") } // ALL, WITH_PET, NO_PET
@@ -120,7 +122,7 @@ fun NearbyDogsScreen(
             .background(MaterialTheme.colorScheme.background)
             .testTag("nearby_dogs_screen")
     ) {
-        // En-tête avec radar, menu déroulant "Autour de moi" et géolocalisation
+        // En-tête compact et repliable "Autour de Vous"
         Surface(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 2.dp,
@@ -129,34 +131,83 @@ fun NearbyDogsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { isFiltersExpanded = !isFiltersExpanded },
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Surface(
                             shape = CircleShape,
                             color = DogTealContainer,
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("📍", fontSize = 22.sp)
+                                Text("📍", fontSize = 20.sp)
                             }
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Autour de Vous",
-                                fontSize = 20.sp,
-                                lineHeight = 24.sp,
+                                fontSize = 18.sp,
+                                lineHeight = 22.sp,
                                 fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            val lonDir = if (displayLon >= 0) "E" else "O"
+                            Text(
+                                text = "$aroundMeLabel • ${if (hasLiveGps) "GPS 🟢" else "France"}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    FilledTonalButton(
+                        onClick = { isFiltersExpanded = !isFiltersExpanded },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("nearby_collapse_toggle_button")
+                    ) {
+                        Text(
+                            text = if (isFiltersExpanded) "Replier" else "Déplier",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = if (isFiltersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isFiltersExpanded) "Replier Autour de Vous" else "Déplier Autour de Vous",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = isFiltersExpanded) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val lonDir = if (displayLon >= 0) "E" else "O"
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
                                 text = if (hasLiveGps) {
                                     "Rencontres près de ${String.format("%.3f", displayLat)}°N, ${String.format("%.3f", kotlin.math.abs(displayLon))}°$lonDir"
@@ -164,59 +215,58 @@ fun NearbyDogsScreen(
                                     "Rencontres partout en France (GPS en attente)"
                                 },
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             )
-                        }
-                    }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FilledTonalButton(
-                            onClick = { isLegendVisible = !isLegendVisible },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("nearby_legend_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.HelpOutline,
-                                contentDescription = "Légende",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Légende", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = DogTealContainer
-                        ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.NearMe,
-                                    contentDescription = null,
-                                    tint = DogTealDark,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "GPS 🟢",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DogTealDark
-                                )
+                                FilledTonalButton(
+                                    onClick = { isLegendVisible = !isLegendVisible },
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("nearby_legend_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.HelpOutline,
+                                        contentDescription = "Légende",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Légende", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = DogTealContainer
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.NearMe,
+                                            contentDescription = null,
+                                            tint = DogTealDark,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "GPS 🟢",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DogTealDark
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                // Menu déroulant "Autour de moi" (Rayon, Profil & Tri)
+                        // Menu déroulant "Autour de moi" (Rayon, Profil & Tri)
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { isAroundMeDropdownExpanded = true },
@@ -469,6 +519,8 @@ fun NearbyDogsScreen(
                         }
                     }
                 }
+                    }
+                }
             }
         }
 
@@ -656,7 +708,7 @@ fun NearbyDogCard(
             ) {
                 val primaryPhoto = profile.allCardPhotos.firstOrNull()?.first
                 if (!primaryPhoto.isNullOrBlank()) {
-                    AsyncImage(
+                    AvatarOrPhotoImage(
                         model = primaryPhoto,
                         contentDescription = "Photo de ${profile.human.name}",
                         contentScale = ContentScale.Crop,

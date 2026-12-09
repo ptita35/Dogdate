@@ -50,6 +50,8 @@ import com.example.ui.theme.*
 import com.example.ui.UserProfileData
 import com.example.model.*
 
+import com.example.ui.components.AvatarAndEmojiPickerDialog
+import com.example.ui.components.AvatarOrPhotoImage
 import com.example.ui.components.NeighborhoodSectorPicker
 import com.example.ui.components.AppLogoCatalog
 import com.example.ui.components.AppLogoOption
@@ -232,6 +234,7 @@ fun MyProfileScreen(
     }
 
     var dogToViewInDetail by remember { mutableStateOf<DogProfile?>(null) }
+    var activeAvatarTarget by remember { mutableStateOf<String?>(null) }
 
     val isSupervisor = userProfile.isAdmin && com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor()
     val availableTabs = remember(isSupervisor) {
@@ -2101,28 +2104,28 @@ fun MyProfileScreen(
                         .height(190.dp)
                 ) {
                     if (userProfile.hasPet && !userProfile.selfieDuoPhotoUri.isNullOrBlank()) {
-                        AsyncImage(
+                        AvatarOrPhotoImage(
                             model = userProfile.selfieDuoPhotoUri,
                             contentDescription = "Selfie Duo (Maître et chien)",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else if (!userProfile.hasPet && !userProfile.personPhotoUri.isNullOrBlank()) {
-                        AsyncImage(
+                        AvatarOrPhotoImage(
                             model = userProfile.personPhotoUri,
                             contentDescription = "Photo de profil",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else if (userProfile.hasPet && userProfile.dogPhotos.isNotEmpty()) {
-                        AsyncImage(
+                        AvatarOrPhotoImage(
                             model = userProfile.dogPhotos.first(),
                             contentDescription = "Photo de couverture chien",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else if (!userProfile.personPhotoUri.isNullOrBlank()) {
-                        AsyncImage(
+                        AvatarOrPhotoImage(
                             model = userProfile.personPhotoUri,
                             contentDescription = "Photo de profil",
                             contentScale = ContentScale.Crop,
@@ -2883,12 +2886,12 @@ fun MyProfileScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Photos de votre Profil & Rencontre",
+                            text = "Photos ou Avatars Emoji de votre Profil",
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
                         )
                         Text(
-                            text = if (userProfile.hasPet) "Selfie duo, portrait maître et photos de vos toutous" else "Votre photo principale pour les rencontres",
+                            text = "Vous préférez éviter les photos ? Choisissez un emoji ou créez votre avatar.",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2930,9 +2933,9 @@ fun MyProfileScreen(
                                     .clip(RoundedCornerShape(12.dp))
                                     .border(2.dp, DogCoralPrimary, RoundedCornerShape(12.dp))
                             ) {
-                                AsyncImage(
+                                AvatarOrPhotoImage(
                                     model = userProfile.selfieDuoPhotoUri,
-                                    contentDescription = "Selfie Duo",
+                                    contentDescription = "Selfie Duo ou Avatar",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -2954,7 +2957,7 @@ fun MyProfileScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "Ajoutez un selfie avec votre toutou pour un coup de cœur immédiat !",
+                                    text = "Ajoutez un selfie ou choisissez un avatar emoji personnalisé !",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(8.dp)
@@ -2996,6 +2999,16 @@ fun MyProfileScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Galerie 🖼️", fontSize = 11.sp)
                             }
+                            FilledTonalButton(
+                                onClick = { activeAvatarTarget = "DUO" },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("profile_duo_avatar_btn")
+                            ) {
+                                Text("🎨 Choisir un Emoji ou créer un Avatar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -3032,9 +3045,9 @@ fun MyProfileScreen(
                                     .clip(RoundedCornerShape(12.dp))
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
                             ) {
-                                AsyncImage(
+                                AvatarOrPhotoImage(
                                     model = userProfile.personPhotoUri,
-                                    contentDescription = "Photo Maître seul",
+                                    contentDescription = "Photo ou Avatar Maître",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -3084,6 +3097,16 @@ fun MyProfileScreen(
                                 Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Galerie 🖼️", fontSize = 11.sp)
+                            }
+                            FilledTonalButton(
+                                onClick = { activeAvatarTarget = "PERSON" },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("profile_person_avatar_btn")
+                            ) {
+                                Text("🎨 Choisir un Emoji ou créer un Avatar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -3150,6 +3173,16 @@ fun MyProfileScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Galerie 🖼️", fontSize = 11.sp)
                             }
+                            FilledTonalButton(
+                                onClick = { activeAvatarTarget = "DOG" },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("profile_dog_avatar_btn")
+                            ) {
+                                Text("🎨 Ajouter un Emoji ou Avatar Chien", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
 
                         if (userProfile.dogPhotos.isNotEmpty()) {
@@ -3164,9 +3197,9 @@ fun MyProfileScreen(
                                             .clip(RoundedCornerShape(12.dp))
                                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
                                     ) {
-                                        AsyncImage(
+                                        AvatarOrPhotoImage(
                                             model = photoUri,
-                                            contentDescription = "Photo toutou",
+                                            contentDescription = "Photo ou Avatar toutou",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -4590,6 +4623,41 @@ fun MyProfileScreen(
             currentNote = userProfile.flashWalkNote,
             onActivate = { hours, note -> onToggleFlashWalk(true, hours, note) },
             onDismiss = { isFlashWalkDialogOpen = false }
+        )
+    }
+
+    activeAvatarTarget?.let { target ->
+        AvatarAndEmojiPickerDialog(
+            title = when (target) {
+                "DUO" -> "🎨 Avatar Carte Duo"
+                "DOG" -> "🐕 Avatar du Toutou"
+                else -> "👤 Avatar Maître"
+            },
+            initialUri = when (target) {
+                "DUO" -> userProfile.selfieDuoPhotoUri
+                "PERSON" -> userProfile.personPhotoUri
+                else -> userProfile.dogPhotos.lastOrNull()
+            },
+            isDogMode = target == "DOG",
+            isDuoMode = target == "DUO",
+            onDismiss = { activeAvatarTarget = null },
+            onConfirm = { encoded ->
+                when (target) {
+                    "DUO" -> {
+                        onSetSelfieDuoPhoto(encoded)
+                        Toast.makeText(context, "Avatar Duo enregistré ! 🎨", Toast.LENGTH_SHORT).show()
+                    }
+                    "PERSON" -> {
+                        onSetPersonPhoto(encoded)
+                        Toast.makeText(context, "Avatar Maître enregistré ! 👤", Toast.LENGTH_SHORT).show()
+                    }
+                    "DOG" -> {
+                        onAddDogPhoto(encoded)
+                        Toast.makeText(context, "Avatar Toutou ajouté ! 🐕", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                activeAvatarTarget = null
+            }
         )
     }
 }

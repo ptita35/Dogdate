@@ -72,15 +72,11 @@ import com.example.ui.components.CustomLoopGeneratorCard
 import com.example.ui.components.WazeMapReportsSection
 import com.example.ui.components.SeasonalVigilanceSection
 import com.example.ui.components.MonthlyChallengesSection
+import com.example.ui.components.InteractiveDogMapCard
+import com.example.ui.components.AvatarOrPhotoImage
+import com.example.ui.components.MapGeolocatedProfile
+import com.example.ui.components.MapTargetFilter
 import com.example.ui.components.CollectiveWalkPollsAndAlbumSection
-
-enum class MapTargetFilter(val label: String, val emoji: String) {
-    CHECK_INS("En balade maintenant", "🟢"),
-    MEUTE("Balades de Meute", "🐕‍🦺"),
-    MAITRES("Maîtres à proximité", "🐕"),
-    PARCS("Parcs & Espaces", "🌳"),
-    TOUT("Tous les repères", "📍")
-}
 
 enum class CommunityTab(val label: String, val emoji: String) {
     MAP("Carte & Parcs", "🗺️"),
@@ -722,22 +718,13 @@ private fun FranceParksMapContent(
     var selectedCheckInForMap by remember { mutableStateOf<DogWalkCheckIn?>(null) }
     var selectedCollectiveWalkForMap by remember { mutableStateOf<CollectiveWalk?>(null) }
     var selectedRadiusKm by remember { mutableStateOf<Double?>(null) }
-    var mapZoom by remember { mutableStateOf(1.0f) }
     var isCheckInModalOpen by remember { mutableStateOf(false) }
-
-    // Profils à proximité avec coordonnées géographiques déterministes et distances réelles
-    data class GeolocatedProfile(
-        val profile: DatingProfile,
-        val latitude: Double,
-        val longitude: Double,
-        val distanceKm: Double
-    )
 
     val geolocatedProfiles = remember(nearbyProfiles, userLatitude, userLongitude, selectedRadiusKm) {
         nearbyProfiles.map { p ->
             val coords = LocationHelper.getProfileCoordinates(p.human.latitude, p.human.longitude, p.id)
             val dist = LocationHelper.calculateDistanceKm(userLatitude, userLongitude, coords.first, coords.second)
-            GeolocatedProfile(
+            MapGeolocatedProfile(
                 profile = p,
                 latitude = coords.first,
                 longitude = coords.second,
@@ -995,489 +982,48 @@ private fun FranceParksMapContent(
             }
         }
 
-        // CARTE INTERACTIVE GOOGLE MAPS & PLAY SERVICES (CANVAS AVEC MAÎTRES & PARCS)
+        // CARTE INTERACTIVE RÉELLE (OPENSTREETMAP & GOOGLE MAPS SDK)
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(310.dp)
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // Projection géographique dynamique avec zoom autour de la position utilisateur
-                    val baseSpanLat = 0.07 / mapZoom
-                    val baseSpanLon = 0.08 / mapZoom
-                    val minLat = userLatitude - baseSpanLat * 0.5
-                    val maxLat = userLatitude + baseSpanLat * 0.5
-                    val minLon = userLongitude - baseSpanLon * 0.5
-                    val maxLon = userLongitude + baseSpanLon * 0.5
-
-                    // Carte stylisée Canvas
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectTapGestures { offset ->
-                                    val w = size.width
-                                    val h = size.height
-
-                                    fun projX(lon: Double): Float =
-                                        (((lon - minLon) / (maxLon - minLon)).toFloat() * w).coerceIn(12f, w - 12f)
-                                    fun projY(lat: Double): Float =
-                                        ((1f - ((lat - minLat) / (maxLat - minLat)).toFloat()) * h).coerceIn(12f, h - 12f)
-
-                                    // 0. Détection prioritaire des chiens en balade (Check-ins actifs)
-                                    if (mapTargetFilter == MapTargetFilter.CHECK_INS || mapTargetFilter == MapTargetFilter.TOUT || mapTargetFilter == MapTargetFilter.PARCS) {
-                                        var closestCheckIn: DogWalkCheckIn? = null
-                                        var minDistCheckIn = 48f
-                                        liveParkCheckIns.forEach { checkIn ->
-                                            val cx = projX(checkIn.longitude)
-                                            val cy = projY(checkIn.latitude)
-                                            val dist = kotlin.math.hypot(offset.x - cx, offset.y - cy)
-                                            if (dist < minDistCheckIn) {
-                                                minDistCheckIn = dist
-                                                closestCheckIn = checkIn
-                                            }
-                                        }
-                                        if (closestCheckIn != null) {
-                                            selectedCheckInForMap = closestCheckIn
-                                            selectedCollectiveWalkForMap = null
-                                            selectedProfileForMap = null
-                                            return@detectTapGestures
-                                        }
-                                    }
-
-                                    // 0b. Détection des balades de meute / balades communes
-                                    if (mapTargetFilter == MapTargetFilter.MEUTE || mapTargetFilter == MapTargetFilter.TOUT || mapTargetFilter == MapTargetFilter.CHECK_INS) {
-                                        var closestWalk: CollectiveWalk? = null
-                                        var minDistWalk = 48f
-                                        collectiveWalks.forEach { walk ->
-                                            val wx = projX(walk.longitude)
-                                            val wy = projY(walk.latitude)
-                                            val dist = kotlin.math.hypot(offset.x - wx, offset.y - wy)
-                                            if (dist < minDistWalk) {
-                                                minDistWalk = dist
-                                                closestWalk = walk
-                                            }
-                                        }
-                                        if (closestWalk != null) {
-                                            selectedCollectiveWalkForMap = closestWalk
-                                            selectedCheckInForMap = null
-                                            selectedProfileForMap = null
-                                            return@detectTapGestures
-                                        }
-                                    }
-
-                                    // 1. Détection des maîtres à proximité si activés
-                                    if (mapTargetFilter == MapTargetFilter.MAITRES || mapTargetFilter == MapTargetFilter.TOUT) {
-                                        var closestP: DatingProfile? = null
-                                        var minDistP = 42f
-                                        geolocatedProfiles.forEach { gp ->
-                                            val px = projX(gp.longitude)
-                                            val py = projY(gp.latitude)
-                                            val dist = kotlin.math.hypot(offset.x - px, offset.y - py)
-                                            if (dist < minDistP) {
-                                                minDistP = dist
-                                                closestP = gp.profile
-                                            }
-                                        }
-                                        if (closestP != null) {
-                                            selectedProfileForMap = closestP
-                                            selectedCheckInForMap = null
-                                            selectedCollectiveWalkForMap = null
-                                            return@detectTapGestures
-                                        }
-                                    }
-
-                                    // 2. Détection des parcs canins si activés
-                                    if (mapTargetFilter == MapTargetFilter.PARCS || mapTargetFilter == MapTargetFilter.TOUT) {
-                                        var closestS: DogParkSpot? = null
-                                        var minDistS = 42f
-                                        filteredSpots.forEach { spot ->
-                                            val px = projX(spot.longitude)
-                                            val py = projY(spot.latitude)
-                                            val dist = kotlin.math.hypot(offset.x - px, offset.y - py)
-                                            if (dist < minDistS) {
-                                                minDistS = dist
-                                                closestS = spot
-                                            }
-                                        }
-                                        if (closestS != null) {
-                                            selectedCollectiveWalkForMap = null
-                                            onSelectSpot(closestS!!)
-                                        }
-                                    }
-                                }
-                            }
-                    ) {
-                        val w = size.width
-                        val h = size.height
-
-                        fun projX(lon: Double): Float =
-                            (((lon - minLon) / (maxLon - minLon)).toFloat() * w).coerceIn(12f, w - 12f)
-                        fun projY(lat: Double): Float =
-                            ((1f - ((lat - minLat) / (maxLat - minLat)).toFloat()) * h).coerceIn(12f, h - 12f)
-
-                        // Fond de carte
-                        drawRect(color = Color(0xFFF2F6F4))
-
-                        // Quadrillage & cercles radar centrés autour de la position utilisateur
-                        val ux = projX(userLongitude)
-                        val uy = projY(userLatitude)
-                        listOf(0.18f, 0.36f, 0.56f).forEach { factor ->
-                            drawCircle(
-                                color = Color(0xFFB2DFDB).copy(alpha = 0.45f),
-                                radius = kotlin.math.min(w, h) * factor,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f),
-                                center = Offset(ux, uy)
-                            )
-                        }
-
-                        // Itinéraire balisé sélectionné
-                        selectedRoute?.let { route ->
-                            if (route.waypoints.size > 1) {
-                                val routePath = androidx.compose.ui.graphics.Path()
-                                route.waypoints.forEachIndexed { i, wp ->
-                                    val nx = projX(wp.second)
-                                    val ny = projY(wp.first)
-                                    if (i == 0) routePath.moveTo(nx, ny) else routePath.lineTo(nx, ny)
-                                }
-                                drawPath(
-                                    path = routePath,
-                                    color = Color(0xFFE65100),
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                        width = 6f,
-                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-                                    )
-                                )
-                            }
-                        }
-
-                        // 1. Repères des parcs (si activés)
-                        if (mapTargetFilter == MapTargetFilter.PARCS || mapTargetFilter == MapTargetFilter.TOUT) {
-                            filteredSpots.forEach { spot ->
-                                val spotX = projX(spot.longitude)
-                                val spotY = projY(spot.latitude)
-                                val isFav = favoriteSpotIds.contains(spot.id)
-
-                                if (isFav) {
-                                    drawCircle(
-                                        color = Color(0xFFFFB300).copy(alpha = 0.45f),
-                                        radius = 24f,
-                                        center = Offset(spotX, spotY)
-                                    )
-                                    drawCircle(
-                                        color = Color(0xFFFF8F00),
-                                        radius = 24f,
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f),
-                                        center = Offset(spotX, spotY)
-                                    )
-                                }
-
-                                drawCircle(
-                                    color = Color(spot.type.badgeColorHex).copy(alpha = 0.25f),
-                                    radius = 16f,
-                                    center = Offset(spotX, spotY)
-                                )
-                                drawCircle(
-                                    color = if (isFav) Color(0xFFFF8F00) else Color(spot.type.badgeColorHex),
-                                    radius = 8f,
-                                    center = Offset(spotX, spotY)
-                                )
-                            }
-                        }
-
-                        // 2. Repères des Maîtres & Chiens à proximité (si activés)
-                        if (mapTargetFilter == MapTargetFilter.MAITRES || mapTargetFilter == MapTargetFilter.TOUT) {
-                            geolocatedProfiles.forEach { gp ->
-                                val px = projX(gp.longitude)
-                                val py = projY(gp.latitude)
-                                val isSelected = selectedProfileForMap?.id == gp.profile.id
-                                val hasRibbon = gp.profile.dog.yellowRibbon != YellowRibbonStatus.TRES_SOCIABLE
-
-                                if (isSelected) {
-                                    drawCircle(
-                                        color = Color(0xFFFF6F00).copy(alpha = 0.35f),
-                                        radius = 32f,
-                                        center = Offset(px, py)
-                                    )
-                                    drawCircle(
-                                        color = Color(0xFFFF6F00),
-                                        radius = 32f,
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.5f),
-                                        center = Offset(px, py)
-                                    )
-                                }
-
-                                // Halo du maître
-                                drawCircle(
-                                    color = if (hasRibbon) Color(0xFFFFD54F).copy(alpha = 0.40f) else Color(0xFFFF5722).copy(alpha = 0.25f),
-                                    radius = 20f,
-                                    center = Offset(px, py)
-                                )
-
-                                // Point principal
-                                drawCircle(
-                                    color = if (hasRibbon) Color(0xFFFBC02D) else Color(0xFFFF5722),
-                                    radius = 10f,
-                                    center = Offset(px, py)
-                                )
-
-                                // Point blanc central
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = 4f,
-                                    center = Offset(px, py)
-                                )
-                            }
-                        }
-
-                        // 2b. Repères des Chiens EN BALADE MAINTENANT (Check-ins actifs via Google Location)
-                        if (mapTargetFilter == MapTargetFilter.CHECK_INS || mapTargetFilter == MapTargetFilter.TOUT || mapTargetFilter == MapTargetFilter.PARCS) {
-                            liveParkCheckIns.forEach { checkIn ->
-                                val cx = projX(checkIn.longitude)
-                                val cy = projY(checkIn.latitude)
-                                val isSelected = selectedCheckInForMap?.id == checkIn.id
-                                val isMyCheckIn = activeParkCheckIn?.id == checkIn.id
-
-                                // Onde verte radar de balade
-                                drawCircle(
-                                    color = if (isMyCheckIn) Color(0xFF00E676).copy(alpha = 0.40f) else Color(0xFF4CAF50).copy(alpha = 0.30f),
-                                    radius = if (isSelected) 36f else 26f,
-                                    center = Offset(cx, cy)
-                                )
-                                // Anneau extérieur vert émeraude
-                                drawCircle(
-                                    color = if (isMyCheckIn) Color(0xFF00C853) else Color(0xFF2E7D32),
-                                    radius = if (isSelected) 36f else 26f,
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.5f),
-                                    center = Offset(cx, cy)
-                                )
-                                // Disque blanc de contraste
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = 14f,
-                                    center = Offset(cx, cy)
-                                )
-                                // Disque intérieur vert
-                                drawCircle(
-                                    color = if (isMyCheckIn) Color(0xFF00C853) else Color(0xFF2E7D32),
-                                    radius = 8.5f,
-                                    center = Offset(cx, cy)
-                                )
-                                // Point blanc central
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = 3.5f,
-                                    center = Offset(cx, cy)
-                                )
-                            }
-                        }
-
-                        // 2c. Repères des Balades de Meute / Balades Communes
-                        if (mapTargetFilter == MapTargetFilter.MEUTE || mapTargetFilter == MapTargetFilter.TOUT || mapTargetFilter == MapTargetFilter.CHECK_INS) {
-                            collectiveWalks.forEach { walk ->
-                                val wx = projX(walk.longitude)
-                                val wy = projY(walk.latitude)
-                                val isSelected = selectedCollectiveWalkForMap?.id == walk.id
-                                val isParticipant = walk.registeredUserIds.contains(userProfile.id) || walk.organizerId == userProfile.id
-
-                                // Anneau d'onde pourpre
-                                drawCircle(
-                                    color = if (isParticipant) Color(0xFF7C4DFF).copy(alpha = 0.40f) else Color(0xFF651FFF).copy(alpha = 0.25f),
-                                    radius = if (isSelected) 36f else 26f,
-                                    center = Offset(wx, wy)
-                                )
-                                // Anneau extérieur violet
-                                drawCircle(
-                                    color = if (isParticipant) Color(0xFF651FFF) else Color(0xFF7C4DFF),
-                                    radius = if (isSelected) 36f else 26f,
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.5f),
-                                    center = Offset(wx, wy)
-                                )
-                                // Disque blanc de contraste
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = 14f,
-                                    center = Offset(wx, wy)
-                                )
-                                // Disque intérieur violet
-                                drawCircle(
-                                    color = Color(0xFF651FFF),
-                                    radius = 8.5f,
-                                    center = Offset(wx, wy)
-                                )
-                                // Point blanc central
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = 3.5f,
-                                    center = Offset(wx, wy)
-                                )
-                            }
-                        }
-
-                        // 3. Repère GPS de l'utilisateur (Play Services Location)
-                        val userCenterX = projX(userLongitude)
-                        val userCenterY = projY(userLatitude)
-
-                        // Anneau d'onde GPS
-                        drawCircle(
-                            color = Color(0xFF1976D2).copy(alpha = 0.25f),
-                            radius = 26f,
-                            center = Offset(userCenterX, userCenterY)
-                        )
-                        drawCircle(
-                            color = Color(0xFF2979FF),
-                            radius = 9f,
-                            center = Offset(userCenterX, userCenterY)
-                        )
-                        drawCircle(
-                            color = Color.White,
-                            radius = 4f,
-                            center = Offset(userCenterX, userCenterY)
-                        )
-                    }
-
-                    // En-tête : Sélecteur de filtres (Maîtres, Parcs, Tout)
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White.copy(alpha = 0.95f),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            MapTargetFilter.entries.forEach { filter ->
-                                val isSel = mapTargetFilter == filter
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                    modifier = Modifier.clickable { mapTargetFilter = filter }
-                                ) {
-                                    Text(
-                                        text = "${filter.emoji} ${filter.label}",
-                                        fontSize = 10.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Contrôles de zoom en haut à droite
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.95f),
-                            shadowElevation = 2.dp,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clickable {
-                                    mapZoom = (mapZoom + 0.3f).coerceAtMost(2.5f)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.95f),
-                            shadowElevation = 2.dp,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clickable {
-                                    mapZoom = (mapZoom - 0.3f).coerceAtLeast(0.6f)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("−", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-
-                    // Bas gauche : Bouton "Ma position GPS" (Play Services)
-                    FilledTonalButton(
-                        onClick = onRequestLocation,
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White.copy(alpha = 0.95f)),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MyLocation,
-                            contentDescription = "Position GPS",
-                            tint = Color(0xFF1976D2),
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Ma Position",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1976D2)
-                        )
-                    }
-
-                    // Centre bas : Bouton Check-in Balade (Google Location)
-                    Button(
-                        onClick = { isCheckInModalOpen = true },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (activeParkCheckIn != null) Color(0xFF2E7D32) else DogTealSecondary
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 8.dp)
-                            .testTag("map_checkin_button")
-                    ) {
-                        Text(
-                            text = if (activeParkCheckIn != null) "🟢 En balade (${activeParkCheckIn.remainingMinutes}m)" else "📍 Check-in 🐾",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    // Bas droite : Bouton Ouvrir Google Maps
-                    FilledTonalButton(
-                        onClick = {
-                            GoogleMapsHelper.openAreaMap(
-                                context = context,
-                                latitude = userLatitude,
-                                longitude = userLongitude,
-                                query = "parc canin à proximité"
-                            )
-                        },
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White.copy(alpha = 0.95f)),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Map, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Google Maps 🗺️", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            InteractiveDogMapCard(
+                userLatitude = userLatitude,
+                userLongitude = userLongitude,
+                currentUserId = userProfile.id,
+                spots = filteredSpots,
+                geolocatedProfiles = geolocatedProfiles,
+                liveParkCheckIns = liveParkCheckIns,
+                collectiveWalks = collectiveWalks,
+                favoriteSpotIds = favoriteSpotIds,
+                selectedRoute = selectedRoute,
+                mapTargetFilter = mapTargetFilter,
+                onMapTargetFilterChange = { mapTargetFilter = it },
+                selectedProfileId = selectedProfileForMap?.id,
+                selectedCheckInId = selectedCheckInForMap?.id,
+                selectedCollectiveWalkId = selectedCollectiveWalkForMap?.id,
+                activeParkCheckIn = activeParkCheckIn,
+                onSelectSpot = { spot ->
+                    selectedCollectiveWalkForMap = null
+                    selectedCheckInForMap = null
+                    selectedProfileForMap = null
+                    onSelectSpot(spot)
+                },
+                onSelectProfile = { profile ->
+                    selectedProfileForMap = profile
+                    selectedCheckInForMap = null
+                    selectedCollectiveWalkForMap = null
+                },
+                onSelectCheckIn = { checkIn ->
+                    selectedCheckInForMap = checkIn
+                    selectedCollectiveWalkForMap = null
+                    selectedProfileForMap = null
+                },
+                onSelectCollectiveWalk = { walk ->
+                    selectedCollectiveWalkForMap = walk
+                    selectedCheckInForMap = null
+                    selectedProfileForMap = null
+                },
+                onRequestLocation = onRequestLocation,
+                onOpenCheckInModal = { isCheckInModalOpen = true }
+            )
         }
 
         // LÉGENDE DE LA CARTE INTERACTIVE
@@ -1786,7 +1332,7 @@ private fun FranceParksMapContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                AsyncImage(
+                                AvatarOrPhotoImage(
                                     model = photoModel,
                                     contentDescription = selected.dog.name,
                                     contentScale = ContentScale.Crop,
@@ -1940,7 +1486,7 @@ private fun FranceParksMapContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 val duoPhoto = gp.profile.allCardPhotos.firstOrNull()?.first ?: gp.profile.selfieDuoPhotoUri ?: gp.profile.human.selfieDuoPhotoUri ?: gp.profile.dog.photoUris.firstOrNull()
-                                AsyncImage(
+                                AvatarOrPhotoImage(
                                     model = duoPhoto,
                                     contentDescription = gp.profile.dog.name,
                                     contentScale = ContentScale.Crop,

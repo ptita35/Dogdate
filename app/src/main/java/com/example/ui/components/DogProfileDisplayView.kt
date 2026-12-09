@@ -86,7 +86,7 @@ fun DogProfileCard(
             ) {
                 if (photos.isNotEmpty()) {
                     val validIndex = activePhotoIndex.coerceIn(0, photos.size - 1)
-                    AsyncImage(
+                    AvatarOrPhotoImage(
                         model = photos[validIndex],
                         contentDescription = "Photo de ${dog.name}",
                         contentScale = ContentScale.Crop,
@@ -241,7 +241,7 @@ fun DogProfileCard(
                                 )
                                 .clickable { activePhotoIndex = idx }
                         ) {
-                            AsyncImage(
+                            AvatarOrPhotoImage(
                                 model = photos[idx],
                                 contentDescription = "Photo ${idx + 1}",
                                 contentScale = ContentScale.Crop,

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import com.example.ui.components.AvatarOrPhotoImage
 import com.example.model.DogBreed
 import com.example.model.DogEnergy
 import com.example.model.DogHealthRecord
@@ -178,7 +179,7 @@ fun DogProfileScreen(
                                 .fillMaxSize()
                                 .clickable { zoomedPhotoUrl = photos[page] }
                         ) {
-                            AsyncImage(
+                            AvatarOrPhotoImage(
                                 model = photos[page],
                                 contentDescription = "Photo ${page + 1} de ${dog.name}",
                                 contentScale = ContentScale.Crop,
@@ -350,7 +351,7 @@ fun DogProfileScreen(
                                     }
                                 }
                         ) {
-                            AsyncImage(
+                            AvatarOrPhotoImage(
                                 model = url,
                                 contentDescription = "Vignette ${idx + 1}",
                                 contentScale = ContentScale.Crop,
@@ -775,7 +776,7 @@ fun DogProfileScreen(
                     .clickable { zoomedPhotoUrl = null },
                 contentAlignment = Alignment.Center
             ) {
-                AsyncImage(
+                AvatarOrPhotoImage(
                     model = url,
                     contentDescription = "Photo zoomée",
                     contentScale = ContentScale.Fit,

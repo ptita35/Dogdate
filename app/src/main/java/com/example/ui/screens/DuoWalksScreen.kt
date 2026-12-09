@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.ui.components.AvatarOrPhotoImage
 import com.example.model.DatingProfile
 import com.example.model.DuoWalkInvitation
 import com.example.model.MatchItem
@@ -274,9 +275,10 @@ fun DuoWalksScreen(
                                     .size(48.dp)
                                     .clip(CircleShape)
                             ) {
-                                if (match.profile.dog.photoUris.isNotEmpty()) {
-                                    AsyncImage(
-                                        model = match.profile.dog.photoUris.first(),
+                                val matchPhoto = match.profile.allCardPhotos.firstOrNull()?.first ?: match.profile.dog.photoUris.firstOrNull()
+                                if (!matchPhoto.isNullOrBlank()) {
+                                    AvatarOrPhotoImage(
+                                        model = matchPhoto,
                                         contentDescription = match.profile.dog.name,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
@@ -439,9 +441,10 @@ private fun WalkCardItem(
                         .clip(CircleShape)
                         .border(1.5.dp, DogTealSecondary, CircleShape)
                 ) {
-                    if (match.profile.dog.photoUris.isNotEmpty()) {
-                        AsyncImage(
-                            model = match.profile.dog.photoUris.first(),
+                    val walkPartnerPhoto = match.profile.allCardPhotos.firstOrNull()?.first ?: match.profile.dog.photoUris.firstOrNull()
+                    if (!walkPartnerPhoto.isNullOrBlank()) {
+                        AvatarOrPhotoImage(
+                            model = walkPartnerPhoto,
                             contentDescription = match.profile.dog.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()

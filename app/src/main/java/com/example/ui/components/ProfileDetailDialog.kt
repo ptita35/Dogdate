@@ -82,7 +82,7 @@ fun ProfileDetailDialog(
                 ) {
                     if (cardPhotos.isNotEmpty()) {
                         val validIndex = selectedPhotoIndex.coerceIn(0, cardPhotos.size - 1)
-                        AsyncImage(
+                        AvatarOrPhotoImage(
                             model = cardPhotos[validIndex].first,
                             contentDescription = cardPhotos[validIndex].second,
                             contentScale = ContentScale.Crop,
@@ -90,7 +90,7 @@ fun ProfileDetailDialog(
                         )
                     } else if (profile.dog.photoUris.isNotEmpty()) {
                         val validIndex = selectedPhotoIndex.coerceIn(0, profile.dog.photoUris.size - 1)
-                        AsyncImage(
+                        AvatarOrPhotoImage(
                             model = profile.dog.photoUris[validIndex],
                             contentDescription = "Photo de ${profile.human.name} et ${profile.dog.name}",
                             contentScale = ContentScale.Crop,
@@ -255,7 +255,7 @@ fun ProfileDetailDialog(
                                     )
                                     .clickable { selectedPhotoIndex = index }
                             ) {
-                                AsyncImage(
+                                AvatarOrPhotoImage(
                                     model = allPhotosList[index],
                                     contentDescription = "Photo vignette",
                                     contentScale = ContentScale.Crop,

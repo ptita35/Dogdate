@@ -836,4 +836,50 @@ class ExampleUnitTest {
     assertEquals("", freshHuman.birthDate)
     assertFalse(freshHuman.isAdultVerified)
   }
+
+  @Test
+  fun `map config helper picks smart initial zoom for France vs local city`() {
+    // Default France center -> country overview zoom
+    val franceZoom = com.example.ui.components.MapConfigHelper.initialZoomForCoordinates(
+      com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+      com.example.location.LocationHelper.DEFAULT_FRANCE_LON
+    )
+    assertTrue(franceZoom < 7.0f)
+
+    // Specific city (Paris / Lyon) -> street & park detail zoom
+    val parisZoom = com.example.ui.components.MapConfigHelper.initialZoomForCoordinates(48.8566, 2.3522)
+    assertTrue(parisZoom >= 13.0f)
+  }
+
+  @Test
+  fun `avatar studio helper encodes decodes and randomizes custom avatars`() {
+    assertFalse(com.example.ui.components.AvatarStudioHelper.isAvatarUri(null))
+    assertFalse(com.example.ui.components.AvatarStudioHelper.isAvatarUri("content://media/external/images/12"))
+
+    val config = com.example.ui.components.CustomAvatarConfig(
+      mainEmoji = "🐕",
+      primaryColorHex = 0xFFFF6B6B,
+      secondaryColorHex = 0xFFFFB347,
+      bgStyle = com.example.ui.components.AvatarBgStyle.RADIAL,
+      frameStyle = com.example.ui.components.AvatarFrameStyle.PAW,
+      accentBadge = "🐾"
+    )
+    val encoded = com.example.ui.components.AvatarStudioHelper.encode(config)
+    assertTrue(com.example.ui.components.AvatarStudioHelper.isAvatarUri(encoded))
+
+    val decoded = com.example.ui.components.AvatarStudioHelper.decode(encoded)
+    assertNotNull(decoded)
+    assertEquals(config.mainEmoji, decoded?.mainEmoji)
+    assertEquals(config.primaryColorHex, decoded?.primaryColorHex)
+    assertEquals(config.secondaryColorHex, decoded?.secondaryColorHex)
+    assertEquals(config.bgStyle, decoded?.bgStyle)
+    assertEquals(config.frameStyle, decoded?.frameStyle)
+    assertEquals(config.accentBadge, decoded?.accentBadge)
+
+    val randomDog = com.example.ui.components.AvatarStudioHelper.randomAvatar(isDogMode = true)
+    assertTrue(com.example.ui.components.AvatarStudioHelper.DOG_EMOJIS.contains(randomDog.mainEmoji))
+
+    val defaultHuman = com.example.ui.components.AvatarStudioHelper.defaultConfig(isDogMode = false)
+    assertTrue(defaultHuman.mainEmoji.isNotBlank())
+  }
 }

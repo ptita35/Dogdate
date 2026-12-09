@@ -132,6 +132,7 @@ fun CreateAccountDialog(
     // 3 Photo categories: Selfie duo, Person alone, Dogs
     var selfieDuoPhotoUri by remember { mutableStateOf(initialData.selfieDuoPhotoUri ?: "") }
     var personPhotoUri by remember { mutableStateOf(initialData.personPhotoUri ?: "") }
+    var activeAvatarTarget by remember { mutableStateOf<String?>(null) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -1200,10 +1201,15 @@ fun CreateAccountDialog(
                         // ==========================================
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text(
-                            text = "📸 Photos de votre Profil & Rencontre",
+                            text = "📸 Photos ou Avatar Emoji (sans photo possible)",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = DogCoralDark
+                        )
+                        Text(
+                            text = "Vous ne souhaitez pas mettre de photo ? Choisissez un emoji ou créez un avatar à la place.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         if (hasPet) {
@@ -1238,9 +1244,9 @@ fun CreateAccountDialog(
                                             .size(90.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                     ) {
-                                        coil.compose.AsyncImage(
+                                        AvatarOrPhotoImage(
                                             model = selfieDuoPhotoUri,
-                                            contentDescription = "Selfie Duo",
+                                            contentDescription = "Selfie Duo ou Avatar",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -1256,11 +1262,18 @@ fun CreateAccountDialog(
                                     }
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     OutlinedButton(
                                         onClick = { selfieCameraLauncher.launch(null) },
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .widthIn(min = 100.dp)
+                                            .heightIn(min = 48.dp)
                                     ) {
                                         Icon(imageVector = Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -1275,11 +1288,24 @@ fun CreateAccountDialog(
                                             )
                                         },
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .widthIn(min = 100.dp)
+                                            .heightIn(min = 48.dp)
                                     ) {
                                         Icon(imageVector = Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("Galerie 🖼️", fontSize = 11.sp)
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { activeAvatarTarget = "DUO" },
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("create_account_duo_avatar_btn")
+                                    ) {
+                                        Text("🎨 Choisir un Emoji ou créer un Avatar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -1316,9 +1342,9 @@ fun CreateAccountDialog(
                                             .size(90.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                     ) {
-                                        coil.compose.AsyncImage(
+                                        AvatarOrPhotoImage(
                                             model = personPhotoUri,
-                                            contentDescription = "Photo Maître seul",
+                                            contentDescription = "Photo ou Avatar Maître",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -1334,11 +1360,18 @@ fun CreateAccountDialog(
                                     }
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     OutlinedButton(
                                         onClick = { personCameraLauncher.launch(null) },
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .widthIn(min = 100.dp)
+                                            .heightIn(min = 48.dp)
                                     ) {
                                         Icon(imageVector = Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -1353,11 +1386,24 @@ fun CreateAccountDialog(
                                             )
                                         },
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .widthIn(min = 100.dp)
+                                            .heightIn(min = 48.dp)
                                     ) {
                                         Icon(imageVector = Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("Galerie 🖼️", fontSize = 11.sp)
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { activeAvatarTarget = "PERSON" },
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("create_account_person_avatar_btn")
+                                    ) {
+                                        Text("🎨 Choisir un Emoji ou créer un Avatar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -1389,11 +1435,18 @@ fun CreateAccountDialog(
                                     }
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     OutlinedButton(
                                         onClick = { cameraLauncher.launch(null) },
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .widthIn(min = 100.dp)
+                                            .heightIn(min = 48.dp)
                                     ) {
                                         Icon(imageVector = Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -1408,11 +1461,24 @@ fun CreateAccountDialog(
                                             )
                                         },
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .widthIn(min = 100.dp)
+                                            .heightIn(min = 48.dp)
                                     ) {
                                         Icon(imageVector = Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("Galerie 🖼️", fontSize = 11.sp)
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { activeAvatarTarget = "DOG" },
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("create_account_dog_avatar_btn")
+                                    ) {
+                                        Text("🎨 Ajouter un Emoji ou Avatar Chien", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
 
@@ -1427,9 +1493,9 @@ fun CreateAccountDialog(
                                                     .size(70.dp)
                                                     .clip(RoundedCornerShape(8.dp))
                                             ) {
-                                                coil.compose.AsyncImage(
+                                                AvatarOrPhotoImage(
                                                     model = uri,
-                                                    contentDescription = "Photo toutou",
+                                                    contentDescription = "Photo ou Avatar toutou",
                                                     contentScale = ContentScale.Crop,
                                                     modifier = Modifier.fillMaxSize()
                                                 )
@@ -1847,6 +1913,32 @@ fun CreateAccountDialog(
                 onAddDog = { newDog ->
                     additionalDogs = additionalDogs + newDog
                     showAddDogDialog = false
+                }
+            )
+        }
+
+        activeAvatarTarget?.let { target ->
+            AvatarAndEmojiPickerDialog(
+                title = when (target) {
+                    "DUO" -> "🎨 Avatar Carte Duo"
+                    "DOG" -> "🐕 Avatar du Toutou"
+                    else -> "👤 Avatar Maître"
+                },
+                initialUri = when (target) {
+                    "DUO" -> selfieDuoPhotoUri
+                    "PERSON" -> personPhotoUri
+                    else -> dogPhotos.lastOrNull()
+                },
+                isDogMode = target == "DOG",
+                isDuoMode = target == "DUO",
+                onDismiss = { activeAvatarTarget = null },
+                onConfirm = { encoded ->
+                    when (target) {
+                        "DUO" -> selfieDuoPhotoUri = encoded
+                        "PERSON" -> personPhotoUri = encoded
+                        "DOG" -> dogPhotos = dogPhotos + encoded
+                    }
+                    activeAvatarTarget = null
                 }
             )
         }
