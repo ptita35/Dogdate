@@ -37,6 +37,10 @@ service cloud.firestore {
       return val is string && val.size() <= maxLen;
     }
 
+    function isValidAdultAge(age) {
+      return age is int && age >= 18 && age <= 120;
+    }
+
     function isConversationParticipant(conversationId) {
       let convPath = /databases/$(database)/documents/conversations/$(conversationId);
       return isSignedIn() && (
@@ -61,7 +65,9 @@ service cloud.firestore {
         (isOwner(userId)
           && incoming().get('isAdmin', false) == false
           && incoming().get('isCertifiedMaster', false) == false
-          && incoming().get('isUnderSurveillance', false) == false)
+          && incoming().get('isUnderSurveillance', false) == false
+          && (!('calculatedAge' in incoming()) || isValidAdultAge(incoming().calculatedAge))
+          && (!incoming().get('isAccountCreated', false) || isValidAdultAge(incoming().get('calculatedAge', 0))))
       );
       allow update: if isAdmin() || (
         isOwner(userId)
@@ -69,6 +75,10 @@ service cloud.firestore {
           && incoming().get('isCertifiedMaster', false) == existing().get('isCertifiedMaster', false)
           && incoming().get('isUnderSurveillance', false) == existing().get('isUnderSurveillance', false)
           && incoming().get('surveillanceReportCount', 0) == existing().get('surveillanceReportCount', 0)
+          && (!('calculatedAge' in incoming().diff(existing()).affectedKeys()
+                || 'birthDate' in incoming().diff(existing()).affectedKeys()
+                || 'isAdultVerified' in incoming().diff(existing()).affectedKeys())
+              || isValidAdultAge(incoming().get('calculatedAge', 0)))
       );
       allow delete: if isOwner(userId) || isAdmin();
     }
@@ -86,7 +96,8 @@ service cloud.firestore {
           (isOwner(profileId)
             && incoming().get('isAdmin', false) == false
             && incoming().get('isCertifiedMaster', false) == false
-            && incoming().get('isUnderSurveillance', false) == false)
+            && incoming().get('isUnderSurveillance', false) == false
+            && (!('humanAge' in incoming()) || isValidAdultAge(incoming().humanAge)))
         );
       allow update: if !incoming().keys().hasAny(['email', 'phoneNumber', 'certificationPhotoUri', 'certificationPhotoBase64', 'certificationText'])
         && (
@@ -95,7 +106,10 @@ service cloud.firestore {
             && incoming().get('isAdmin', false) == existing().get('isAdmin', false)
             && incoming().get('isCertifiedMaster', false) == existing().get('isCertifiedMaster', false)
             && incoming().get('isUnderSurveillance', false) == existing().get('isUnderSurveillance', false)
-            && incoming().get('surveillanceReportCount', 0) == existing().get('surveillanceReportCount', 0))
+            && incoming().get('surveillanceReportCount', 0) == existing().get('surveillanceReportCount', 0)
+            && (!('humanAge' in incoming().diff(existing()).affectedKeys()
+                  || 'isAdultVerified' in incoming().diff(existing()).affectedKeys())
+                || isValidAdultAge(incoming().get('humanAge', 0))))
         );
       allow delete: if isOwner(profileId) || isAdmin();
     }

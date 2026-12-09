@@ -48,7 +48,7 @@ fun MasterCertificationDialog(
     val context = LocalContext.current
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoUriString by remember { mutableStateOf(currentPhotoUri ?: "") }
-    var certText by remember { mutableStateOf(if (currentText.isNotBlank()) currentText else "DogDate - Maître certifié et bienveillant") }
+    var certText by remember { mutableStateOf(if (currentText.isNotBlank()) currentText else "DogDate 18+ - Maître certifié et bienveillant") }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
@@ -146,12 +146,12 @@ fun MasterCertificationDialog(
                                 )
                             }
                             Text(
-                                text = "Le badge 'Maître Certifié 🛡️' apparaît sur votre profil et prouve que vous êtes une personne réelle et de confiance. Cela multiplie par 3 les chances de réponses pour vos balades !",
+                                text = "Le badge 'Maître Certifié 🛡️' apparaît sur votre profil, renforce la vérification d'identité et de majorité (18+) auprès de notre équipe et multiplie par 3 les chances de réponses !",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Comment faire : Prenez-vous en photo (selfie) avec votre toutou ou avec un mot manuscrit 'DogDate' pour valider votre compte.",
+                                text = "Comment faire : Prenez-vous en photo (selfie caméra en direct) avec un mot manuscrit « DogDate 18+ » pour valider votre identité et votre majorité.",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = DogTealDark

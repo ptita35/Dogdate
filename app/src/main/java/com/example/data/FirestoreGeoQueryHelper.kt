@@ -219,8 +219,10 @@ object FirestoreGeoQueryHelper {
         val distanceKm = calculateHaversineDistanceKm(centerLat, centerLon, docLat, docLon)
         if (distanceKm > radiusKm) return null
 
-        // 2. Filtre d'âge humain
-        val humanAge = (doc.getLong("humanAge") ?: 28L).toInt()
+        // 2. Filtre d'âge humain (18+ obligatoire)
+        val isAdminDoc = doc.getBoolean("isAdmin") ?: false
+        val humanAge = (doc.getLong("humanAge") ?: 0L).toInt()
+        if (!isAdminDoc && humanAge < 18) return null
         if (minHumanAge != null && humanAge < minHumanAge) return null
         if (maxHumanAge != null && humanAge > maxHumanAge) return null
 

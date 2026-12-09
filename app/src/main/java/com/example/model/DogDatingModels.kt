@@ -251,8 +251,9 @@ data class HumanProfile(
     val lookingForGender: LookingForGender = LookingForGender.TOUS,
     val hasPet: Boolean = true,
     val petPartnerPreference: PetPartnerPreference = PetPartnerPreference.WITH_PET_OR_LOVES_ANIMALS,
-    val birthDate: String = "1998-05-14", // Date de naissance
+    val birthDate: String = "", // Date de naissance
     val age: Int, // Âge calculé affiché
+    val isAdultVerified: Boolean = false, // Majorité 18+ vérifiée
     val profession: String,
     val city: String,
     val distanceKm: Double,

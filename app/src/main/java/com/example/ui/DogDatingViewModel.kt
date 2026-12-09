@@ -47,6 +47,8 @@ data class UserProfileData(
     val locality: String = "France",
     val birthDate: String = "", // Date de naissance
     val calculatedAge: Int = 0, // Âge affiché calculé
+    val isAdultVerified: Boolean = false, // Attestation & vérification de majorité 18+
+    val adultVerifiedAtMillis: Long = 0L, // Horodatage de vérification 18+
     val profession: String = "",
     val bio: String = "",
     val isAccountCreated: Boolean = false,
@@ -577,26 +579,41 @@ class DogDatingViewModel(
         )
 
         fun calculateAge(birthDateStr: String): Int {
+            val trimmed = birthDateStr.trim()
+            if (trimmed.isBlank()) return 0
             return try {
-                val parts = birthDateStr.split("/", "-", ".").map { it.trim() }
-                if (parts.size == 3) {
-                    val (day, month, year) = if (parts[0].length == 4) {
-                        Triple(parts[2].toInt(), parts[1].toInt(), parts[0].toInt())
-                    } else {
-                        Triple(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
-                    }
-                    val birthCal = Calendar.getInstance().apply {
-                        set(year, month - 1, day)
-                    }
-                    val today = Calendar.getInstance()
-                    var age = today.get(Calendar.YEAR) - birthCal.get(Calendar.YEAR)
-                    if (today.get(Calendar.DAY_OF_YEAR) < birthCal.get(Calendar.DAY_OF_YEAR)) {
-                        age--
-                    }
-                    age.coerceIn(18, 99)
-                } else 28
+                val parts = trimmed.split("/", "-", ".").map { it.trim() }
+                if (parts.size != 3) return 0
+                val (day, month, year) = if (parts[0].length == 4 && parts[1].length in 1..2 && parts[2].length in 1..2) {
+                    Triple(parts[2].toInt(), parts[1].toInt(), parts[0].toInt())
+                } else if (parts[0].length in 1..2 && parts[1].length in 1..2 && parts[2].length == 4) {
+                    Triple(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
+                } else {
+                    return 0
+                }
+                val today = Calendar.getInstance()
+                val currentYear = today.get(Calendar.YEAR)
+                if (year !in 1900..currentYear || month !in 1..12 || day !in 1..31) return 0
+
+                val birthCal = Calendar.getInstance().apply {
+                    isLenient = false
+                    clear()
+                    set(year, month - 1, day)
+                    timeInMillis
+                }
+                if (birthCal.after(today)) return 0
+
+                var age = today.get(Calendar.YEAR) - birthCal.get(Calendar.YEAR)
+                val todayMonth = today.get(Calendar.MONTH)
+                val birthMonth = birthCal.get(Calendar.MONTH)
+                val todayDay = today.get(Calendar.DAY_OF_MONTH)
+                val birthDay = birthCal.get(Calendar.DAY_OF_MONTH)
+                if (todayMonth < birthMonth || (todayMonth == birthMonth && todayDay < birthDay)) {
+                    age--
+                }
+                if (age in 1..120) age else 0
             } catch (_: Exception) {
-                28
+                0
             }
         }
     }
@@ -675,6 +692,8 @@ class DogDatingViewModel(
             .putFloat("prof_lon", profile.longitude.toFloat())
             .putString("prof_birth_date", profile.birthDate)
             .putInt("prof_age", profile.calculatedAge)
+            .putBoolean("prof_adult_verified", profile.isAdultVerified)
+            .putLong("prof_adult_verified_at", profile.adultVerifiedAtMillis)
             .putString("prof_profession", profile.profession)
             .putString("prof_bio", profile.bio)
             .putString("prof_selfie_duo", profile.selfieDuoPhotoUri ?: "")
@@ -801,7 +820,11 @@ class DogDatingViewModel(
             latitude = prefs.getFloat("prof_lat", 46.6034f).toDouble(),
             longitude = prefs.getFloat("prof_lon", 1.8883f).toDouble(),
             birthDate = prefs.getString("prof_birth_date", "") ?: "",
-            calculatedAge = prefs.getInt("prof_age", 0),
+            calculatedAge = (prefs.getString("prof_birth_date", "") ?: "").let { savedBirth ->
+                if (savedBirth.isNotBlank()) calculateAge(savedBirth) else prefs.getInt("prof_age", 0)
+            },
+            isAdultVerified = prefs.getBoolean("prof_adult_verified", false),
+            adultVerifiedAtMillis = prefs.getLong("prof_adult_verified_at", 0L),
             profession = prefs.getString("prof_profession", "") ?: "",
             bio = prefs.getString("prof_bio", "") ?: "",
             selfieDuoPhotoUri = selfieDuo,
@@ -1702,6 +1725,12 @@ class DogDatingViewModel(
                     if (isAdminUser) {
                         DogDatingNotificationHelper.cancelSwipeReminder(getApplication())
                     }
+                    val verifiedBirthAge = if (remoteProfile.birthDate.isNotBlank()) {
+                        calculateAge(remoteProfile.birthDate)
+                    } else {
+                        remoteProfile.calculatedAge
+                    }
+                    val isRemoteAdultEligible = isAdminUser || (verifiedBirthAge >= 18 && remoteProfile.isAdultVerified)
                     _uiState.update {
                         val mergedPremium = if (isAdminUser) false else (remoteProfile.isPremium || it.userProfile.isPremium)
                         val mergedProSub = if (isAdminUser) false else (remoteProfile.isProSubscribed || it.userProfile.isProSubscribed)
@@ -1709,6 +1738,8 @@ class DogDatingViewModel(
                         it.copy(
                             userProfile = remoteProfile.copy(
                                 id = currentUser.uid,
+                                calculatedAge = verifiedBirthAge,
+                                isAdultVerified = isRemoteAdultEligible,
                                 isAdmin = isAdminUser,
                                 isProAccount = mergedProAccount,
                                 isPremium = mergedPremium,
@@ -1719,9 +1750,12 @@ class DogDatingViewModel(
                                 dogName = if (isAdminUser) "" else remoteProfile.dogName,
                                 dogs = if (isAdminUser) emptyList() else remoteProfile.dogs
                             ),
-                            isLoggedIn = true,
+                            isLoggedIn = isRemoteAdultEligible,
                             areSwipeRemindersEnabled = if (isAdminUser) false else it.areSwipeRemindersEnabled
                         )
+                    }
+                    if (!isRemoteAdultEligible) {
+                        prefs.edit().putBoolean("is_logged_in", false).apply()
                     }
                 }
                 startListeningToIncomingSwipes(currentUser.uid)
@@ -3013,12 +3047,26 @@ class DogDatingViewModel(
     fun login(account: UserProfileData) {
         val isAdminUser = BackgroundEmailHelper.isAuthenticatedSupervisor()
         val userId = getEffectiveUserId()
+        val computedAge = if (account.birthDate.isNotBlank()) calculateAge(account.birthDate) else account.calculatedAge
+        if (!isAdminUser && (computedAge < 18 || !account.isAdultVerified)) {
+            _uiState.update {
+                it.copy(
+                    isFirebaseSyncing = false,
+                    loginBanErrorMessage = "Accès interdit aux mineurs : vous devez avoir au moins 18 ans et certifier votre majorité pour utiliser DogDate."
+                )
+            }
+            return
+        }
+        val verifiedAt = if (account.adultVerifiedAtMillis > 0L) account.adultVerifiedAtMillis else System.currentTimeMillis()
         val completedAccount = if (isAdminUser) {
             DogDatingNotificationHelper.cancelSwipeReminder(getApplication())
             account.copy(
                 id = userId,
                 firstName = account.firstName.ifBlank { "Superviseur" },
                 lastName = account.lastName.ifBlank { "DogDate" },
+                calculatedAge = if (computedAge >= 18) computedAge else 30,
+                isAdultVerified = true,
+                adultVerifiedAtMillis = verifiedAt,
                 isAccountCreated = true,
                 isAdmin = true,
                 isProAccount = false,
@@ -3030,6 +3078,9 @@ class DogDatingViewModel(
         } else {
             account.copy(
                 id = userId,
+                calculatedAge = computedAge,
+                isAdultVerified = true,
+                adultVerifiedAtMillis = verifiedAt,
                 isAccountCreated = true,
                 isAdmin = false
             )
@@ -3168,11 +3219,25 @@ class DogDatingViewModel(
     fun createOrUpdateAccount(account: UserProfileData) {
         val isAdminUser = BackgroundEmailHelper.isAuthenticatedSupervisor()
         val userId = getEffectiveUserId()
+        val computedAge = if (account.birthDate.isNotBlank()) calculateAge(account.birthDate) else account.calculatedAge
+        if (!isAdminUser && (computedAge < 18 || !account.isAdultVerified)) {
+            _uiState.update {
+                it.copy(
+                    isFirebaseSyncing = false,
+                    loginBanErrorMessage = "Accès interdit aux mineurs : vous devez avoir au moins 18 ans et certifier votre majorité pour créer ou modifier un compte."
+                )
+            }
+            return
+        }
+        val verifiedAt = if (account.adultVerifiedAtMillis > 0L) account.adultVerifiedAtMillis else System.currentTimeMillis()
         val completedAccount = if (isAdminUser) {
             DogDatingNotificationHelper.cancelSwipeReminder(getApplication())
             account.copy(
                 id = userId,
                 firstName = account.firstName.ifBlank { "Superviseur" },
+                calculatedAge = if (computedAge >= 18) computedAge else 30,
+                isAdultVerified = true,
+                adultVerifiedAtMillis = verifiedAt,
                 isAccountCreated = true,
                 isAdmin = true,
                 isProAccount = false,
@@ -3183,6 +3248,9 @@ class DogDatingViewModel(
         } else {
             account.copy(
                 id = userId,
+                calculatedAge = computedAge,
+                isAdultVerified = true,
+                adultVerifiedAtMillis = verifiedAt,
                 isAccountCreated = true,
                 isAdmin = false
             )
@@ -3256,9 +3324,24 @@ class DogDatingViewModel(
     }
 
     fun updateUserProfile(updated: UserProfileData) {
+        val isAdminUser = BackgroundEmailHelper.isAuthenticatedSupervisor()
+        val computedAge = if (updated.birthDate.isNotBlank()) calculateAge(updated.birthDate) else updated.calculatedAge
+        if (!isAdminUser && computedAge < 18) {
+            android.widget.Toast.makeText(
+                getApplication(),
+                "Date de naissance invalide ou mineur : 18 ans minimum requis.",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         val userId = getEffectiveUserId()
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
-        val stableUpdated = updated.copy(id = userId)
+        val stableUpdated = updated.copy(
+            id = userId,
+            calculatedAge = if (isAdminUser && computedAge < 18) 30 else computedAge,
+            isAdultVerified = isAdminUser || (computedAge >= 18 && updated.isAdultVerified),
+            adultVerifiedAtMillis = if (updated.adultVerifiedAtMillis > 0L) updated.adultVerifiedAtMillis else System.currentTimeMillis()
+        )
         saveUserProfileToPrefs(prefs, stableUpdated)
         _uiState.update { it.copy(userProfile = stableUpdated, firebaseUserId = userId, isEditProfileOpen = false) }
         logSelfSurveillanceActivity("MODIF_PROFIL", "Mise à jour du profil (${stableUpdated.firstName}, ${stableUpdated.locality})")

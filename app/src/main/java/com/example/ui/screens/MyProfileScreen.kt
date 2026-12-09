@@ -1363,7 +1363,7 @@ fun MyProfileScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Date de naissance :", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            text = userProfile.birthDate,
+                            text = userProfile.birthDate.ifBlank { "Non renseignée" },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1371,12 +1371,32 @@ fun MyProfileScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Âge affiché publiquement :", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            text = "${userProfile.calculatedAge} ans 🎂",
+                            text = if (userProfile.calculatedAge >= 18) "${userProfile.calculatedAge} ans 🎂" else "Non vérifié (18+ requis)",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = DogAmberTertiary
+                            color = if (userProfile.calculatedAge >= 18) DogAmberTertiary else MaterialTheme.colorScheme.error
                         )
                     }
+                }
+                val isAdultOk = userProfile.calculatedAge >= 18 && userProfile.isAdultVerified
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isAdultOk) DogTealSecondary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_adult_verification_badge")
+                ) {
+                    Text(
+                        text = if (isAdultOk) {
+                            "🔞 Majorité 18+ vérifiée • Accès autorisé à la communauté"
+                        } else {
+                            "⚠️ Vérification 18+ requise : complétez votre date de naissance dans « Modifier mon profil »"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isAdultOk) DogTealDark else MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

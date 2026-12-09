@@ -283,4 +283,66 @@ describe('DogDate Rennes - Zero-Trust Firestore Security Rules', () => {
     await assertFails(updateDoc(doc(dbA, 'sponsor_ads', 'ad_1'), { title: 'Piraté' }));
     await assertFails(deleteDoc(doc(dbA, 'sponsor_ads', 'ad_1')));
   });
+
+  test('9. Vérification majorité 18+ : blocage des profils mineurs ou invalides', async () => {
+    const dbMinor = getDb({ uid: 'minor_1', token: { email: 'minor@example.com', email_verified: true } });
+    const dbAdult = getDb({ uid: 'adult_1', token: { email: 'adult@example.com', email_verified: true } });
+
+    // Refus de création de compte privé sous 18 ans ou sans âge valide quand isAccountCreated=true
+    await assertFails(setDoc(doc(dbMinor, 'users', 'minor_1'), {
+      userId: 'minor_1',
+      firstName: 'Léo',
+      calculatedAge: 16,
+      isAccountCreated: true,
+      isAdultVerified: true,
+      isAdmin: false,
+      isCertifiedMaster: false
+    }));
+    await assertFails(setDoc(doc(dbMinor, 'users', 'minor_1'), {
+      userId: 'minor_1',
+      firstName: 'Léo',
+      isAccountCreated: true,
+      isAdmin: false,
+      isCertifiedMaster: false
+    }));
+
+    // Refus de publication dans le catalogue public sous 18 ans ou au-delà de 120 ans
+    await assertFails(setDoc(doc(dbMinor, 'dating_profiles', 'minor_1'), {
+      id: 'minor_1',
+      humanName: 'Léo',
+      humanAge: 17,
+      dogName: 'Pixel',
+      isAdmin: false,
+      isCertifiedMaster: false
+    }));
+    await assertFails(setDoc(doc(dbMinor, 'dating_profiles', 'minor_1'), {
+      id: 'minor_1',
+      humanName: 'Léo',
+      humanAge: 150,
+      dogName: 'Pixel',
+      isAdmin: false,
+      isCertifiedMaster: false
+    }));
+
+    // Création et mise à jour autorisées pour un adulte vérifié (18+)
+    await assertSucceeds(setDoc(doc(dbAdult, 'users', 'adult_1'), {
+      userId: 'adult_1',
+      firstName: 'Camille',
+      calculatedAge: 26,
+      isAdultVerified: true,
+      isAccountCreated: true,
+      isAdmin: false,
+      isCertifiedMaster: false
+    }));
+    await assertSucceeds(setDoc(doc(dbAdult, 'dating_profiles', 'adult_1'), {
+      id: 'adult_1',
+      humanName: 'Camille',
+      humanAge: 26,
+      isAdultVerified: true,
+      dogName: 'Nala',
+      isAdmin: false,
+      isCertifiedMaster: false
+    }));
+    await assertFails(updateDoc(doc(dbAdult, 'dating_profiles', 'adult_1'), { humanAge: 15 }));
+  });
 });

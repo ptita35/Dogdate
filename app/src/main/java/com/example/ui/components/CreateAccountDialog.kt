@@ -100,12 +100,15 @@ fun CreateAccountDialog(
     var birthMonth by remember { mutableStateOf(birthParts.getOrNull(1) ?: "") }
     var birthYear by remember { mutableStateOf(birthParts.getOrNull(2) ?: "") }
 
-    // Dynamic calculated age
-    val fullBirthDate = if (birthDay.isNotBlank() && birthMonth.isNotBlank() && birthYear.isNotBlank()) {
+    // Dynamic calculated age (strict 4-digit year)
+    val fullBirthDate = if (birthDay.length in 1..2 && birthMonth.length in 1..2 && birthYear.length == 4) {
         "${birthDay.padStart(2, '0')}/${birthMonth.padStart(2, '0')}/$birthYear"
     } else ""
     val calculatedAge = remember(fullBirthDate) {
         if (fullBirthDate.isNotBlank()) DogDatingViewModel.calculateAge(fullBirthDate) else 0
+    }
+    var isAdultConfirmed by remember {
+        mutableStateOf(initialData.isAccountCreated && initialData.calculatedAge >= 18 && initialData.isAdultVerified)
     }
 
     // Dog info
@@ -387,33 +390,95 @@ fun CreateAccountDialog(
                             Spacer(modifier = Modifier.height(6.dp))
 
                             // Age preview pill
+                            val isDateInvalid = birthYear.length == 4 && birthDay.isNotBlank() && birthMonth.isNotBlank() && calculatedAge == 0
+                            val isMinor = birthYear.length == 4 && calculatedAge in 1..17
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (calculatedAge >= 18) DogAmberLight else MaterialTheme.colorScheme.surfaceVariant,
+                                color = when {
+                                    isDateInvalid || isMinor -> PassRed.copy(alpha = 0.12f)
+                                    calculatedAge >= 18 -> DogAmberLight
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("🎂", fontSize = 16.sp)
+                                    Text(if (isDateInvalid || isMinor) "🔞" else "🎂", fontSize = 16.sp)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    if (calculatedAge >= 18) {
+                                    when {
+                                        isDateInvalid -> {
+                                            Text(
+                                                text = "Date invalide : vérifiez le jour, le mois et l'année.",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = PassRed
+                                            )
+                                        }
+                                        isMinor -> {
+                                            Text(
+                                                text = "Accès interdit aux mineurs ($calculatedAge ans). 18 ans minimum.",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = PassRed
+                                            )
+                                        }
+                                        calculatedAge >= 18 -> {
+                                            Text(
+                                                text = "Âge vérifié et affiché publiquement : ",
+                                                fontSize = 12.sp,
+                                                color = DogCoralDark
+                                            )
+                                            Text(
+                                                text = "$calculatedAge ans",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = DogCoralDark
+                                            )
+                                        }
+                                        else -> {
+                                            Text(
+                                                text = "Veuillez renseigner votre date de naissance complète (18+ ans)",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isAdultConfirmed) DogTealContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isAdultConfirmed) DogTealSecondary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { isAdultConfirmed = !isAdultConfirmed }
+                                    .testTag("dialog_adult_confirm_card")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = isAdultConfirmed,
+                                        onCheckedChange = { isAdultConfirmed = it },
+                                        modifier = Modifier.testTag("dialog_adult_confirm_checkbox")
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Âge calculé et affiché publiquement : ",
+                                            text = "🔞 Je certifie avoir au moins 18 ans *",
                                             fontSize = 12.sp,
-                                            color = DogCoralDark
+                                            fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "$calculatedAge ans",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = DogCoralDark
-                                        )
-                                    } else {
-                                        Text(
-                                            text = "Veuillez renseigner votre date de naissance (18+ ans)",
-                                            fontSize = 12.sp,
+                                            text = "DogDate est strictement réservé aux personnes majeures (18+).",
+                                            fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -1608,19 +1673,54 @@ fun CreateAccountDialog(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 // Footer Submit Button
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (errorMessage != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = PassRed.copy(alpha = 0.12f),
+                            modifier = Modifier.fillMaxWidth().testTag("dialog_bottom_error_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = PassRed, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = errorMessage ?: "",
+                                    color = PassRed,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
                     Button(
                         onClick = {
+                            errorMessage = null
                             if (firstName.isBlank()) {
                                 errorMessage = "Veuillez renseigner votre prénom."
                                 return@Button
                             }
-                            if (fullBirthDate.isBlank() || calculatedAge < 18) {
-                                errorMessage = "Vous devez avoir au moins 18 ans pour utiliser DogDate."
+                            if (fullBirthDate.isBlank()) {
+                                errorMessage = "Veuillez renseigner votre date de naissance complète (JJ/MM/AAAA)."
+                                return@Button
+                            }
+                            if (calculatedAge == 0) {
+                                errorMessage = "Date de naissance invalide. Vérifiez le jour, le mois et l'année."
+                                return@Button
+                            }
+                            if (calculatedAge < 18) {
+                                errorMessage = "Accès interdit aux mineurs : vous devez avoir au moins 18 ans pour utiliser DogDate."
+                                return@Button
+                            }
+                            if (!isAdultConfirmed) {
+                                errorMessage = "Veuillez cocher la case certifiant que vous avez au moins 18 ans."
                                 return@Button
                             }
                             if (locality.isBlank()) {
@@ -1678,6 +1778,8 @@ fun CreateAccountDialog(
                                 longitude = userLon,
                                 birthDate = fullBirthDate,
                                 calculatedAge = calculatedAge,
+                                isAdultVerified = true,
+                                adultVerifiedAtMillis = if (initialData.adultVerifiedAtMillis > 0L) initialData.adultVerifiedAtMillis else System.currentTimeMillis(),
                                 instagram = instagram.trim(),
                                 tiktok = tiktok.trim(),
                                 facebook = facebook.trim(),

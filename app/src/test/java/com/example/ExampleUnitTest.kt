@@ -813,4 +813,27 @@ class ExampleUnitTest {
     )
     assertEquals(listOf("user_lyon"), lyonOnly.profiles.map { it.id })
   }
+
+  @Test
+  fun `new user profiles default to unverified 18 plus status without hardcoded birthdate`() {
+    val freshProfile = UserProfileData()
+    assertEquals("", freshProfile.birthDate)
+    assertEquals(0, freshProfile.calculatedAge)
+    assertFalse(freshProfile.isAdultVerified)
+    assertEquals(0L, freshProfile.adultVerifiedAtMillis)
+
+    val freshHuman = com.example.model.HumanProfile(
+      id = "h_test",
+      name = "Test",
+      age = 24,
+      profession = "Test",
+      city = "Paris",
+      distanceKm = 1.0,
+      bio = "",
+      favoriteSpots = emptyList(),
+      walkHabits = ""
+    )
+    assertEquals("", freshHuman.birthDate)
+    assertFalse(freshHuman.isAdultVerified)
+  }
 }

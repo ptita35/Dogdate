@@ -90,6 +90,17 @@ class FirestoreDogDatingRepository(
             val isSupervisor = com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(auth.currentUser)
             val effectiveHasPet = if (isSupervisor) false else profile.hasPet
             val effectiveIsPro = if (isSupervisor) false else profile.isProAccount
+            val verifiedAge = if (profile.birthDate.isNotBlank()) {
+                com.example.ui.DogDatingViewModel.calculateAge(profile.birthDate)
+            } else {
+                profile.calculatedAge
+            }
+            if (!isSupervisor && verifiedAge < 18) {
+                Log.w(TAG, "Refused saving user profile under 18 for $userId")
+                return false
+            }
+            val effectiveAdultVerified = isSupervisor || (verifiedAge >= 18 && profile.isAdultVerified)
+            val effectiveVerifiedAt = if (profile.adultVerifiedAtMillis > 0L) profile.adultVerifiedAtMillis else System.currentTimeMillis()
 
             val data = mapOf(
                 "userId" to userId,
@@ -107,7 +118,9 @@ class FirestoreDogDatingRepository(
                 "latitude" to profile.latitude,
                 "longitude" to profile.longitude,
                 "birthDate" to profile.birthDate,
-                "calculatedAge" to profile.calculatedAge,
+                "calculatedAge" to if (isSupervisor && verifiedAge < 18) 30 else verifiedAge,
+                "isAdultVerified" to effectiveAdultVerified,
+                "adultVerifiedAtMillis" to effectiveVerifiedAt,
                 "profession" to profile.profession,
                 "bio" to profile.bio,
                 "selfieDuoPhotoUri" to (profile.selfieDuoPhotoUri ?: ""),
@@ -191,7 +204,8 @@ class FirestoreDogDatingRepository(
                     "hasPet" to profile.hasPet,
                     "petPartnerPreference" to profile.petPartnerPreference.name,
                     "humanName" to profile.firstName,
-                    "humanAge" to profile.calculatedAge,
+                    "humanAge" to verifiedAge,
+                    "isAdultVerified" to effectiveAdultVerified,
                     "humanGender" to profile.gender.name,
                     "humanProfession" to profile.profession,
                     "humanBio" to profile.bio,
@@ -380,8 +394,12 @@ class FirestoreDogDatingRepository(
                 locality = data["locality"] as? String ?: "France",
                 latitude = (data["latitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
                 longitude = (data["longitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LON,
-                birthDate = data["birthDate"] as? String ?: "14/05/1998",
-                calculatedAge = (data["calculatedAge"] as? Number)?.toInt() ?: 28,
+                birthDate = (data["birthDate"] as? String ?: "").also { },
+                calculatedAge = ((data["birthDate"] as? String)?.takeIf { it.isNotBlank() }?.let {
+                    com.example.ui.DogDatingViewModel.calculateAge(it)
+                } ?: (data["calculatedAge"] as? Number)?.toInt() ?: 0),
+                isAdultVerified = data["isAdultVerified"] as? Boolean ?: (((data["calculatedAge"] as? Number)?.toInt() ?: 0) >= 18),
+                adultVerifiedAtMillis = (data["adultVerifiedAtMillis"] as? Number)?.toLong() ?: 0L,
                 profession = data["profession"] as? String ?: "Passionné(e) de nature",
                 bio = data["bio"] as? String ?: "",
                 isCertifiedMaster = data["isCertifiedMaster"] as? Boolean ?: false,
@@ -814,7 +832,12 @@ class FirestoreDogDatingRepository(
                 return null
             }
 
-            val humanAge = (doc.getLong("humanAge") ?: 28L).toInt()
+            val emailForAdminCheck = doc.getString("email") ?: ""
+            val isAdminDoc = doc.getBoolean("isAdmin") ?: emailForAdminCheck.equals("servicesp12345@gmail.com", ignoreCase = true)
+            val humanAge = (doc.getLong("humanAge") ?: 0L).toInt()
+            if (!isAdminDoc && humanAge < 18) {
+                return null
+            }
             val humanGenderStr = doc.getString("humanGender") ?: UserGender.FEMME.name
             val humanGender = UserGender.entries.find { it.name == humanGenderStr } ?: UserGender.FEMME
             val humanProf = doc.getString("humanProfession") ?: ""
@@ -932,6 +955,7 @@ class FirestoreDogDatingRepository(
                     id = "human_$id",
                     name = humanName,
                     age = humanAge,
+                    isAdultVerified = doc.getBoolean("isAdultVerified") ?: (humanAge >= 18),
                     gender = humanGender,
                     datingIntent = datingIntent,
                     hasPet = hasPetVal,

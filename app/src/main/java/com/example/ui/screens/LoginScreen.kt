@@ -105,7 +105,15 @@ fun LoginScreen(
     val coroutineScope = rememberCoroutineScope()
 
     // Étape courante de l'onboarding
-    var currentStep by remember { mutableStateOf(LoginScreenStep.AUTHENTICATION) }
+    var currentStep by remember {
+        mutableStateOf(
+            if (FirebaseAuth.getInstance().currentUser != null && currentData.isAccountCreated && currentData.calculatedAge < 18) {
+                LoginScreenStep.PROFILE_SETUP
+            } else {
+                LoginScreenStep.AUTHENTICATION
+            }
+        )
+    }
 
     // État d'authentification Email & Mot de passe
     var emailAuthMode by remember { mutableStateOf(EmailAuthMode.SIGN_UP) }
@@ -168,11 +176,14 @@ fun LoginScreen(
     var birthMonth by remember { mutableStateOf(birthParts.getOrNull(1) ?: "") }
     var birthYear by remember { mutableStateOf(birthParts.getOrNull(2) ?: "") }
 
-    val fullBirthDate = if (birthDay.isNotBlank() && birthMonth.isNotBlank() && birthYear.isNotBlank()) {
+    val fullBirthDate = if (birthDay.length in 1..2 && birthMonth.length in 1..2 && birthYear.length == 4) {
         "${birthDay.padStart(2, '0')}/${birthMonth.padStart(2, '0')}/$birthYear"
     } else ""
     val calculatedAge = remember(fullBirthDate) {
         if (fullBirthDate.isNotBlank()) DogDatingViewModel.calculateAge(fullBirthDate) else 0
+    }
+    var isAdultConfirmed by remember {
+        mutableStateOf(currentData.isAccountCreated && currentData.calculatedAge >= 18 && currentData.isAdultVerified)
     }
 
     // Informations du Chien
@@ -287,16 +298,34 @@ fun LoginScreen(
             }
         }
 
-        if ((email.isNotBlank() && savedEmail.equals(email, ignoreCase = true) && savedFirst.isNotBlank()) ||
-            (email.isNotBlank() && currentData.email.equals(email, ignoreCase = true) && currentData.firstName.isNotBlank()) ||
-            isAdmin
-        ) {
+        val savedBirthDate = prefs.getString("prof_birth_date", "") ?: ""
+        val savedCalculatedAge = if (savedBirthDate.isNotBlank()) {
+            DogDatingViewModel.calculateAge(savedBirthDate)
+        } else {
+            prefs.getInt("prof_age", 0)
+        }
+        val savedAdultVerified = prefs.getBoolean("prof_adult_verified", false)
+        val hasCurrentProfileMatch = email.isNotBlank() &&
+            currentData.email.equals(email, ignoreCase = true) &&
+            currentData.firstName.isNotBlank() &&
+            currentData.calculatedAge >= 18 &&
+            currentData.isAdultVerified
+        val hasPrefsProfileMatch = email.isNotBlank() &&
+            savedEmail.equals(email, ignoreCase = true) &&
+            savedFirst.isNotBlank() &&
+            savedCalculatedAge >= 18 &&
+            savedAdultVerified
+
+        if (isAdmin || hasCurrentProfileMatch || hasPrefsProfileMatch) {
             Toast.makeText(context, "Ravi de vous revoir ! Connexion réussie via $providerName ✨", Toast.LENGTH_SHORT).show()
             val existingAccount = if (isAdmin) {
                 UserProfileData(
                     email = email,
                     firstName = "Superviseur",
                     lastName = "DogDate",
+                    calculatedAge = 30,
+                    isAdultVerified = true,
+                    adultVerifiedAtMillis = System.currentTimeMillis(),
                     dogName = "",
                     hasPet = false,
                     isProAccount = false,
@@ -305,14 +334,23 @@ fun LoginScreen(
                     isAdmin = true,
                     isAccountCreated = true
                 )
-            } else if (currentData.email.equals(email, ignoreCase = true) && currentData.firstName.isNotBlank()) {
+            } else if (hasCurrentProfileMatch) {
                 currentData.copy(authProvider = providerName, isAdmin = false)
             } else {
                 UserProfileData(
                     email = email,
-                    firstName = if (savedFirst.isNotBlank()) savedFirst else (user.displayName?.split(" ")?.firstOrNull() ?: fallbackDisplayName ?: "Maître"),
+                    phoneNumber = savedPhone,
+                    firstName = savedFirst,
                     lastName = prefs.getString("prof_last_name", "") ?: (user.displayName?.split(" ")?.drop(1)?.joinToString(" ") ?: ""),
-                    dogName = if (savedDog.isNotBlank()) savedDog else "Mon Chien",
+                    birthDate = savedBirthDate,
+                    calculatedAge = savedCalculatedAge,
+                    isAdultVerified = savedAdultVerified,
+                    adultVerifiedAtMillis = prefs.getLong("prof_adult_verified_at", 0L),
+                    hasPet = prefs.getBoolean("prof_has_pet", true),
+                    isProAccount = prefs.getBoolean("prof_is_pro", false),
+                    isPremium = prefs.getBoolean("prof_is_premium", false),
+                    isProSubscribed = prefs.getBoolean("prof_is_pro_subscribed", false),
+                    dogName = savedDog,
                     locality = prefs.getString("prof_locality", "France") ?: "France",
                     authProvider = providerName,
                     isAdmin = false,
@@ -1270,14 +1308,69 @@ fun LoginScreen(
                                         .testTag("login_byear_input")
                                 )
                             }
-                            if (calculatedAge > 0) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = if (calculatedAge >= 18) "✅ Âge vérifié : $calculatedAge ans" else "⚠️ Vous devez avoir au moins 18 ans ($calculatedAge ans calculé)",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (calculatedAge >= 18) DogTealDark else PassRed
-                                )
+                            if (birthYear.length == 4 && birthDay.isNotBlank() && birthMonth.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                when {
+                                    calculatedAge == 0 -> {
+                                        Text(
+                                            text = "❌ Date de naissance invalide. Vérifiez le jour, le mois et l'année.",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PassRed
+                                        )
+                                    }
+                                    calculatedAge < 18 -> {
+                                        Text(
+                                            text = "🔞 Accès refusé aux mineurs ($calculatedAge ans). Vous devez avoir au moins 18 ans.",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PassRed
+                                        )
+                                    }
+                                    else -> {
+                                        Text(
+                                            text = "✅ Âge vérifié : $calculatedAge ans (majorité 18+ respectée)",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DogTealDark
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isAdultConfirmed) DogTealContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, if (isAdultConfirmed) DogTealSecondary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { isAdultConfirmed = !isAdultConfirmed }
+                                    .testTag("login_adult_confirm_card")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = isAdultConfirmed,
+                                        onCheckedChange = { isAdultConfirmed = it },
+                                        modifier = Modifier.testTag("login_adult_confirm_checkbox")
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "🔞 J'ai au moins 18 ans révolus *",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Je certifie sur l'honneur être majeur(e). DogDate est strictement réservé aux adultes (18+).",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -2436,14 +2529,52 @@ fun LoginScreen(
                 // ==========================================================
                 // BOUTON FINAL : VALIDER ET ACCÉDER À L'APPLICATION
                 // ==========================================================
+                val bottomError = errorMessage ?: externalErrorMessage
+                if (bottomError != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = PassRed.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, PassRed.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth().testTag("login_bottom_error_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = PassRed)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = bottomError,
+                                color = PassRed,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
                 Button(
                     onClick = {
+                        errorMessage = null
                         if (firstName.isBlank()) {
                             errorMessage = "Veuillez renseigner votre prénom public."
                             return@Button
                         }
-                        if (fullBirthDate.isBlank() || calculatedAge < 18) {
-                            errorMessage = "Vous devez avoir au moins 18 ans pour vous inscrire."
+                        if (fullBirthDate.isBlank()) {
+                            errorMessage = "Veuillez saisir votre date de naissance complète (JJ/MM/AAAA)."
+                            return@Button
+                        }
+                        if (calculatedAge == 0) {
+                            errorMessage = "Date de naissance invalide. Vérifiez le jour, le mois et l'année."
+                            return@Button
+                        }
+                        if (calculatedAge < 18) {
+                            errorMessage = "Accès interdit aux mineurs : vous devez avoir au moins 18 ans pour vous inscrire."
+                            return@Button
+                        }
+                        if (!isAdultConfirmed) {
+                            errorMessage = "Veuillez cocher la case certifiant que vous avez au moins 18 ans."
                             return@Button
                         }
                         if (locality.isBlank()) {
@@ -2501,6 +2632,8 @@ fun LoginScreen(
                             longitude = userLon,
                             birthDate = fullBirthDate,
                             calculatedAge = calculatedAge,
+                            isAdultVerified = true,
+                            adultVerifiedAtMillis = System.currentTimeMillis(),
                             profession = profession.trim(),
                             bio = bio.trim(),
                             selfieDuoPhotoUri = if (effectiveHasPet) selfieDuoPhotoUri else null,

@@ -128,12 +128,22 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `verify age calculation from birth date`() {
+  fun `verify age calculation from birth date rejects minors and invalid dates`() {
     val age = com.example.ui.DogDatingViewModel.calculateAge("14/05/1998")
     org.junit.Assert.assertTrue("Calculated age should be at least 18", age >= 18)
 
     val ageIso = com.example.ui.DogDatingViewModel.calculateAge("1995-10-20")
     org.junit.Assert.assertTrue("Calculated age should be at least 18", ageIso >= 18)
+
+    val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val minorBirthDate = "15/06/${currentYear - 15}"
+    val minorAge = com.example.ui.DogDatingViewModel.calculateAge(minorBirthDate)
+    assertEquals(15, minorAge)
+
+    assertEquals(0, com.example.ui.DogDatingViewModel.calculateAge(""))
+    assertEquals(0, com.example.ui.DogDatingViewModel.calculateAge("14/05/20"))
+    assertEquals(0, com.example.ui.DogDatingViewModel.calculateAge("31/02/2000"))
+    assertEquals(0, com.example.ui.DogDatingViewModel.calculateAge("10/10/${currentYear + 2}"))
   }
 
   @Test
