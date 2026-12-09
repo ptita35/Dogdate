@@ -1346,7 +1346,7 @@ fun AdminDashboardDialog(
                                                 color = Color(0xFF1B5E20)
                                             )
                                             Text(
-                                                text = "Expéditeur : ${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT} → Destinataire général : ${BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL} (OAuth 2.0)",
+                                                text = "Expéditeur : ${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT} → Boîtes : Dogdate - France (${BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}) & Dogdate - Rennes (${BackgroundEmailHelper.DOGDATE_RENNES_EMAIL})",
                                                 fontSize = 10.sp,
                                                 color = Color(0xFF374151)
                                             )

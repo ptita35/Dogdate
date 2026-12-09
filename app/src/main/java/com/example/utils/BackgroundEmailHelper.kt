@@ -48,10 +48,119 @@ object BackgroundEmailHelper {
 
     private const val TAG = "BackgroundEmailHelper"
     const val ADMIN_GMAIL_ACCOUNT = "servicesp12345@gmail.com"
-    const val DOGDATE_SUPPORT_EMAIL = "dogdate@netc.fr"
+    const val DOGDATE_RENNES_EMAIL = "dogdate@netc.fr"
+    const val DOGDATE_FRANCE_EMAIL = "dogdate-france@netc.fr"
+    const val DOGDATE_SUPPORT_EMAIL = DOGDATE_FRANCE_EMAIL
     private const val GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 
-    const val FEEDBACK_MESSAGE = "✅ Votre message a bien été transmis au support officiel ($DOGDATE_SUPPORT_EMAIL) et enregistré pour l'équipe DogDate !"
+    private const val RENNES_CENTER_LAT = 48.1173
+    private const val RENNES_CENTER_LON = -1.6778
+    private const val DEFAULT_FRANCE_LAT = 46.6034
+    private const val DEFAULT_FRANCE_LON = 1.8883
+    private const val RENNES_AREA_RADIUS_KM = 35.0
+
+    data class SupportContactChannel(
+        val label: String,
+        val email: String,
+        val isRennesLocal: Boolean
+    )
+
+    val RENNES_CHANNEL = SupportContactChannel(
+        label = "Dogdate - Rennes",
+        email = DOGDATE_RENNES_EMAIL,
+        isRennesLocal = true
+    )
+
+    val FRANCE_CHANNEL = SupportContactChannel(
+        label = "Dogdate - France",
+        email = DOGDATE_FRANCE_EMAIL,
+        isRennesLocal = false
+    )
+
+    val ALL_SUPPORT_CHANNELS = listOf(RENNES_CHANNEL, FRANCE_CHANNEL)
+
+    const val FEEDBACK_MESSAGE = "✅ Votre message a bien été transmis au support officiel et enregistré pour l'équipe Dogdate !"
+
+    private fun haversineDistanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val earthRadiusKm = 6371.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = kotlin.math.sin(dLat / 2.0) * kotlin.math.sin(dLat / 2.0) +
+            kotlin.math.cos(Math.toRadians(lat1)) * kotlin.math.cos(Math.toRadians(lat2)) *
+            kotlin.math.sin(dLon / 2.0) * kotlin.math.sin(dLon / 2.0)
+        val c = 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1.0 - a))
+        return earthRadiusKm * c
+    }
+
+    private fun normalizeLocalityText(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val decomposed = java.text.Normalizer.normalize(raw.trim().lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+        return decomposed.replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+    }
+
+    /**
+     * Détermine le canal e-mail régional à partir de la position GPS ou de la ville/secteur.
+     * Retourne `null` si aucune position exploitable n'est connue (l'UI doit alors afficher les 2 adresses).
+     */
+    fun resolveSupportChannelForLocation(
+        locality: String? = null,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ): SupportContactChannel? {
+        if (latitude != null && longitude != null) {
+            val isZero = kotlin.math.abs(latitude) < 0.0001 && kotlin.math.abs(longitude) < 0.0001
+            val isGenericFranceCenter = kotlin.math.abs(latitude - DEFAULT_FRANCE_LAT) < 0.05 &&
+                kotlin.math.abs(longitude - DEFAULT_FRANCE_LON) < 0.05
+            if (!isZero && !isGenericFranceCenter) {
+                val distRennes = haversineDistanceKm(latitude, longitude, RENNES_CENTER_LAT, RENNES_CENTER_LON)
+                return if (distRennes <= RENNES_AREA_RADIUS_KM) RENNES_CHANNEL else FRANCE_CHANNEL
+            }
+        }
+
+        val cleanLoc = normalizeLocalityText(locality)
+        val genericPlaceholders = setOf(
+            "", "france", "toute la france", "secteur france",
+            "a definir", "non renseignee", "france metropolitaine"
+        )
+        if (cleanLoc !in genericPlaceholders) {
+            val rennesKeywords = listOf(
+                "rennes", "ille-et-vilaine", "ille et vilaine", "35000", "35200", "35700",
+                "cesson-sevigne", "cesson sevigne", "saint-gregoire", "saint gregoire",
+                "bruz", "pace", "chantepie", "betton", "thorigne", "acigne",
+                "mordelles", "chartres-de-bretagne", "le rheu", "chateaugiron",
+                "saint-jacques-de-la-lande", "vern-sur-seiche", "thabor", "beaulieu",
+                "cleunay", "brequigny", "villejean", "maurepas"
+            )
+            return if (rennesKeywords.any { cleanLoc.contains(it) }) RENNES_CHANNEL else FRANCE_CHANNEL
+        }
+
+        return null
+    }
+
+    fun resolveEffectiveSupportChannel(
+        locality: String? = null,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ): SupportContactChannel = resolveSupportChannelForLocation(locality, latitude, longitude) ?: FRANCE_CHANNEL
+
+    fun formatSupportContactSummary(
+        locality: String? = null,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ): String {
+        val resolved = resolveSupportChannelForLocation(locality, latitude, longitude)
+        return if (resolved != null) {
+            "${resolved.label} : ${resolved.email}"
+        } else {
+            "${RENNES_CHANNEL.label} : ${RENNES_CHANNEL.email} • ${FRANCE_CHANNEL.label} : ${FRANCE_CHANNEL.email}"
+        }
+    }
+
+    fun isSupportMailboxEmail(email: String?): Boolean {
+        if (email.isNullOrBlank()) return false
+        return email.equals(DOGDATE_RENNES_EMAIL, ignoreCase = true) ||
+            email.equals(DOGDATE_FRANCE_EMAIL, ignoreCase = true)
+    }
 
     fun isAuthenticatedSupervisor(
         firebaseUser: com.google.firebase.auth.FirebaseUser? = try {
@@ -117,15 +226,25 @@ object BackgroundEmailHelper {
         showFeedbackToast: Boolean = true,
         category: String = "",
         priority: String = "NORMALE",
+        locality: String? = null,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        targetRecipientEmail: String? = null,
         onLogged: ((AdminInboxItem) -> Unit)? = null
     ) {
         val appContext = context.applicationContext
         val firebaseUser = FirebaseAuth.getInstance().currentUser
         val effectiveSenderUid = firebaseUser?.uid?.takeIf { it.isNotBlank() } ?: senderUserId
         val isSupervisorDevice = isAuthenticatedSupervisor(firebaseUser)
+        val targetChannel = when {
+            targetRecipientEmail.equals(DOGDATE_RENNES_EMAIL, ignoreCase = true) -> RENNES_CHANNEL
+            targetRecipientEmail.equals(DOGDATE_FRANCE_EMAIL, ignoreCase = true) -> FRANCE_CHANNEL
+            else -> resolveEffectiveSupportChannel(locality = locality, latitude = latitude, longitude = longitude)
+        }
+        val resolvedTargetEmail = targetRecipientEmail?.takeIf { it.contains("@") } ?: targetChannel.email
         val effectiveSenderEmail = userEmail.trim().takeIf { it.contains("@") }
             ?: firebaseUser?.email?.takeIf { it.contains("@") }
-            ?: DOGDATE_SUPPORT_EMAIL
+            ?: resolvedTargetEmail
         val resolvedCategory = category.ifBlank { inferCategoryFromRequestType(requestType) }
         val resolvedPriority = if (priority.equals("URGENTE", ignoreCase = true)) "URGENTE" else "NORMALE"
 
@@ -135,7 +254,7 @@ object BackgroundEmailHelper {
             val initialThread = listOf(
                 SupportThreadMessage(
                     senderRole = "USER",
-                    senderName = userName.ifBlank { "Utilisateur DogDate" },
+                    senderName = userName.ifBlank { "Utilisateur Dogdate" },
                     senderEmail = effectiveSenderEmail,
                     text = messageDetails,
                     timestampMillis = now
@@ -144,8 +263,8 @@ object BackgroundEmailHelper {
             val initialItem = AdminInboxItem(
                 senderUserId = effectiveSenderUid,
                 senderEmail = effectiveSenderEmail,
-                recipientEmail = DOGDATE_SUPPORT_EMAIL,
-                userName = userName.ifBlank { "Utilisateur DogDate" },
+                recipientEmail = resolvedTargetEmail,
+                userName = userName.ifBlank { "Utilisateur Dogdate" },
                 dogName = dogName,
                 subject = subject,
                 message = messageDetails,
@@ -198,10 +317,10 @@ object BackgroundEmailHelper {
 
             if (showFeedbackToast) {
                 val feedbackToast = when (dispatchOutcome.first) {
-                    "GMAIL_API" -> "✅ Demande transmise à $DOGDATE_SUPPORT_EMAIL via l'API sécurisée Gmail !"
-                    "AWAITING_GMAIL_CONSENT" -> "🔑 Autorisez Gmail dans la fenêtre Google pour finaliser l'envoi vers $DOGDATE_SUPPORT_EMAIL."
-                    "FIRESTORE_SUPPORT" -> "✅ Demande enregistrée de façon sécurisée pour l'équipe DogDate !"
-                    else -> "📩 Demande enregistrée dans la Console DogDate (Cloud)."
+                    "GMAIL_API" -> "✅ Demande transmise à ${targetChannel.label} ($resolvedTargetEmail) via l'API Gmail !"
+                    "AWAITING_GMAIL_CONSENT" -> "🔑 Autorisez Gmail dans la fenêtre Google pour finaliser l'envoi vers $resolvedTargetEmail."
+                    "FIRESTORE_SUPPORT" -> "✅ Demande enregistrée pour ${targetChannel.label} ($resolvedTargetEmail) !"
+                    else -> "📩 Demande enregistrée dans la Console Dogdate (Cloud)."
                 }
                 withContext(Dispatchers.Main) {
                     Toast.makeText(appContext, feedbackToast, Toast.LENGTH_LONG).show()
@@ -246,7 +365,7 @@ object BackgroundEmailHelper {
             )
 
             val summary = when (channel) {
-                "GMAIL_API" -> "✅ E-mail transmis à $DOGDATE_SUPPORT_EMAIL via Gmail API !"
+                "GMAIL_API" -> "✅ E-mail transmis à ${payload.toEmail} via Gmail API !"
                 "AWAITING_GMAIL_CONSENT" -> "🔑 Consentement Gmail OAuth demandé à l'écran."
                 else -> "❌ Échec Gmail API : $errorMsg"
             }
@@ -331,8 +450,9 @@ object BackgroundEmailHelper {
         item: AdminInboxItem,
         attachmentBytes: ByteArray?
     ): PendingEmailPayload {
+        val targetRecipient = item.recipientEmail.takeIf { it.contains("@") } ?: DOGDATE_SUPPORT_EMAIL
         val emailBody = buildString {
-            append("Nouvelle demande transmise depuis DogDate France :\n\n")
+            append("Nouvelle demande transmise depuis Dogdate - France :\n\n")
             append("Expéditeur : ${item.userName} (${item.senderEmail})\n")
             if (item.senderUserId.isNotBlank()) append("ID Utilisateur : ${item.senderUserId}\n")
             if (item.dogName.isNotBlank()) append("Chien : ${item.dogName}\n")
@@ -344,15 +464,15 @@ object BackgroundEmailHelper {
             } else if (!item.photoUri.isNullOrBlank()) {
                 append("\nRéférence photo : ${item.photoUri}\n")
             }
-            append("\n---\nExpéditeur API Gmail : $ADMIN_GMAIL_ACCOUNT\nDestinataire : $DOGDATE_SUPPORT_EMAIL\nRépondre à : ${item.senderEmail}\n")
+            append("\n---\nExpéditeur API Gmail : $ADMIN_GMAIL_ACCOUNT\nDestinataire : $targetRecipient\nRépondre à : ${item.senderEmail}\n")
         }
 
         return PendingEmailPayload(
             supportRequestId = supportRequestId,
             fromEmail = ADMIN_GMAIL_ACCOUNT,
-            toEmail = DOGDATE_SUPPORT_EMAIL,
+            toEmail = targetRecipient,
             replyToEmail = item.senderEmail.takeIf { it.contains("@") },
-            subject = "[DogDate] ${item.subject}",
+            subject = "[Dogdate] ${item.subject}",
             bodyText = emailBody,
             attachmentBytes = attachmentBytes,
             attachmentFilename = "selfie_certification.jpg"
@@ -895,6 +1015,7 @@ object BackgroundEmailHelper {
                 .putStringSet("inbox_ids", currentList)
                 .putString("item_${item.id}_sender_uid", item.senderUserId)
                 .putString("item_${item.id}_sender", item.senderEmail)
+                .putString("item_${item.id}_recipient", item.recipientEmail)
                 .putString("item_${item.id}_user", item.userName)
                 .putString("item_${item.id}_dog", item.dogName)
                 .putString("item_${item.id}_subject", item.subject)
@@ -927,6 +1048,7 @@ object BackgroundEmailHelper {
             for (id in ids) {
                 val senderUid = prefs.getString("item_${id}_sender_uid", "") ?: ""
                 val sender = prefs.getString("item_${id}_sender", DOGDATE_SUPPORT_EMAIL) ?: DOGDATE_SUPPORT_EMAIL
+                val recipient = prefs.getString("item_${id}_recipient", DOGDATE_SUPPORT_EMAIL) ?: DOGDATE_SUPPORT_EMAIL
                 val user = prefs.getString("item_${id}_user", "Utilisateur") ?: "Utilisateur"
                 val dog = prefs.getString("item_${id}_dog", "") ?: ""
                 val subject = prefs.getString("item_${id}_subject", "Demande de contact") ?: "Demande de contact"
@@ -953,7 +1075,7 @@ object BackgroundEmailHelper {
                         id = id,
                         senderUserId = senderUid,
                         senderEmail = sender,
-                        recipientEmail = DOGDATE_SUPPORT_EMAIL,
+                        recipientEmail = recipient,
                         userName = user,
                         dogName = dog,
                         subject = subject,
@@ -1090,13 +1212,14 @@ object BackgroundEmailHelper {
                     updateData["adminRepliedAtMillis"] = now
                     updateData["adminRepliedBy"] = senderEmail.ifBlank { DOGDATE_SUPPORT_EMAIL }
                 } else if (isAuthenticatedSupervisor()) {
-                    // Relance utilisateur transmise vers dogdate@netc.fr via Gmail API (appareil Superviseur uniquement)
+                    // Relance utilisateur transmise vers l'adresse régionale du ticket via Gmail API (appareil Superviseur uniquement)
                     val subj = subjectForEmail.ifBlank { localItem?.subject ?: "Suivi demande support" }
+                    val targetBox = localItem?.recipientEmail?.takeIf { it.contains("@") } ?: DOGDATE_SUPPORT_EMAIL
                     sendDirectGmailEmail(
-                        toEmail = DOGDATE_SUPPORT_EMAIL,
-                        subject = "[DogDate · Relance ticket] $subj",
-                        bodyText = "Relance de ${newMsg.senderName} (${newMsg.senderEmail}) sur le ticket #$itemId :\n\n$cleanText\n\n---\nExpéditeur API Gmail : $ADMIN_GMAIL_ACCOUNT\nDestinataire : $DOGDATE_SUPPORT_EMAIL",
-                        replyToEmail = newMsg.senderEmail.takeIf { it.contains("@") } ?: DOGDATE_SUPPORT_EMAIL,
+                        toEmail = targetBox,
+                        subject = "[Dogdate · Relance ticket] $subj",
+                        bodyText = "Relance de ${newMsg.senderName} (${newMsg.senderEmail}) sur le ticket #$itemId :\n\n$cleanText\n\n---\nExpéditeur API Gmail : $ADMIN_GMAIL_ACCOUNT\nDestinataire : $targetBox",
+                        replyToEmail = newMsg.senderEmail.takeIf { it.contains("@") } ?: targetBox,
                         context = appContext
                     )
                 }

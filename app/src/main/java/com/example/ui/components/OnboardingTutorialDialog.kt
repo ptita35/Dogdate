@@ -1165,7 +1165,7 @@ private fun Step7SafetyAndTrustContent() {
             iconBg = Color(0xFF1565C0).copy(alpha = 0.14f),
             badge = "CONFIANCE",
             title = "🛡️ Badge Maître Certifié, Modération & Support",
-            description = "Obtenez le bouclier bleu, signalez tout comportement inapproprié et contactez l'assistance à tout moment sur dogdate@netc.fr."
+            description = "Obtenez le bouclier bleu, signalez tout comportement inapproprié et contactez l'assistance : Dogdate - Rennes (dogdate@netc.fr) ou Dogdate - France (dogdate-france@netc.fr)."
         )
 
         // Encart rassurant expliquant les autorisations système demandées juste après

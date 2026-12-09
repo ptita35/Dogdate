@@ -882,4 +882,52 @@ class ExampleUnitTest {
     val defaultHuman = com.example.ui.components.AvatarStudioHelper.defaultConfig(isDogMode = false)
     assertTrue(defaultHuman.mainEmoji.isNotBlank())
   }
+
+  @Test
+  fun `regional support email routes Rennes GPS or city to dogdate netc and France elsewhere or shows both when unknown`() {
+    val rennesGps = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
+      locality = "",
+      latitude = 48.1173,
+      longitude = -1.6778
+    )
+    assertEquals("dogdate@netc.fr", rennesGps?.email)
+    assertEquals("Dogdate - Rennes", rennesGps?.label)
+
+    val parisGps = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
+      locality = "",
+      latitude = 48.8566,
+      longitude = 2.3522
+    )
+    assertEquals("dogdate-france@netc.fr", parisGps?.email)
+    assertEquals("Dogdate - France", parisGps?.label)
+
+    val rennesLocality = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
+      locality = "Cesson-Sévigné",
+      latitude = null,
+      longitude = null
+    )
+    assertEquals("dogdate@netc.fr", rennesLocality?.email)
+
+    val lyonLocality = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
+      locality = "Lyon",
+      latitude = com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+      longitude = com.example.location.LocationHelper.DEFAULT_FRANCE_LON
+    )
+    assertEquals("dogdate-france@netc.fr", lyonLocality?.email)
+
+    val unknown = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
+      locality = "France",
+      latitude = com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+      longitude = com.example.location.LocationHelper.DEFAULT_FRANCE_LON
+    )
+    assertNull(unknown)
+
+    val bothSummary = com.example.utils.BackgroundEmailHelper.formatSupportContactSummary(
+      locality = "",
+      latitude = 0.0,
+      longitude = 0.0
+    )
+    assertTrue(bothSummary.contains("Dogdate - Rennes : dogdate@netc.fr"))
+    assertTrue(bothSummary.contains("Dogdate - France : dogdate-france@netc.fr"))
+  }
 }

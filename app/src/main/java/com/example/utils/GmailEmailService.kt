@@ -78,20 +78,21 @@ object GmailEmailService {
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
             val currentUser = FirebaseAuth.getInstance().currentUser
+            val supportChannel = BackgroundEmailHelper.resolveEffectiveSupportChannel(locality = locationName)
             if (userEmail.isNotBlank() && userEmail.contains("@")) {
                 val isSupervisor = currentUser?.email.equals(SUPPORT_GMAIL_SENDER, ignoreCase = true)
                 val sentGmail = if (isSupervisor) {
                     BackgroundEmailHelper.sendDirectGmailEmail(
                         toEmail = userEmail,
-                        subject = "[DogDate France] Confirmation d'inscription : $walkTitle",
+                        subject = "[Dogdate - France] Confirmation d'inscription : $walkTitle",
                         bodyText = buildString {
                             append("Bonjour $userName !\n\n")
                             append("Votre inscription avec $dogName pour la balade \"$walkTitle\" est confirmée 🐾\n\n")
                             append("📍 Lieu : $locationName\n")
                             append("📅 Date & heure : $dateTimeDisplay\n\n")
-                            append("À très vite dans les parcs de France !\nL'équipe DogDate (Expéditeur API Gmail : $SUPPORT_GMAIL_SENDER • Support général : ${BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL})")
+                            append("À très vite dans les parcs !\nL'équipe ${supportChannel.label} (${supportChannel.email})")
                         },
-                        replyToEmail = BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
+                        replyToEmail = supportChannel.email,
                         context = context
                     )
                 } else {
@@ -108,7 +109,7 @@ object GmailEmailService {
                             "fromEmail" to SUPPORT_GMAIL_SENDER,
                             "toEmail" to userEmail,
                             "recipientEmail" to userEmail,
-                            "replyToEmail" to BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
+                            "replyToEmail" to supportChannel.email,
                             "senderGmail" to SUPPORT_GMAIL_SENDER,
                             "userName" to userName,
                             "dogName" to dogName,

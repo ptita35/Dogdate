@@ -406,7 +406,7 @@ fun LoginScreen(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_dog_walk_hero),
-                contentDescription = "DogDate France",
+                contentDescription = "Dogdate - France",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
@@ -478,7 +478,7 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (currentStep == LoginScreenStep.AUTHENTICATION) {
-                        "Bienvenue sur DogDate"
+                        "Bienvenue sur Dogdate - France"
                     } else {
                         "Présentez-vous pour vos rencontres"
                     },
@@ -873,7 +873,7 @@ fun LoginScreen(
                                 Text("✉️", fontSize = 12.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Confirmations et codes envoyés depuis dogdate@netc.fr",
+                                    text = "Support : Dogdate - Rennes (dogdate@netc.fr) • Dogdate - France (dogdate-france@netc.fr)",
                                     fontSize = 10.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -926,7 +926,7 @@ fun LoginScreen(
                                                     authResult.user?.sendEmailVerification()?.await()
                                                     Toast.makeText(
                                                         context,
-                                                        "Compte créé ! Un e-mail de confirmation vient de vous être envoyé (dogdate@netc.fr) ✉️",
+                                                        "Compte créé ! Un e-mail de confirmation vient de vous être envoyé ✉️",
                                                         Toast.LENGTH_LONG
                                                     ).show()
                                                 } catch (eAuthMail: Exception) {

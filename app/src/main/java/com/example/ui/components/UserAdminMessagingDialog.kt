@@ -93,11 +93,25 @@ fun UserAdminMessagingDialog(
     currentUserId: String,
     initialTab: Int = 0, // 0 = Nouveau message, 1 = Mes échanges & Réponses
     initialCategory: String = "GENERAL",
+    userLatitude: Double? = null,
+    userLongitude: Double? = null,
     onMessageLoggedToChat: (subject: String, message: String) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val effectiveLat = userLatitude ?: userProfile.latitude.takeIf { it != 0.0 }
+    val effectiveLon = userLongitude ?: userProfile.longitude.takeIf { it != 0.0 }
+    val detectedChannel = remember(userProfile.locality, effectiveLat, effectiveLon) {
+        BackgroundEmailHelper.resolveSupportChannelForLocation(
+            locality = userProfile.locality,
+            latitude = effectiveLat,
+            longitude = effectiveLon
+        )
+    }
+    var manualSelectedChannel by remember(detectedChannel) {
+        mutableStateOf(detectedChannel ?: BackgroundEmailHelper.FRANCE_CHANNEL)
+    }
     var selectedTab by remember { mutableIntStateOf(initialTab) }
     var selectedCategory by remember { mutableStateOf(initialCategory) }
     var selectedPriority by remember { mutableStateOf("NORMALE") }
@@ -247,12 +261,16 @@ fun UserAdminMessagingDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Support officiel : dogdate@netc.fr",
+                                    text = if (detectedChannel != null) {
+                                        "${detectedChannel.label} : ${detectedChannel.email}"
+                                    } else {
+                                        "Dogdate - Rennes : ${BackgroundEmailHelper.DOGDATE_RENNES_EMAIL} • Dogdate - France : ${BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}"
+                                    },
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp,
                                     color = DogTealDark,
                                     fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2,
+                                    maxLines = 3,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -462,13 +480,49 @@ fun UserAdminMessagingDialog(
                             )
                         }
 
+                        if (detectedChannel == null) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "Secteur destinataire :",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    BackgroundEmailHelper.ALL_SUPPORT_CHANNELS.forEach { channel ->
+                                        val isSelected = manualSelectedChannel.email == channel.email
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = { manualSelectedChannel = channel },
+                                            label = {
+                                                Text(
+                                                    text = "${channel.label} (${channel.email})",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("support_channel_chip_${if (channel.isRennesLocal) "rennes" else "france"}")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
+                            val activeRecipient = detectedChannel ?: manualSelectedChannel
                             Text(
-                                text = "ℹ️ Votre message est envoyé simultanément à la Console Superviseur (réponse dans l'app) et transmis par l'API officielle Gmail vers notre support officiel (dogdate@netc.fr).",
+                                text = if (detectedChannel != null) {
+                                    "ℹ️ Votre message est envoyé simultanément à la Console Superviseur et transmis à ${activeRecipient.label} (${activeRecipient.email}) selon votre position."
+                                } else {
+                                    "ℹ️ Votre message est envoyé à la Console Superviseur et transmis à ${activeRecipient.label} (${activeRecipient.email})."
+                                },
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(10.dp),
@@ -484,10 +538,11 @@ fun UserAdminMessagingDialog(
                                 }
                                 val fullName = "${userProfile.firstName} ${userProfile.lastName}"
                                     .trim()
-                                    .ifBlank { "Utilisateur DogDate" }
+                                    .ifBlank { "Utilisateur Dogdate" }
+                                val activeRecipient = detectedChannel ?: manualSelectedChannel
                                 val effectiveEmail = userProfile.email.takeIf { it.contains("@") }
-                                    ?: BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL
-                                val resolvedSubject = subject.trim().ifBlank { "Message Support DogDate" }
+                                    ?: activeRecipient.email
+                                val resolvedSubject = subject.trim().ifBlank { "Message Support Dogdate" }
                                 val cleanBody = messageBody.trim()
 
                                 BackgroundEmailHelper.sendHumanVerificationRequest(
@@ -503,6 +558,10 @@ fun UserAdminMessagingDialog(
                                     showFeedbackToast = true,
                                     category = selectedCategory,
                                     priority = selectedPriority,
+                                    locality = userProfile.locality,
+                                    latitude = effectiveLat,
+                                    longitude = effectiveLon,
+                                    targetRecipientEmail = activeRecipient.email,
                                     onLogged = { newItem ->
                                         userTickets = (listOf(newItem) + userTickets).distinctBy { it.id }
                                     }

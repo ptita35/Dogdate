@@ -140,6 +140,8 @@ fun MyProfileScreen(
     appExperienceMode: AppExperienceMode = AppExperienceMode.BASIC,
     onSetExperienceMode: (AppExperienceMode) -> Unit = {},
     onOpenSubscription: (Int) -> Unit = {},
+    userLatitude: Double? = null,
+    userLongitude: Double? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -346,9 +348,9 @@ fun MyProfileScreen(
                                     letterSpacing = 1.sp
                                 )
                                 Text(
-                                    text = com.example.utils.BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
+                                    text = "${com.example.utils.BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL} • ${com.example.utils.BackgroundEmailHelper.DOGDATE_RENNES_EMAIL}",
                                     color = Color.White,
-                                    fontSize = 13.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -3396,8 +3398,13 @@ fun MyProfileScreen(
                                     color = Color(0xFFC2410C)
                                 )
                             }
+                            val certContactSummary = com.example.utils.BackgroundEmailHelper.formatSupportContactSummary(
+                                locality = userProfile.locality,
+                                latitude = userLatitude ?: userProfile.latitude.takeIf { it != 0.0 },
+                                longitude = userLongitude ?: userProfile.longitude.takeIf { it != 0.0 }
+                            )
                             Text(
-                                text = "Votre photo et votre engagement ont bien été transmis au support officiel dogdate@netc.fr pour vérification humaine. Nous vous répondrons sous quelques jours par mail (ou depuis la messagerie intégrée).",
+                                text = "Votre photo et votre engagement ont bien été transmis au support officiel ($certContactSummary) pour vérification humaine. Nous vous répondrons sous quelques jours par mail (ou depuis la messagerie intégrée).",
                                 fontSize = 11.sp,
                                 color = Color(0xFF9A3412)
                             )
@@ -3833,56 +3840,137 @@ fun MyProfileScreen(
                     }
                 }
 
+                val effectiveLat = userLatitude ?: userProfile.latitude.takeIf { it != 0.0 }
+                val effectiveLon = userLongitude ?: userProfile.longitude.takeIf { it != 0.0 }
+                val resolvedSupportChannel = remember(userProfile.locality, effectiveLat, effectiveLon) {
+                    com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
+                        locality = userProfile.locality,
+                        latitude = effectiveLat,
+                        longitude = effectiveLon
+                    )
+                }
+                var showAllSupportChannels by remember { mutableStateOf(false) }
+                val channelsToDisplay = remember(resolvedSupportChannel, showAllSupportChannels) {
+                    if (resolvedSupportChannel == null || showAllSupportChannels) {
+                        com.example.utils.BackgroundEmailHelper.ALL_SUPPORT_CHANNELS
+                    } else {
+                        listOf(resolvedSupportChannel)
+                    }
+                }
+
                 Text(
-                    text = "Besoin d'aide, signalement d'un bug ou suggestion pour les balades canines ? Écrivez-nous aussi directement par email :",
+                    text = if (resolvedSupportChannel != null) {
+                        "Besoin d'aide, signalement d'un bug ou suggestion ? Contact détecté selon votre position (${resolvedSupportChannel.label}) :"
+                    } else {
+                        "Besoin d'aide, signalement d'un bug ou suggestion ? Choisissez votre boîte selon votre secteur :"
+                    },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                channelsToDisplay.forEach { channel ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Email,
-                                contentDescription = null,
-                                tint = DogTealSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "dogdate@netc.fr",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        IconButton(
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                val clip = ClipData.newPlainText("Support DogDate", "dogdate@netc.fr")
-                                clipboard?.setPrimaryClip(clip)
-                                Toast.makeText(context, "Email copié dans le presse-papier !", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.testTag("copy_support_email_button")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "Copier l'adresse email",
-                                tint = DogTealSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Email,
+                                    contentDescription = null,
+                                    tint = DogTealSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = channel.label,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = DogTealSecondary
+                                    )
+                                    Text(
+                                        text = channel.email,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        val clip = ClipData.newPlainText(channel.label, channel.email)
+                                        clipboard?.setPrimaryClip(clip)
+                                        Toast.makeText(context, "Email copié : ${channel.email}", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("copy_support_email_button_${if (channel.isRennesLocal) "rennes" else "france"}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ContentCopy,
+                                        contentDescription = "Copier ${channel.label}",
+                                        tint = DogTealSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        try {
+                                            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                                data = Uri.parse("mailto:${channel.email}")
+                                                putExtra(Intent.EXTRA_SUBJECT, "Demande Support ${channel.label} - ${userProfile.firstName}${if (userProfile.hasPet && userProfile.dogName.isNotBlank()) " & ${userProfile.dogName}" else ""}")
+                                                putExtra(Intent.EXTRA_TEXT, "Bonjour l'équipe ${channel.label},\n\n[Expliquez votre problème ou suggestion ici]\n\nCordialement,\n${userProfile.firstName} (${userProfile.locality})")
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "${channel.label} : ${channel.email}", Toast.LENGTH_LONG).show()
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("open_external_mail_support_button_${if (channel.isRennesLocal) "rennes" else "france"}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.MailOutline,
+                                        contentDescription = "Écrire à ${channel.label}",
+                                        tint = DogCoralPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
+                    }
+                }
+
+                if (resolvedSupportChannel != null) {
+                    TextButton(
+                        onClick = { showAllSupportChannels = !showAllSupportChannels },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(
+                            text = if (showAllSupportChannels) {
+                                "Masquer l'autre adresse régionale"
+                            } else {
+                                "Voir les deux adresses (Rennes & France)"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DogTealSecondary
+                        )
                     }
                 }
 
@@ -3914,23 +4002,32 @@ fun MyProfileScreen(
                     Text("📋 Mes échanges & Réponses Admin", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DogAmberDark)
                 }
 
+                val primaryMailChannel = resolvedSupportChannel ?: com.example.utils.BackgroundEmailHelper.FRANCE_CHANNEL
                 OutlinedButton(
                     onClick = {
                         try {
                             val intent = Intent(Intent.ACTION_SENDTO).apply {
-                                data = Uri.parse("mailto:dogdate@netc.fr")
-                                putExtra(Intent.EXTRA_SUBJECT, "Demande de Support DogDate - ${userProfile.firstName}${if (userProfile.hasPet && userProfile.dogName.isNotBlank()) " & ${userProfile.dogName}" else ""}")
-                                putExtra(Intent.EXTRA_TEXT, "Bonjour l'équipe DogDate,\n\n[Expliquez votre problème ou suggestion ici]\n\nCordialement,\n${userProfile.firstName} (${userProfile.locality})")
+                                data = Uri.parse("mailto:${primaryMailChannel.email}")
+                                putExtra(Intent.EXTRA_SUBJECT, "Demande Support ${primaryMailChannel.label} - ${userProfile.firstName}${if (userProfile.hasPet && userProfile.dogName.isNotBlank()) " & ${userProfile.dogName}" else ""}")
+                                putExtra(Intent.EXTRA_TEXT, "Bonjour l'équipe ${primaryMailChannel.label},\n\n[Expliquez votre problème ou suggestion ici]\n\nCordialement,\n${userProfile.firstName} (${userProfile.locality})")
                             }
                             context.startActivity(intent)
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Contact : dogdate@netc.fr", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "Dogdate - Rennes : ${com.example.utils.BackgroundEmailHelper.DOGDATE_RENNES_EMAIL} • Dogdate - France : ${com.example.utils.BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}", Toast.LENGTH_LONG).show()
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("open_external_mail_support_button")
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_external_mail_support_button")
                 ) {
-                    Text("Ouvrir mon application e-mail externe", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = if (resolvedSupportChannel != null) {
+                            "Ouvrir mon app e-mail (${resolvedSupportChannel.label})"
+                        } else {
+                            "Ouvrir mon application e-mail externe"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
@@ -4225,7 +4322,7 @@ fun MyProfileScreen(
                     )
                 }
                 Text(
-                    text = "DogDate France • Support : dogdate@netc.fr",
+                    text = "Dogdate - Rennes : dogdate@netc.fr • Dogdate - France : dogdate-france@netc.fr",
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -4594,7 +4691,7 @@ fun MyProfileScreen(
                     )
                     CguSection(
                         title = "7. Contact & Réclamations",
-                        body = "Pour toute question relative aux présentes CGU ou à vos données, contactez notre équipe support par e-mail à dogdate@netc.fr."
+                        body = "Pour toute question relative aux présentes CGU ou à vos données, contactez notre équipe support par e-mail : Dogdate - Rennes (dogdate@netc.fr) ou Dogdate - France (dogdate-france@netc.fr)."
                     )
                 }
             },

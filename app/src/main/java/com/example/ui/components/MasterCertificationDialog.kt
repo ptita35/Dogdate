@@ -42,6 +42,9 @@ fun MasterCertificationDialog(
     userEmail: String = "",
     dogName: String = "",
     senderUserId: String = "",
+    userLocality: String = "",
+    userLatitude: Double? = null,
+    userLongitude: Double? = null,
     onDismiss: () -> Unit,
     onConfirmCertification: (photoUri: String, text: String) -> Unit
 ) {
@@ -262,7 +265,7 @@ fun MasterCertificationDialog(
                                 return@Button
                             }
 
-                            // Envoi du mail de vérification humaine via l'API Gmail (servicesp12345@gmail.com -> dogdate@netc.fr) avec la photo en PJ
+                            // Envoi du mail de vérification humaine via l'API Gmail (Rennes ou France selon la position) avec la photo en PJ
                             BackgroundEmailHelper.sendHumanVerificationRequest(
                                 context = context,
                                 userName = userName,
@@ -272,7 +275,10 @@ fun MasterCertificationDialog(
                                 requestType = "CERTIFICATION_MAÎTRE",
                                 subject = "Demande Badge Maître Certifié : $userName ($dogName)",
                                 messageDetails = "Nouvelle demande de certification reçue de $userName ($userEmail). Chien: $dogName. Texte manuscrit: '$certText'.",
-                                photoUri = photoUriString
+                                photoUri = photoUriString,
+                                locality = userLocality,
+                                latitude = userLatitude,
+                                longitude = userLongitude
                             )
 
                             // Mise à jour de l'état en attente de vérification

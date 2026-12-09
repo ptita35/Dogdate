@@ -559,6 +559,11 @@ fun BetaFeedbackDialog(
                         BetaSubmissionSuccessView(
                             submission = submission,
                             totalSent = BetaFeedbackHelper.getSubmittedCount(context),
+                            supportContactSummary = com.example.utils.BackgroundEmailHelper.formatSupportContactSummary(
+                                locality = userProfile.locality,
+                                latitude = userProfile.latitude.takeIf { it != 0.0 },
+                                longitude = userProfile.longitude.takeIf { it != 0.0 }
+                            ),
                             onSubmitAnother = {
                                 isSubmittedSuccess = false
                                 currentStepIndex = 0
@@ -1301,6 +1306,7 @@ private fun BetaStep3Suggestions(
 private fun BetaSubmissionSuccessView(
     submission: BetaFeedbackSubmission,
     totalSent: Int,
+    supportContactSummary: String,
     onSubmitAnother: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -1342,7 +1348,7 @@ private fun BetaSubmissionSuccessView(
         )
 
         Text(
-            text = "Votre questionnaire (${submission.overallRating}/5 ★ · NPS ${submission.npsScore}/10) a bien été transmis au support officiel dogdate@netc.fr et enregistré dans le dossier « Google AI studio » / tableau « DogDate France - Avis Bêta ».",
+            text = "Votre questionnaire (${submission.overallRating}/5 ★ · NPS ${submission.npsScore}/10) a bien été transmis au support officiel ($supportContactSummary) et enregistré dans le dossier « Google AI studio » / tableau « Dogdate - France - Avis Bêta ».",
             fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

@@ -330,7 +330,7 @@ data class AdminInboxItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val senderUserId: String = "",
     val senderEmail: String = "",
-    val recipientEmail: String = "dogdate@netc.fr",
+    val recipientEmail: String = "dogdate-france@netc.fr",
     val userName: String,
     val dogName: String = "",
     val subject: String,

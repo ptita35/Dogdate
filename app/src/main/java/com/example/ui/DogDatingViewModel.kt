@@ -921,7 +921,7 @@ class DogDatingViewModel(
                 p.id == "user_prime_sascha" ||
                 p.human.id == "admin_official_support" ||
                 p.human.email.equals(BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT, ignoreCase = true) ||
-                p.human.email.equals(BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL, ignoreCase = true) ||
+                BackgroundEmailHelper.isSupportMailboxEmail(p.human.email) ||
                 p.human.name.contains("Superviseur", ignoreCase = true) ||
                 p.human.name.equals("PRIME Sascha", ignoreCase = true) ||
                 p.human.name.equals("Michel", ignoreCase = true) ||
@@ -2611,9 +2611,11 @@ class DogDatingViewModel(
             // Transmet réellement le message de l'utilisateur vers la Boîte Support Firestore + API Gmail officielle (sans fausse réponse auto IA)
             if (!isCurrentUserAdmin()) {
                 val user = _uiState.value.userProfile
+                val lat = _uiState.value.userLatitude ?: user.latitude.takeIf { it != 0.0 }
+                val lon = _uiState.value.userLongitude ?: user.longitude.takeIf { it != 0.0 }
                 com.example.utils.BackgroundEmailHelper.sendHumanVerificationRequest(
                     context = context,
-                    userName = user.firstName.ifBlank { "Utilisateur DogDate" },
+                    userName = user.firstName.ifBlank { "Utilisateur Dogdate" },
                     userEmail = user.email.ifBlank { _uiState.value.firebaseAuthEmail ?: "utilisateur@dogdate.fr" },
                     dogName = user.dogName,
                     senderUserId = currentUserId,
@@ -2621,7 +2623,10 @@ class DogDatingViewModel(
                     subject = "Message Canal Officiel de ${user.firstName.ifBlank { "Utilisateur" }}",
                     messageDetails = text,
                     photoUri = mediaUri,
-                    showFeedbackToast = false
+                    showFeedbackToast = false,
+                    locality = user.locality,
+                    latitude = lat,
+                    longitude = lon
                 )
             }
             return
@@ -3797,6 +3802,10 @@ class DogDatingViewModel(
             runFullSurveillanceAiAudit(targetId)
         }
 
+        val stateNow = _uiState.value
+        val currentLoc = stateNow.userProfile.locality
+        val currentLat = stateNow.userLatitude ?: stateNow.userProfile.latitude.takeIf { it != 0.0 }
+        val currentLon = stateNow.userLongitude ?: stateNow.userProfile.longitude.takeIf { it != 0.0 }
         BackgroundEmailHelper.sendHumanVerificationRequest(
             context = getApplication(),
             userName = reporterName,
@@ -3814,7 +3823,10 @@ class DogDatingViewModel(
             },
             showFeedbackToast = false,
             category = "SIGNALEMENT",
-            priority = "URGENTE"
+            priority = "URGENTE",
+            locality = currentLoc,
+            latitude = currentLat,
+            longitude = currentLon
         )
 
         android.widget.Toast.makeText(
@@ -4838,10 +4850,23 @@ class DogDatingViewModel(
         question: String,
         history: List<com.example.ui.components.SupportChatMessage>
     ): String {
-        val page = _uiState.value.aiSupportTargetPage ?: "PROFILE"
+        val state = _uiState.value
+        val page = state.aiSupportTargetPage ?: "PROFILE"
+        val lat = state.userLatitude ?: state.userProfile.latitude.takeIf { it != 0.0 }
+        val lon = state.userLongitude ?: state.userProfile.longitude.takeIf { it != 0.0 }
+        val contactSummary = BackgroundEmailHelper.formatSupportContactSummary(
+            locality = state.userProfile.locality,
+            latitude = lat,
+            longitude = lon
+        )
         val historyPairs = history.map { (if (it.sender == "USER") "Utilisateur" else "Support IA") to it.text }
-        val result = geminiService.generateSupportResponse(question, page, historyPairs)
-        return result.getOrDefault("Je ne peux pas répondre directement à cette demande pour le moment. Vous pouvez nous envoyer un mail directement à dogdate@netc.fr : notre équipe vous répondra rapidement !")
+        val result = geminiService.generateSupportResponse(
+            contextPage = page,
+            userQuestion = question,
+            recentHistory = historyPairs,
+            supportContactSummary = contactSummary
+        )
+        return result.getOrDefault("Je ne peux pas répondre directement à cette demande pour le moment. Vous pouvez nous envoyer un mail directement à : $contactSummary")
     }
 
     suspend fun suggestAdminSupportReply(

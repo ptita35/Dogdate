@@ -241,14 +241,14 @@ fun DogDateLogoTopBar(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "DogDate",
+                                    text = "Dogdate",
                                     fontSize = 18.sp,
                                     lineHeight = 22.sp,
                                     fontWeight = FontWeight.Black,
                                     color = DogCoralPrimary
                                 )
                                 Text(
-                                    text = "France",
+                                    text = "- France",
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp,
                                     fontWeight = FontWeight.Bold,

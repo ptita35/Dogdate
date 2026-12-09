@@ -232,25 +232,26 @@ class GeminiService {
     suspend fun generateSupportResponse(
         contextPage: String,
         userQuestion: String,
-        recentHistory: List<Pair<String, String>> = emptyList()
+        recentHistory: List<Pair<String, String>> = emptyList(),
+        supportContactSummary: String = "Dogdate - Rennes : dogdate@netc.fr • Dogdate - France : dogdate-france@netc.fr"
     ): Result<String> = withContext(Dispatchers.IO) {
         if (isQueryOffTopic(userQuestion)) {
             return@withContext Result.success(OFF_TOPIC_WARNING)
         }
 
         val prompt = buildString {
-            append("Tu es l'assistant de support officiel et bienveillant de l'application mobile DogDate (rencontres et balades partout en France).\n")
+            append("Tu es l'assistant de support officiel et bienveillant de l'application mobile Dogdate - France (rencontres et balades partout en France).\n")
             append("Page actuelle de l'utilisateur : $contextPage (options : 'LOGIN' = connexion, 'PROFILE' = profil et compte).\n\n")
             append("INSTRUCTION IMPORTANTE SUR LA COMPRÉHENSION DE LA DEMANDE :\n")
             append("- Analyse d'abord l'intention réelle de l'utilisateur avec bon sens et bienveillance.\n")
             append("- Si l'utilisateur demande le contact, l'adresse email de l'équipe, comment joindre le support, ou pose une question sur son compte, la connexion, les balades ou son chien, réponds TOUJOURS directement et gentiment.\n")
-            append("- L'adresse email officielle de contact et support est : dogdate@netc.fr\n")
-            append("- RÈGLE ESSENTIELLE : Si tu ne peux pas répondre avec certitude, si la question dépasse tes connaissances de l'application, ou s'il s'agit d'un souci technique/compte nécessitant l'intervention de l'équipe, indique clairement que tu ne peux pas répondre à cette demande et propose-lui expressément de nous envoyer un mail à dogdate@netc.fr pour que l'équipe humaine lui réponde directement depuis sa boîte mail.\n")
+            append("- Les adresses email officielles de contact et support sont : Dogdate - Rennes (dogdate@netc.fr) pour le secteur de Rennes, et Dogdate - France (dogdate-france@netc.fr) pour le reste de la France. Contact recommandé selon la position actuelle : $supportContactSummary\n")
+            append("- RÈGLE ESSENTIELLE : Si tu ne peux pas répondre avec certitude, si la question dépasse tes connaissances de l'application, ou s'il s'agit d'un souci technique/compte nécessitant l'intervention de l'équipe, indique clairement que tu ne peux pas répondre à cette demande et propose-lui expressément d'envoyer un mail à : $supportContactSummary.\n")
             append("- Ne refuse de répondre QUE si la demande est TOTALEMENT malveillante (ex: piratage, devoirs scolaires, trading crypto).\n\n")
-            append("Connaissances clés de l'application DogDate :\n")
-            append("- Support & Contact par email : dogdate@netc.fr (notre équipe répond personnellement par email)\n")
+            append("Connaissances clés de l'application Dogdate - France :\n")
+            append("- Support & Contact par email : $supportContactSummary (Dogdate - Rennes : dogdate@netc.fr · Dogdate - France : dogdate-france@netc.fr)\n")
             append("- Connexion : Google Sign-In ou Email et mot de passe sécurisé.\n")
-            append("- Profil : Nom, prénom, date de naissance (18+ ans), ville/secteur en France (avec géocodage et GPS), infos du chien (race, énergie, style de jeu, sociabilité enfants).\n")
+            append("- Profil : Nom, prénom, date de naissance (18+ ans), ville/secteur en France (avec géocodage et GPS), infos du chien (race, énergie, style de jeu, sociabilité enfants) et photos ou avatars emoji personnalisés.\n")
             append("- Styles de jeu canin : 5 styles (Sprinter, Lutteur, Calme Renifleur, Timide & Doux, Balle/Jouet) pour éviter qu'un chien vif effraie un chien réservé.\n")
             append("- SOS Chien Perdu : Générateur d'affiche d'urgence prêt à être partagé sur WhatsApp, Instagram, Facebook ou imprimé.\n")
             append("- Maître Certifié : Badge bouclier 🛡️ obtenu après vérification d'un selfie avec mot manuscrit.\n")
@@ -279,13 +280,13 @@ class GeminiService {
             if (!text.isNullOrBlank()) {
                 Result.success(text.replace("\"", ""))
             } else {
-                Result.success(getSupportFallback(contextPage, userQuestion))
+                Result.success(getSupportFallback(contextPage, userQuestion, supportContactSummary))
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Firebase AI Logic inference error in generateSupportResponse", e)
-            Result.success(getSupportFallback(contextPage, userQuestion))
+            Result.success(getSupportFallback(contextPage, userQuestion, supportContactSummary))
         }
     }
 
@@ -294,7 +295,7 @@ class GeminiService {
         dogName: String
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val prompt = buildString {
-            append("Tu es le modérateur de confiance de DogDate. Analyse cet engagement d'un maître pour certifier son profil :\n")
+            append("Tu es le modérateur de confiance de Dogdate - France. Analyse cet engagement d'un maître pour certifier son profil :\n")
             append("Nom du chien : $dogName\n")
             append("Message / engagement du maître : \"$verificationText\"\n\n")
             append("Détermine si ce message est sincère, bienveillant et approprié pour un badge de confiance canin.\n")
@@ -308,36 +309,40 @@ class GeminiService {
             if (text.startsWith("VALIDE")) {
                 Pair(true, text.removePrefix("VALIDE:").trim())
             } else {
-                Pair(false, text.removePrefix("DOUTE:").trim().ifBlank { "Nécessite vérification humaine sur dogdate@netc.fr" })
+                Pair(false, text.removePrefix("DOUTE:").trim().ifBlank { "Nécessite vérification humaine (Dogdate - France : dogdate-france@netc.fr · Dogdate - Rennes : dogdate@netc.fr)" })
             }
         } catch (e: Exception) {
             Log.e(TAG, "Certification AI check fallback", e)
-            Pair(false, "Vérification humaine recommandée sur dogdate@netc.fr")
+            Pair(false, "Vérification humaine recommandée (Dogdate - France : dogdate-france@netc.fr · Dogdate - Rennes : dogdate@netc.fr)")
         }
     }
 
-    private fun getSupportFallback(contextPage: String, question: String): String {
+    private fun getSupportFallback(
+        contextPage: String,
+        question: String,
+        supportContactSummary: String = "Dogdate - Rennes : dogdate@netc.fr • Dogdate - France : dogdate-france@netc.fr"
+    ): String {
         val q = question.lowercase()
         return when {
             q.contains("mail") || q.contains("email") || q.contains("contact") || q.contains("joindre") || q.contains("support") || q.contains("équipe") || q.contains("écrire") ->
-                "Pour contacter directement l'équipe de DogDate France, vous pouvez nous écrire par email à : dogdate@netc.fr. Nous serons ravis de vous aider ! 🐾"
+                "Pour contacter notre équipe, écrivez par email à : $supportContactSummary. Nous serons ravis de vous aider ! 🐾"
             q.contains("google") || q.contains("connect") || q.contains("connexion") ->
                 "Pour vous connecter, appuyez sur 'Continuer avec Google' ou utilisez votre Email et mot de passe. Si vous préférez, vous pouvez aussi renseigner vos coordonnées et votre toutou dans le formulaire puis valider !"
             q.contains("certif") || q.contains("maître certifié") || q.contains("bouclier") ->
                 "Pour obtenir le badge 'Maître Certifié 🛡️', rendez-vous sur votre profil et touchez 'Obtenir la certification'. Prenez simplement un selfie avec un mot manuscrit pour prouver votre authenticité et rassurer les autres membres."
             q.contains("photo") || q.contains("galerie") || q.contains("caméra") ->
-                "Vous pouvez ajouter plusieurs photos de votre toutou en appuyant sur 'Prendre photo 📸' ou 'Galerie 🖼️' dans la section Photos de votre profil. Vous pouvez aussi immortaliser chaque balade avec une photo souvenir !"
+                "Vous pouvez ajouter des photos de votre toutou ou créer un avatar emoji personnalisé directement dans la section Photos de votre profil."
             q.contains("favori") || q.contains("secret") || q.contains("délai") ->
                 "Les Favoris Secrets ⭐ vous permettent d'envoyer une question d'accroche avec un délai programmable entre 2 jours et 1 semaine. L'envoi est secret et sans notification d'envoi pour éviter tout stress : vous êtes prévenu(e) UNIQUEMENT si la personne vous répond !"
             q.contains("sombre") || q.contains("dark") || q.contains("nuit") ->
                 "Vous pouvez basculer en Mode Sombre 🌙 à tout moment depuis le commutateur dans 'Mon Profil' ou via l'icône lune présente en haut de l'écran !"
             q.contains("balade") || q.contains("calendrier") || q.contains("météo") ->
-                "Dans l'onglet 'Balades', DogDate suggère les meilleurs lieux de balade selon la météo et la distance. Vous pouvez planifier des rendez-vous, les consulter dans le calendrier et laisser un compte-rendu certifié avec étoiles ⭐ !"
+                "Dans l'onglet 'Balades', Dogdate suggère les meilleurs lieux de balade selon la météo et la distance. Vous pouvez planifier des rendez-vous, les consulter dans le calendrier et laisser un compte-rendu certifié avec étoiles ⭐ !"
             else ->
                 if (contextPage == "LOGIN") {
-                    "Pour vous connecter, renseignez vos informations puis validez votre compte. Si vous rencontrez un problème particulier que je ne peux pas résoudre, envoyez-nous un mail directement à dogdate@netc.fr pour que notre équipe vous réponde !"
+                    "Pour vous connecter, renseignez vos informations puis validez votre compte. Si vous rencontrez un problème particulier, écrivez-nous à : $supportContactSummary !"
                 } else {
-                    "Je ne peux pas répondre avec certitude à cette demande spécifique. Vous pouvez nous envoyer un mail à dogdate@netc.fr : notre équipe humaine vous répondra rapidement depuis notre boîte mail !"
+                    "Je ne peux pas répondre avec certitude à cette demande spécifique. Vous pouvez nous envoyer un mail à : $supportContactSummary — notre équipe humaine vous répondra rapidement !"
                 }
         }
     }

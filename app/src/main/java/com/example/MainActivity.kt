@@ -846,7 +846,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         },
                         appExperienceMode = uiState.appExperienceMode,
                         onSetExperienceMode = { viewModel.setAppExperienceMode(it) },
-                        onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) }
+                        onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) },
+                        userLatitude = uiState.userLatitude,
+                        userLongitude = uiState.userLongitude
                     )
                 }
             }
@@ -995,6 +997,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             userEmail = uiState.userProfile.email.ifBlank { uiState.firebaseAuthEmail ?: "" },
             dogName = uiState.userProfile.dogName,
             senderUserId = viewModel.getEffectiveUserId(),
+            userLocality = uiState.userProfile.locality,
+            userLatitude = uiState.userLatitude ?: uiState.userProfile.latitude.takeIf { it != 0.0 },
+            userLongitude = uiState.userLongitude ?: uiState.userProfile.longitude.takeIf { it != 0.0 },
             onDismiss = { viewModel.closeMasterCertification() },
             onConfirmCertification = { photoUri, verificationText ->
                 viewModel.saveMasterCertification(photoUri, verificationText)
@@ -1063,6 +1068,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             userEmail = uiState.userProfile.email.ifBlank { uiState.firebaseAuthEmail ?: "" },
             dogName = uiState.userProfile.dogName,
             senderUserId = viewModel.getEffectiveUserId(),
+            userLocality = uiState.userProfile.locality,
+            userLatitude = uiState.userLatitude ?: uiState.userProfile.latitude.takeIf { it != 0.0 },
+            userLongitude = uiState.userLongitude ?: uiState.userProfile.longitude.takeIf { it != 0.0 },
             onDismiss = { viewModel.closeAiSupport() },
             onAskAi = { question, history ->
                 viewModel.askAiSupport(question, history)
@@ -1228,7 +1236,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                     requestType = "REFUGE_SPA",
                     subject = subject,
                     messageDetails = details,
-                    showFeedbackToast = false
+                    showFeedbackToast = false,
+                    locality = uiState.userProfile.locality,
+                    latitude = uiState.userLatitude ?: uiState.userProfile.latitude.takeIf { it != 0.0 },
+                    longitude = uiState.userLongitude ?: uiState.userProfile.longitude.takeIf { it != 0.0 }
                 )
                 viewModel.logUserAdminTicketToChat(subject, details)
             },
@@ -1289,7 +1300,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         userName = fullName,
                         locality = uiState.userProfile.locality
                     ),
-                    showFeedbackToast = true
+                    showFeedbackToast = true,
+                    locality = uiState.userProfile.locality,
+                    latitude = uiState.userLatitude ?: uiState.userProfile.latitude.takeIf { it != 0.0 },
+                    longitude = uiState.userLongitude ?: uiState.userProfile.longitude.takeIf { it != 0.0 }
                 )
                 com.example.utils.GoogleSheetsBetaHelper.appendBetaFeedbackRow(
                     context = context,
@@ -1310,6 +1324,8 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             currentUserId = viewModel.getEffectiveUserId(),
             initialTab = initialTab,
             initialCategory = initialCategory,
+            userLatitude = uiState.userLatitude,
+            userLongitude = uiState.userLongitude,
             onMessageLoggedToChat = { subj, body ->
                 viewModel.logUserAdminTicketToChat(subj, body)
             },

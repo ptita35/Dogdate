@@ -47,30 +47,35 @@ data class SupportChatMessage(
 )
 
 /**
- * Ouvre l'application d'e-mail favorite de l'utilisateur avec l'adresse dogdate@netc.fr pré-remplie.
+ * Ouvre l'application d'e-mail favorite de l'utilisateur avec l'adresse régionale adaptée pré-remplie.
  * Si aucun client e-mail n'est installé ou disponible, copie l'adresse dans le presse-papier avec un Toast.
  */
-fun openSupportEmail(context: Context, subject: String = "Support DogDate - Assistance", body: String = "") {
+fun openSupportEmail(
+    context: Context,
+    subject: String = "Support Dogdate - Assistance",
+    body: String = "",
+    targetEmail: String = com.example.utils.BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL
+) {
     try {
         val intent = Intent(Intent.ACTION_SENDTO).apply {
-            data = Uri.parse("mailto:dogdate@netc.fr")
-            putExtra(Intent.EXTRA_EMAIL, arrayOf("dogdate@netc.fr"))
+            data = Uri.parse("mailto:$targetEmail")
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(targetEmail))
             putExtra(Intent.EXTRA_SUBJECT, subject)
             if (body.isNotBlank()) {
                 putExtra(Intent.EXTRA_TEXT, body)
             }
         }
-        val chooser = Intent.createChooser(intent, "Envoyer un mail au support DogDate")
+        val chooser = Intent.createChooser(intent, "Envoyer un mail au support Dogdate")
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
     } catch (e: Exception) {
         try {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            val clip = ClipData.newPlainText("Support DogDate", "dogdate@netc.fr")
+            val clip = ClipData.newPlainText("Support Dogdate", targetEmail)
             clipboard?.setPrimaryClip(clip)
-            Toast.makeText(context, "Adresse copiée : dogdate@netc.fr", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Adresse copiée : $targetEmail", Toast.LENGTH_LONG).show()
         } catch (_: Exception) {
-            Toast.makeText(context, "Contact : dogdate@netc.fr", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Contact : $targetEmail", Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -78,10 +83,13 @@ fun openSupportEmail(context: Context, subject: String = "Support DogDate - Assi
 @Composable
 fun AiSupportChatDialog(
     contextPage: String, // "LOGIN" or "PROFILE"
-    userName: String = "Utilisateur DogDate",
+    userName: String = "Utilisateur Dogdate",
     userEmail: String = "",
     dogName: String = "",
     senderUserId: String = "",
+    userLocality: String = "",
+    userLatitude: Double? = null,
+    userLongitude: Double? = null,
     onDismiss: () -> Unit,
     onAskAi: suspend (question: String, history: List<SupportChatMessage>) -> String
 ) {
@@ -556,11 +564,26 @@ fun AiSupportChatDialog(
     }
 
     if (isEmailComposerOpen) {
+        val resolvedChannel = remember(userLocality, userLatitude, userLongitude) {
+            com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
+                locality = userLocality,
+                latitude = userLatitude,
+                longitude = userLongitude
+            )
+        }
+        val contactSummary = remember(userLocality, userLatitude, userLongitude) {
+            com.example.utils.BackgroundEmailHelper.formatSupportContactSummary(
+                locality = userLocality,
+                latitude = userLatitude,
+                longitude = userLongitude
+            )
+        }
+        val effectiveChannel = resolvedChannel ?: com.example.utils.BackgroundEmailHelper.FRANCE_CHANNEL
         AlertDialog(
             onDismissRequest = { isEmailComposerOpen = false },
             title = {
                 Text(
-                    text = "Envoyer un message au support (dogdate@netc.fr)",
+                    text = "Envoyer un message au support",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
@@ -568,7 +591,11 @@ fun AiSupportChatDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Votre demande est transmise au support officiel (dogdate@netc.fr) et suivie dans notre messagerie intégrée.",
+                        text = if (resolvedChannel != null) {
+                            "Votre demande est transmise à ${resolvedChannel.label} (${resolvedChannel.email}) et suivie dans notre messagerie intégrée."
+                        } else {
+                            "Votre demande est transmise à notre équipe support ($contactSummary) et suivie dans notre messagerie intégrée."
+                        },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -612,15 +639,19 @@ fun AiSupportChatDialog(
                             dogName = dogName,
                             senderUserId = senderUserId,
                             requestType = "ASSISTANCE_HUMAINE",
-                            subject = emailSubject.ifBlank { "Assistance DogDate" },
+                            subject = emailSubject.ifBlank { "Assistance Dogdate" },
                             messageDetails = emailBody.trim(),
                             photoUri = null,
-                            showFeedbackToast = true
+                            showFeedbackToast = true,
+                            locality = userLocality,
+                            latitude = userLatitude,
+                            longitude = userLongitude,
+                            targetRecipientEmail = effectiveChannel.email
                         )
                         messages = messages + SupportChatMessage(
                             id = "msg_ai_sent_${System.currentTimeMillis()}",
                             sender = "AI",
-                            text = "📩 Demande transmise à dogdate@netc.fr (via Gmail API) !\nObjet : $emailSubject"
+                            text = "📩 Demande transmise à ${effectiveChannel.label} (${effectiveChannel.email}) !\nObjet : $emailSubject"
                         )
                         emailBody = ""
                         isEmailComposerOpen = false

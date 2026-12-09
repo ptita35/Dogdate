@@ -1,10 +1,10 @@
-# 🐾 DogDate — Balades, Rencontres & Communauté Canine
+# 🐾 Dogdate - France — Balades, Rencontres & Communauté Canine
 
-**DogDate** est une application Android pensée pour les propriétaires de chiens, les passionnés d'animaux et les pet-sitters partout en **France**. Elle réunit dans une même application l'organisation de balades adaptées au caractère de chaque chien, la découverte des parcs locaux, le suivi santé et bien-être au quotidien, la sécurité en promenade et l'entraide locale.
+**Dogdate - France** est une application Android pensée pour les propriétaires de chiens, les passionnés d'animaux et les pet-sitters partout en **France**. Elle réunit dans une même application l'organisation de balades adaptées au caractère de chaque chien, la découverte des parcs locaux, le suivi santé et bien-être au quotidien, la sécurité en promenade et l'entraide locale.
 
 - 🌐 **Site Web DogDate** : [Accéder au site en ligne](https://ais-pre-e5ygfuls7h5k35strea3zh-574165838451.europe-west2.run.app)
 - 📦 **Dépôt GitHub** : [github.com/ptita35/Dogdate](https://github.com/ptita35/Dogdate)
-- 📬 **Contact** : `dogdate@netc.fr`
+- 📬 **Contacts** : **Dogdate - France** (`dogdate-france@netc.fr`) · **Dogdate - Rennes** (`dogdate@netc.fr`)
 
 ---
 
@@ -99,7 +99,7 @@
 - **4 canaux de notifications** : Swipes/Likes, Messages & Matchs, Alertes SOS Chien Perdu et Rappels Santé / Minuteur d'activité.
 
 ### 10. Support, Retours & Console Superviseur
-- **Accompagnement utilisateur** : guide d'utilisation interactif, assistant support IA, messagerie directe avec l'administration (`dogdate@netc.fr`) et questionnaire Bêta Test intégré.
+- **Accompagnement utilisateur** : guide d'utilisation interactif, assistant support IA, messagerie directe avec l'administration (**Dogdate - France** : `dogdate-france@netc.fr` · **Dogdate - Rennes** : `dogdate@netc.fr`) et questionnaire Bêta Test intégré.
 - **Console Superviseur Admin (8 onglets)** : pilotage KPI, boîte support avec réponses assistées par IA, validation des certifications Maître, gestion des membres (statuts Pro, Pro+, Premium), diffusion d'annonces, **gestion des campagnes Sponsors**, modération assistée par IA et suivi des balades en direct.
 
 ### 11. DogDate Premium, Compte Pro Payant & Sponsors
