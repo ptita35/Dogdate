@@ -2,7 +2,9 @@ package com.example.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -10,31 +12,30 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 private val DarkColorScheme = darkColorScheme(
     primary = DogCoralPrimary,
     onPrimary = Color.White,
-    primaryContainer = DogCoralDark,
-    onPrimaryContainer = Color.White,
-    secondary = DogTealSecondary,
-    onSecondary = Color.White,
-    secondaryContainer = DogTealDark,
-    onSecondaryContainer = Color.White,
+    primaryContainer = DarkModeCoralContainer,
+    onPrimaryContainer = Color(0xFFFFDADB),
+    secondary = Color(0xFF66BB6A),
+    onSecondary = Color(0xFF0A290D),
+    secondaryContainer = DarkModeTealContainer,
+    onSecondaryContainer = Color(0xFFC8E6C9),
     tertiary = DogAmberTertiary,
-    onTertiary = Color.White,
+    onTertiary = Color(0xFF2B1600),
+    tertiaryContainer = DarkModeAmberContainer,
+    onTertiaryContainer = Color(0xFFFFE0B2),
     background = DarkBackground,
     surface = DarkSurface,
     surfaceVariant = DarkSurfaceVariant,
-    onBackground = Color.White,
-    onSurface = Color.White,
-    onSurfaceVariant = Color(0xFFC8C0BA),
-    outline = Color(0xFF5C534E),
-    outlineVariant = Color(0xFF3B3532),
-    errorContainer = Color(0xFF5E1B1B),
+    onBackground = Color(0xFFF5F7FA),
+    onSurface = Color(0xFFF5F7FA),
+    onSurfaceVariant = Color(0xFFD0D6DE),
+    outline = Color(0xFF6B737E),
+    outlineVariant = Color(0xFF3E454F),
+    errorContainer = Color(0xFF631D20),
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
@@ -42,13 +43,15 @@ private val LightColorScheme = lightColorScheme(
     primary = DogCoralPrimary,
     onPrimary = Color.White,
     primaryContainer = DogCoralLight,
-    onPrimaryContainer = DogCoralDark,
+    onPrimaryContainer = OnPastelCoral,
     secondary = DogTealSecondary,
     onSecondary = Color.White,
     secondaryContainer = DogTealContainer,
-    onSecondaryContainer = DogTealDark,
+    onSecondaryContainer = OnPastelTeal,
     tertiary = DogAmberTertiary,
     onTertiary = Color.White,
+    tertiaryContainer = DogAmberLight,
+    onTertiaryContainer = OnPastelAmber,
     background = LightBackground,
     surface = LightSurface,
     surfaceVariant = LightSurfaceVariant,

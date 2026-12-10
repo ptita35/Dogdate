@@ -24,9 +24,26 @@ val LightBackground = Color(0xFFFCF9F7)
 val LightSurface = Color(0xFFFFFFFF)
 val LightSurfaceVariant = Color(0xFFF3EFEA)
 
-val DarkBackground = Color(0xFF141212)
-val DarkSurface = Color(0xFF201D1D)
-val DarkSurfaceVariant = Color(0xFF2C2828)
+// Fond sombre chaleureux (ardoise douce au lieu du noir pur)
+val DarkBackground = Color(0xFF1A1F24)
+val DarkSurface = Color(0xFF252B32)
+val DarkSurfaceVariant = Color(0xFF323942)
+
+// Couleurs à fort contraste pour lisibilité sur fonds sombres ou clairs
+val DarkModeCoralText = Color(0xFFFF989C)
+val DarkModeTealText = Color(0xFF81C784)
+val DarkModeAmberText = Color(0xFFFFCC80)
+val DarkModeBlueText = Color(0xFF81D4FA)
+
+val DarkModeCoralContainer = Color(0xFF4A2024)
+val DarkModeTealContainer = Color(0xFF1E3B24)
+val DarkModeAmberContainer = Color(0xFF472C12)
+val DarkModeBlueContainer = Color(0xFF193549)
+
+val OnPastelCoral = Color(0xFF6E161A)
+val OnPastelTeal = Color(0xFF124116)
+val OnPastelAmber = Color(0xFF662900)
+val OnPastelBlue = Color(0xFF0D3C61)
 
 val MatchGold = Color(0xFFFFB300)
 val LikeGreen = Color(0xFF4CAF50)

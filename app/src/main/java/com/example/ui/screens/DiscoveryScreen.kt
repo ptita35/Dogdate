@@ -44,6 +44,7 @@ import com.example.ui.components.AppExperienceMode
 import com.example.ui.components.AppLogoCatalog
 import com.example.ui.components.FlashWalkQuickBanner
 import com.example.ui.components.FlashWalkToggleDialog
+import com.example.ui.components.PendingActionsHomeBanner
 import com.example.ui.components.PhotoReactionDialog
 import com.example.ui.components.SwipeCard
 import com.example.ui.theme.*
@@ -95,6 +96,9 @@ fun DiscoveryScreen(
     dailySuperWoofsRemaining: Int = 1,
     onOpenSubscription: (Int) -> Unit = {},
     isDistanceFallbackActive: Boolean = false,
+    pendingWalkProposalsCount: Int = 0,
+    unreadChatsCount: Int = 0,
+    onOpenChats: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeLogo = remember(selectedLogoId) {
@@ -117,7 +121,7 @@ fun DiscoveryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .testTag("discovery_screen")
     ) {
         Spacer(modifier = Modifier.height(6.dp))
@@ -170,7 +174,7 @@ fun DiscoveryScreen(
                     )
                 }
 
-                if (!isSupervisor) {
+                if (!isSimplified && !isSupervisor) {
                     item(key = "pill_subscription") {
                         AssistChip(
                             onClick = { onOpenSubscription(0) },
@@ -188,7 +192,7 @@ fun DiscoveryScreen(
                                 )
                             },
                             colors = AssistChipDefaults.assistChipColors(
-                                containerColor = if (isPremium) DogAmberLight.copy(alpha = 0.7f) else DogCoralLight.copy(alpha = 0.7f)
+                                containerColor = if (isPremium) DogAmberLight.copy(alpha = 0.85f) else DogCoralLight.copy(alpha = 0.85f)
                             ),
                             modifier = Modifier.testTag("discovery_premium_chip")
                         )
@@ -206,7 +210,7 @@ fun DiscoveryScreen(
                                     )
                                 },
                                 colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = DogCoralLight.copy(alpha = 0.65f)
+                                    containerColor = DogCoralLight.copy(alpha = 0.85f)
                                 ),
                                 modifier = Modifier.testTag("discovery_incoming_likes_chip")
                             )
@@ -220,14 +224,14 @@ fun DiscoveryScreen(
                             onClick = { onSetExperienceMode(AppExperienceMode.BASIC) },
                             label = {
                                 Text(
-                                    text = "🧭 Mode Simplifié (Passer en complet)",
+                                    text = "🌿 Mode Simplifié · Basculer en complet",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = DogTealDark
                                 )
                             },
                             colors = AssistChipDefaults.assistChipColors(
-                                containerColor = DogTealContainer.copy(alpha = 0.7f)
+                                containerColor = DogTealContainer.copy(alpha = 0.9f)
                             ),
                             modifier = Modifier.testTag("discovery_switch_basic_chip")
                         )
@@ -389,6 +393,15 @@ fun DiscoveryScreen(
                 }
             }
 
+            if (pendingWalkProposalsCount > 0 || unreadChatsCount > 0) {
+                PendingActionsHomeBanner(
+                    pendingWalkProposalsCount = pendingWalkProposalsCount,
+                    unreadChatsCount = unreadChatsCount,
+                    onOpenChats = onOpenChats,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                )
+            }
+
         Spacer(modifier = Modifier.height(4.dp))
 
         // Main Card Stack Area (responsive BoxWithConstraints, sans hauteur figée 540.dp)
@@ -437,7 +450,7 @@ fun DiscoveryScreen(
                         .fillMaxWidth()
                         .padding(16.dp),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(

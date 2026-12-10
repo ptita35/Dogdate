@@ -203,6 +203,7 @@ data class DogDatingUiState(
     val appExperienceMode: com.example.ui.components.AppExperienceMode = com.example.ui.components.AppExperienceMode.BASIC,
     val shouldRequestPermissionsAfterRegistration: Boolean = false,
     val isDarkMode: Boolean? = null,
+    val wallpaperStyle: com.example.ui.components.AppWallpaperStyle = com.example.ui.components.AppWallpaperStyle.PARC_ENSOLEILLE,
     val aiSupportTargetPage: String? = null, // "LOGIN" or "PROFILE" when open
     val nearbyRadiusKm: Double = 5.0,
     val nearbyBreedFilter: DogBreed? = null,
@@ -334,6 +335,7 @@ class DogDatingViewModel(
     private var proReviewsJob: Job? = null
     private var surveillanceJob: Job? = null
     private var sponsorAdsJob: Job? = null
+    private var dangerAlertsJob: Job? = null
     private val latestSurveillanceMap = mutableMapOf<String, com.example.data.ProfileSurveillanceStatus>()
     private val knownProfileIds = mutableSetOf<String>()
     private var isFirstProfilesEmission = true
@@ -404,6 +406,7 @@ class DogDatingViewModel(
         proReviewsJob?.cancel()
         surveillanceJob?.cancel()
         sponsorAdsJob?.cancel()
+        dangerAlertsJob?.cancel()
     }
 
     private fun startAllRealtimeObservers() {
@@ -419,6 +422,7 @@ class DogDatingViewModel(
         startObservingCollectiveWalks()
         startObservingCollectiveChatMessages()
         startObservingLostDogAlerts()
+        startObservingDangerAlerts()
         if (isCurrentUserAdmin()) {
             startObservingModerationReports()
         }
@@ -446,6 +450,9 @@ class DogDatingViewModel(
         )
         val savedExperienceMode = com.example.ui.components.AppExperienceMode.fromStorageKey(
             prefs.getString("app_experience_mode", null)
+        )
+        val savedWallpaperStyle = com.example.ui.components.AppWallpaperStyle.fromStorageKey(
+            prefs.getString("wallpaper_style", null)
         )
         LauncherIconHelper.applyLauncherIcon(application, savedLogo)
         val savedIsLoggedIn = prefs.getBoolean("is_logged_in", false)
@@ -507,6 +514,7 @@ class DogDatingViewModel(
                 selectedLogoId = savedLogo,
                 menuLayoutStyle = savedMenuLayout,
                 appExperienceMode = savedExperienceMode,
+                wallpaperStyle = savedWallpaperStyle,
                 isLoggedIn = savedIsLoggedIn,
                 firebaseUserId = savedUserId,
                 firebaseAuthEmail = savedUserEmail,
@@ -1385,6 +1393,25 @@ class DogDatingViewModel(
                     val participantNames = doc["participantNames"] as? Map<String, String> ?: emptyMap()
                     val partnerNameFallback = participantNames[partnerId] ?: "Maître DogDate"
 
+                    @Suppress("UNCHECKED_CAST")
+                    val scheduledWalkMap = doc["scheduledWalk"] as? Map<String, Any>
+                    val remoteScheduledWalk = scheduledWalkMap?.let { sw ->
+                        val statusName = sw["status"] as? String ?: WalkStatus.PROPOSEE.name
+                        val status = WalkStatus.entries.firstOrNull { it.name == statusName } ?: WalkStatus.PROPOSEE
+                        DuoWalkInvitation(
+                            id = sw["id"] as? String ?: "walk_${convId}",
+                            profileId = (sw["profileId"] as? String).orEmpty().ifBlank { partnerId },
+                            partnerName = (sw["partnerName"] as? String).orEmpty().ifBlank { partnerNameFallback },
+                            dogName = (sw["dogName"] as? String).orEmpty().ifBlank { "Toutou" },
+                            dogBreed = (sw["dogBreed"] as? String).orEmpty(),
+                            location = sw["location"] as? String ?: "Parc à proximité",
+                            dateTime = sw["dateTime"] as? String ?: "À convenir",
+                            notes = sw["notes"] as? String ?: "",
+                            status = status,
+                            proposerId = sw["proposerId"] as? String ?: ""
+                        )
+                    }
+
                     _uiState.update { state ->
                         val existingMatch = state.matches.find {
                             it.id == convId || it.profile.id == partnerId
@@ -1427,6 +1454,16 @@ class DogDatingViewModel(
                             )
                         } else null
 
+                        val resolvedScheduledWalk = remoteScheduledWalk?.let { rWalk ->
+                            if (rWalk.dogName == "Toutou" && partnerProfile.dog.name.isNotBlank()) {
+                                rWalk.copy(
+                                    partnerName = partnerProfile.human.name,
+                                    dogName = partnerProfile.dog.name,
+                                    dogBreed = partnerProfile.dog.breed.displayName
+                                )
+                            } else rWalk
+                        } ?: existingMatch?.scheduledWalk
+
                         val updatedMatch = if (existingMatch != null) {
                             val updatedMsgs = if (previewMsg != null && !isCurrentlyOpen && existingMatch.messages.none { it.id == previewId || it.text == lastMessage }) {
                                 existingMatch.messages + previewMsg
@@ -1436,7 +1473,8 @@ class DogDatingViewModel(
                             existingMatch.copy(
                                 id = convId,
                                 messages = updatedMsgs,
-                                hasUnread = if (isIncomingNew && !isCurrentlyOpen) true else existingMatch.hasUnread
+                                hasUnread = if (isIncomingNew && !isCurrentlyOpen) true else existingMatch.hasUnread,
+                                scheduledWalk = resolvedScheduledWalk
                             )
                         } else {
                             MatchItem(
@@ -1444,7 +1482,8 @@ class DogDatingViewModel(
                                 profile = partnerProfile,
                                 matchedDate = "Nouveau 🐾",
                                 hasUnread = isIncomingNew && !isCurrentlyOpen,
-                                messages = if (previewMsg != null) listOf(previewMsg) else emptyList()
+                                messages = if (previewMsg != null) listOf(previewMsg) else emptyList(),
+                                scheduledWalk = resolvedScheduledWalk
                             )
                         }
 
@@ -2316,6 +2355,22 @@ class DogDatingViewModel(
         _uiState.update { it.copy(isReportDangerOpen = false) }
     }
 
+    private fun startObservingDangerAlerts() {
+        val repo = repository ?: return
+        dangerAlertsJob?.cancel()
+        dangerAlertsJob = viewModelScope.launch {
+            repo.observeDangerAlerts().collect { remoteAlerts ->
+                if (remoteAlerts.isNotEmpty()) {
+                    _uiState.update { state ->
+                        val remoteIds = remoteAlerts.map { it.id }.toSet()
+                        val localOnly = state.dangerAlerts.filter { it.id !in remoteIds }
+                        state.copy(dangerAlerts = remoteAlerts + localOnly)
+                    }
+                }
+            }
+        }
+    }
+
     fun reportDanger(
         type: DangerType,
         title: String,
@@ -2323,17 +2378,39 @@ class DogDatingViewModel(
         locationDetails: String,
         description: String
     ) {
-        val user = _uiState.value.userProfile
+        val state = _uiState.value
+        val user = state.userProfile
+        val cleanTitle = title.trim().ifBlank { type.label }
+        val cleanSector = sector.trim().ifBlank { user.locality.ifBlank { "France" } }
+        val cleanDetails = locationDetails.trim().ifBlank { "Secteur signalé par la communauté" }
+        val cleanDescription = description.trim().ifBlank { "Prudence recommandée dans cette zone avec votre chien." }
+
+        val matchedSpot = DogDatingData.FRANCE_PARK_SPOTS.firstOrNull { spot ->
+            cleanSector.contains(spot.sector, ignoreCase = true) ||
+                cleanDetails.contains(spot.name, ignoreCase = true) ||
+                spot.name.contains(cleanDetails, ignoreCase = true)
+        }
+        val resolvedLat = state.userLatitude?.takeIf { it != 0.0 }
+            ?: user.latitude.takeIf { it != 0.0 }
+            ?: matchedSpot?.latitude
+            ?: LocationHelper.DEFAULT_FRANCE_LAT
+        val resolvedLon = state.userLongitude?.takeIf { it != 0.0 }
+            ?: user.longitude.takeIf { it != 0.0 }
+            ?: matchedSpot?.longitude
+            ?: LocationHelper.DEFAULT_FRANCE_LON
+
         val timeNow = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(java.util.Date())
         val newAlert = DangerAlert(
             type = type,
-            title = title,
-            sector = sector,
-            locationDetails = locationDetails,
-            description = description,
-            authorName = "${user.firstName} & ${user.dogName.ifBlank { "Toutou" }}",
+            title = cleanTitle,
+            sector = cleanSector,
+            locationDetails = cleanDetails,
+            description = cleanDescription,
+            authorName = "${user.firstName.ifBlank { "Membre" }} & ${user.dogName.ifBlank { "Toutou" }}",
             timestampDisplay = "Signalé à $timeNow",
-            confirmationsCount = 1
+            confirmationsCount = 1,
+            latitude = resolvedLat,
+            longitude = resolvedLon
         )
         _uiState.update {
             it.copy(
@@ -2341,7 +2418,10 @@ class DogDatingViewModel(
                 isReportDangerOpen = false
             )
         }
-        logSelfSurveillanceActivity("ALERTE_DANGER", "Signalement danger : $title ($sector)")
+        viewModelScope.launch {
+            repository?.saveDangerAlert(newAlert)
+        }
+        logSelfSurveillanceActivity("ALERTE_DANGER", "Signalement danger : $cleanTitle ($cleanSector)")
     }
 
     fun confirmDanger(alertId: String) {
@@ -2352,6 +2432,23 @@ class DogDatingViewModel(
                     else alert
                 }
             )
+        }
+        viewModelScope.launch {
+            repository?.confirmDangerAlert(alertId)
+        }
+    }
+
+    fun resolveDangerAlert(alertId: String) {
+        val resolverId = getEffectiveUserId()
+        _uiState.update { state ->
+            state.copy(
+                dangerAlerts = state.dangerAlerts.map { alert ->
+                    if (alert.id == alertId) alert.copy(isResolved = true) else alert
+                }
+            )
+        }
+        viewModelScope.launch {
+            repository?.resolveDangerAlert(alertId, resolverId)
         }
     }
 
@@ -2660,7 +2757,12 @@ class DogDatingViewModel(
                 conversationId = convId,
                 senderId = currentUserId,
                 senderName = currentUserName,
-                text = textToPersist
+                text = textToPersist,
+                type = type,
+                mediaUri = mediaUri,
+                audioDurationSec = audioDurationSec,
+                walkAppointment = walkAppointment,
+                locationData = locationData
             )
         }
         logSelfSurveillanceActivity("MESSAGE_CHAT", "Message (${type.name}) vers ${activeMatch.profile.human.name} : ${text.take(80)}")
@@ -2709,16 +2811,160 @@ class DogDatingViewModel(
     }
 
     fun sendWalkAppointment(location: String, dateTime: String, note: String) {
+        val currentUserId = getEffectiveUserId()
+        val activeMatch = _uiState.value.activeChatMatch
         val appointment = WalkAppointment(
             locationName = location,
             dateTimeStr = dateTime,
             note = note,
-            isConfirmed = true
+            isConfirmed = false,
+            status = WalkStatus.PROPOSEE,
+            proposerId = currentUserId
         )
+        val pendingWalk = activeMatch?.let { match ->
+            DuoWalkInvitation(
+                id = appointment.id,
+                profileId = match.profile.id,
+                partnerName = match.profile.human.name,
+                dogName = match.profile.dog.name,
+                dogBreed = match.profile.dog.breed.displayName,
+                location = location,
+                dateTime = dateTime,
+                notes = note,
+                status = WalkStatus.PROPOSEE,
+                proposerId = currentUserId
+            )
+        }
+        if (pendingWalk != null && activeMatch != null) {
+            _uiState.update { state ->
+                val updatedMatches = state.matches.map {
+                    if (it.id == activeMatch.id) it.copy(scheduledWalk = pendingWalk) else it
+                }
+                val updatedActive = if (state.activeChatMatch?.id == activeMatch.id) {
+                    state.activeChatMatch.copy(scheduledWalk = pendingWalk)
+                } else state.activeChatMatch
+                state.copy(matches = updatedMatches, activeChatMatch = updatedActive)
+            }
+        }
         sendMessage(
-            text = "📅 Balade au $location ($dateTime)",
+            text = "📅 Proposition de balade au $location ($dateTime) — en attente de validation",
             type = ChatMessageType.WALK_APPOINTMENT,
             walkAppointment = appointment
+        )
+    }
+
+    fun respondToWalkProposal(
+        matchId: String,
+        messageId: String?,
+        walkOrApptId: String?,
+        accept: Boolean
+    ) {
+        val responderId = getEffectiveUserId()
+        val responderName = _uiState.value.userProfile.firstName.ifBlank { "Moi" }
+        val newStatus = if (accept) WalkStatus.CONFIRMEE else WalkStatus.ANNULEE
+        val match = _uiState.value.matches.find { it.id == matchId }
+            ?: _uiState.value.activeChatMatch?.takeIf { it.id == matchId }
+            ?: return
+
+        val resolvedConvId = if (match.id.startsWith("conv_")) {
+            match.id
+        } else {
+            FirestoreDogDatingRepository.canonicalConversationId(responderId, match.profile.id)
+        }
+
+        val targetMsg = match.messages.find { msg ->
+            (messageId != null && msg.id == messageId) ||
+                (walkOrApptId != null && (msg.walkInvite?.id == walkOrApptId || msg.walkAppointment?.id == walkOrApptId))
+        }
+        val locLabel = targetMsg?.walkInvite?.location
+            ?: targetMsg?.walkAppointment?.locationName
+            ?: match.scheduledWalk?.location
+            ?: "ce lieu"
+        val dtLabel = targetMsg?.walkInvite?.dateTime
+            ?: targetMsg?.walkAppointment?.dateTimeStr
+            ?: match.scheduledWalk?.dateTime
+            ?: ""
+
+        val replyText = if (accept) {
+            "✅ Balade acceptée pour $locLabel${if (dtLabel.isNotBlank()) " ($dtLabel)" else ""} ! À bientôt 🐾"
+        } else {
+            "❌ Proposition de balade refusée pour $locLabel. Proposons un autre créneau !"
+        }
+        val replyMsg = ChatMessage(
+            id = "msg_resp_${System.currentTimeMillis()}",
+            sender = "ME",
+            text = replyText,
+            timestamp = getCurrentTimeString()
+        )
+
+        _uiState.update { state ->
+            val updatedMatches = state.matches.map { m ->
+                if (m.id == match.id || m.id == resolvedConvId) {
+                    val updatedMsgs = m.messages.map { msg ->
+                        val matchesTarget = (messageId != null && msg.id == messageId) ||
+                            (walkOrApptId != null && (msg.walkInvite?.id == walkOrApptId || msg.walkAppointment?.id == walkOrApptId))
+                        if (matchesTarget) {
+                            msg.copy(
+                                walkInvite = msg.walkInvite?.copy(status = newStatus),
+                                walkAppointment = msg.walkAppointment?.copy(
+                                    status = newStatus,
+                                    isConfirmed = accept
+                                )
+                            )
+                        } else msg
+                    } + replyMsg
+                    val updatedWalk = m.scheduledWalk?.let { sw ->
+                        if (walkOrApptId == null || sw.id == walkOrApptId) sw.copy(status = newStatus) else sw
+                    }
+                    m.copy(messages = updatedMsgs, scheduledWalk = updatedWalk)
+                } else m
+            }
+            val updatedActive = state.activeChatMatch?.let { ac ->
+                if (ac.id == match.id || ac.id == resolvedConvId) {
+                    updatedMatches.find { it.id == ac.id || it.id == resolvedConvId } ?: ac
+                } else ac
+            }
+            state.copy(matches = updatedMatches, activeChatMatch = updatedActive)
+        }
+
+        if (match.id != "match_admin_official" && match.profile.id != "admin_official_support") {
+            viewModelScope.launch {
+                repository?.updateWalkProposalStatus(
+                    conversationId = resolvedConvId,
+                    messageId = messageId,
+                    walkOrApptId = walkOrApptId,
+                    newStatus = newStatus,
+                    responderId = responderId
+                )
+                repository?.sendMessage(
+                    conversationId = resolvedConvId,
+                    senderId = responderId,
+                    senderName = responderName,
+                    text = replyText
+                )
+            }
+        }
+        if (accept) {
+            val stateSnap = _uiState.value
+            val weather = stateSnap.canineWeather
+            val weatherLine = "${weather.conditionEmoji} ${weather.airTempC}°C (${weather.condition})"
+            val walkId = walkOrApptId ?: targetMsg?.walkInvite?.id ?: targetMsg?.walkAppointment?.id ?: match.scheduledWalk?.id ?: "walk_${System.currentTimeMillis()}"
+            val dogLabel = match.profile.dog.name.ifBlank { "son toutou" }
+            val triggerAt = WalkTimeParser.computePreWalkReminderTriggerMillis(dtLabel)
+            DogDatingNotificationHelper.schedulePreWalkReminder(
+                context = getApplication(),
+                walkId = walkId,
+                partnerName = match.profile.human.name,
+                dogName = dogLabel,
+                spotName = locLabel,
+                dateTimeText = dtLabel.ifBlank { "Aujourd'hui" },
+                weatherSummary = weatherLine,
+                triggerAtMillis = triggerAt
+            )
+        }
+        logSelfSurveillanceActivity(
+            if (accept) "BALADE_ACCEPTEE" else "BALADE_REFUSEE",
+            "${if (accept) "Acceptation" else "Refus"} balade avec ${match.profile.human.name} ($locLabel)"
         )
     }
 
@@ -2965,6 +3211,7 @@ class DogDatingViewModel(
         dateTime: String,
         notes: String
     ) {
+        val currentUserId = getEffectiveUserId()
         val walk = DuoWalkInvitation(
             id = "walk_${System.currentTimeMillis()}",
             profileId = profile.id,
@@ -2974,10 +3221,10 @@ class DogDatingViewModel(
             location = location,
             dateTime = dateTime,
             notes = notes,
-            status = WalkStatus.CONFIRMEE
+            status = WalkStatus.PROPOSEE,
+            proposerId = currentUserId
         )
 
-        val currentUserId = getEffectiveUserId()
         val currentUserName = _uiState.value.userProfile.firstName.ifBlank { "Moi" }
         val activeMatchId = FirestoreDogDatingRepository.canonicalConversationId(currentUserId, profile.id)
 
@@ -3175,8 +3422,10 @@ class DogDatingViewModel(
     }
 
     fun logout() {
+        val currentUid = getEffectiveUserId()
         viewModelScope.launch {
             withContext(NonCancellable) {
+                repository?.updateUserPresence(currentUid, isOnline = false, lastActiveAtMillis = System.currentTimeMillis())
                 cancelAllRealtimeObservers()
                 GoogleAuthHelper.signOut()
                 val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
@@ -4836,6 +5085,24 @@ class DogDatingViewModel(
 
     fun setDarkMode(enabled: Boolean) {
         _uiState.update { it.copy(isDarkMode = enabled) }
+    }
+
+    fun setWallpaperStyle(style: com.example.ui.components.AppWallpaperStyle) {
+        val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("wallpaper_style", style.name).apply()
+        _uiState.update { it.copy(wallpaperStyle = style) }
+    }
+
+    fun updateOwnPresence(isOnline: Boolean) {
+        if (!_uiState.value.isLoggedIn) return
+        val uid = getEffectiveUserId()
+        viewModelScope.launch {
+            repository?.updateUserPresence(
+                userId = uid,
+                isOnline = isOnline,
+                lastActiveAtMillis = System.currentTimeMillis()
+            )
+        }
     }
 
     fun openAiSupport(page: String) {

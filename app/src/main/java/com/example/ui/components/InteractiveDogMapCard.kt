@@ -41,6 +41,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.location.GoogleMapsHelper
 import com.example.location.LocationHelper
 import com.example.model.CollectiveWalk
+import com.example.model.DangerAlert
+import com.example.model.DangerType
 import com.example.model.DatingProfile
 import com.example.model.DogParkSpot
 import com.example.model.DogWalkCheckIn
@@ -52,12 +54,14 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker as OsmMarker
+import org.osmdroid.views.overlay.Polygon as OsmPolygon
 import org.osmdroid.views.overlay.Polyline as OsmPolyline
 import java.io.File
 import kotlin.math.abs
 
 enum class MapTargetFilter(val label: String, val emoji: String) {
     CHECK_INS("En balade", "🟢"),
+    DANGERS("Dangers", "⚠️"),
     MEUTE("Meute", "🐕‍🦺"),
     MAITRES("Maîtres", "🐕"),
     PARCS("Parcs", "🌳"),
@@ -101,6 +105,9 @@ fun InteractiveDogMapCard(
     onSelectProfile: (DatingProfile) -> Unit,
     onSelectCheckIn: (DogWalkCheckIn) -> Unit,
     onSelectCollectiveWalk: (CollectiveWalk) -> Unit,
+    dangerAlerts: List<DangerAlert> = emptyList(),
+    selectedDangerId: String? = null,
+    onSelectDanger: (DangerAlert) -> Unit = {},
     onRequestLocation: () -> Unit,
     onOpenCheckInModal: () -> Unit,
     modifier: Modifier = Modifier
@@ -136,6 +143,9 @@ fun InteractiveDogMapCard(
             onSelectProfile = onSelectProfile,
             onSelectCheckIn = onSelectCheckIn,
             onSelectCollectiveWalk = onSelectCollectiveWalk,
+            dangerAlerts = dangerAlerts,
+            selectedDangerId = selectedDangerId,
+            onSelectDanger = onSelectDanger,
             onRequestLocation = onRequestLocation,
             onOpenCheckInModal = onOpenCheckInModal,
             isFullscreen = false,
@@ -186,6 +196,12 @@ fun InteractiveDogMapCard(
                         onSelectCollectiveWalk(it)
                         isFullscreen = false
                     },
+                    dangerAlerts = dangerAlerts,
+                    selectedDangerId = selectedDangerId,
+                    onSelectDanger = {
+                        onSelectDanger(it)
+                        isFullscreen = false
+                    },
                     onRequestLocation = onRequestLocation,
                     onOpenCheckInModal = onOpenCheckInModal,
                     isFullscreen = true,
@@ -217,6 +233,9 @@ private fun InteractiveDogMapContent(
     onSelectProfile: (DatingProfile) -> Unit,
     onSelectCheckIn: (DogWalkCheckIn) -> Unit,
     onSelectCollectiveWalk: (CollectiveWalk) -> Unit,
+    dangerAlerts: List<DangerAlert>,
+    selectedDangerId: String?,
+    onSelectDanger: (DangerAlert) -> Unit,
     onRequestLocation: () -> Unit,
     onOpenCheckInModal: () -> Unit,
     isFullscreen: Boolean,
@@ -253,7 +272,10 @@ private fun InteractiveDogMapContent(
             onSelectSpot = onSelectSpot,
             onSelectProfile = onSelectProfile,
             onSelectCheckIn = onSelectCheckIn,
-            onSelectCollectiveWalk = onSelectCollectiveWalk
+            onSelectCollectiveWalk = onSelectCollectiveWalk,
+            dangerAlerts = dangerAlerts,
+            selectedDangerId = selectedDangerId,
+            onSelectDanger = onSelectDanger
         )
 
         // Filtres horizontaux en haut à gauche
@@ -502,7 +524,10 @@ private fun OsmDogMapLayer(
     onSelectSpot: (DogParkSpot) -> Unit,
     onSelectProfile: (DatingProfile) -> Unit,
     onSelectCheckIn: (DogWalkCheckIn) -> Unit,
-    onSelectCollectiveWalk: (CollectiveWalk) -> Unit
+    onSelectCollectiveWalk: (CollectiveWalk) -> Unit,
+    dangerAlerts: List<DangerAlert>,
+    selectedDangerId: String?,
+    onSelectDanger: (DangerAlert) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -716,6 +741,63 @@ private fun OsmDogMapLayer(
                 }
             }
 
+            if (mapTargetFilter == MapTargetFilter.DANGERS || mapTargetFilter == MapTargetFilter.TOUT || mapTargetFilter == MapTargetFilter.PARCS) {
+                val activeDangers = dangerAlerts.filter { !it.isResolved && it.latitude != 0.0 && it.longitude != 0.0 }
+                // 1. Cercles de périmètre de prudence (sous les marqueurs pour garder les clics libres)
+                activeDangers.forEach { alert ->
+                    val isSevere = alert.type == DangerType.CHENILLES_PROCESSIONNAIRES ||
+                        alert.type == DangerType.CYANOBACTERIES ||
+                        alert.type == DangerType.APPAATS_SUSPECTS
+                    val perimeterRadiusMeters = if (isSevere) 260.0 else 180.0
+                    val strokeColorInt = android.graphics.Color.parseColor(if (isSevere) "#D32F2F" else "#EF6C00")
+                    val fillColorInt = if (isSevere) {
+                        android.graphics.Color.argb(52, 211, 47, 47)
+                    } else {
+                        android.graphics.Color.argb(46, 239, 108, 0)
+                    }
+                    val polygon = OsmPolygon(view).apply {
+                        points = OsmPolygon.pointsAsCircle(GeoPoint(alert.latitude, alert.longitude), perimeterRadiusMeters)
+                        outlinePaint.color = strokeColorInt
+                        outlinePaint.strokeWidth = 4f
+                        outlinePaint.pathEffect = DashPathEffect(floatArrayOf(16f, 10f), 0f)
+                        fillPaint.color = fillColorInt
+                        title = "⚠️ Périmètre de prudence (${perimeterRadiusMeters.toInt()} m)"
+                        snippet = alert.title
+                        setOnClickListener { _, _, _ ->
+                            onSelectDanger(alert)
+                            true
+                        }
+                    }
+                    view.overlays.add(polygon)
+                }
+
+                // 2. Marqueurs ⚠️ cliquables au centre de chaque alerte
+                activeDangers.forEach { alert ->
+                    val isSelected = selectedDangerId == alert.id
+                    val isSevere = alert.type == DangerType.CHENILLES_PROCESSIONNAIRES ||
+                        alert.type == DangerType.CYANOBACTERIES ||
+                        alert.type == DangerType.APPAATS_SUSPECTS
+                    val dangerBmp = createDangerPinBitmap(
+                        context = context,
+                        fillColorInt = android.graphics.Color.parseColor(if (isSevere) "#D32F2F" else "#EF6C00"),
+                        sizeDp = if (isSelected) 34f else 28f
+                    )
+                    val dangerMarker = OsmMarker(view).apply {
+                        position = GeoPoint(alert.latitude, alert.longitude)
+                        setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_CENTER)
+                        icon = BitmapDrawable(context.resources, dangerBmp)
+                        title = "⚠️ ${alert.type.emoji} ${alert.title}"
+                        snippet = "${alert.sector} • ${alert.confirmationsCount} confirmation(s)"
+                        setOnMarkerClickListener { m, _ ->
+                            m.showInfoWindow()
+                            onSelectDanger(alert)
+                            true
+                        }
+                    }
+                    view.overlays.add(dangerMarker)
+                }
+            }
+
             val userBmp = createCircularPinBitmap(
                 context = context,
                 fillColorInt = android.graphics.Color.parseColor("#2979FF"),
@@ -737,6 +819,50 @@ private fun OsmDogMapLayer(
             .fillMaxSize()
             .testTag("osm_map_view")
     )
+}
+
+private fun createDangerPinBitmap(
+    context: Context,
+    fillColorInt: Int,
+    sizeDp: Float = 28f
+): Bitmap {
+    val density = context.resources.displayMetrics.density
+    val px = (sizeDp * density).toInt().coerceAtLeast(24)
+    val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = px / 2f
+    val cy = px / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    // Halo d'alerte externe
+    paint.style = Paint.Style.FILL
+    paint.color = android.graphics.Color.argb(95, 211, 47, 47)
+    canvas.drawCircle(cx, cy, px * 0.48f, paint)
+
+    // Triangle d'avertissement
+    val path = android.graphics.Path().apply {
+        moveTo(cx, px * 0.14f)
+        lineTo(px * 0.86f, px * 0.82f)
+        lineTo(px * 0.14f, px * 0.82f)
+        close()
+    }
+    paint.color = fillColorInt
+    canvas.drawPath(path, paint)
+
+    paint.style = Paint.Style.STROKE
+    paint.color = android.graphics.Color.WHITE
+    paint.strokeWidth = (2.2f * density).coerceAtLeast(2f)
+    canvas.drawPath(path, paint)
+
+    // Point d'exclamation blanc centré
+    paint.style = Paint.Style.FILL
+    paint.color = android.graphics.Color.WHITE
+    paint.textAlign = Paint.Align.CENTER
+    paint.textSize = px * 0.42f
+    paint.isFakeBoldText = true
+    canvas.drawText("!", cx, px * 0.72f, paint)
+
+    return bitmap
 }
 
 private fun createCircularPinBitmap(

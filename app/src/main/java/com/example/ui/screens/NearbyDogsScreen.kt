@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.model.*
 import com.example.ui.components.AvatarOrPhotoImage
+import com.example.ui.components.PresenceStatusPill
 import com.example.ui.theme.*
 
 /**
@@ -119,25 +120,34 @@ fun NearbyDogsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .testTag("nearby_dogs_screen")
     ) {
-        // En-tête compact et repliable "Autour de Vous"
+        // Barre de filtres compacte sur 1 ligne (dépliable au clic pour afficher les profils immédiatement)
+        val ageSummary = when {
+            minDogAge == null && maxDogAge == null -> "Tous âges"
+            minDogAge == 0 -> "Chiots"
+            minDogAge == 1 -> "1-3 ans"
+            minDogAge == 4 -> "4-7 ans"
+            else -> "8+ ans"
+        }
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             tonalElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { isFiltersExpanded = !isFiltersExpanded },
+                        .heightIn(min = 48.dp)
+                        .clickable { isFiltersExpanded = !isFiltersExpanded }
+                        .testTag("nearby_compact_filter_bar"),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -145,54 +155,38 @@ fun NearbyDogsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = DogTealContainer,
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("📍", fontSize = 20.sp)
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Autour de Vous",
-                                fontSize = 18.sp,
-                                lineHeight = 22.sp,
-                                fontWeight = FontWeight.Black,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "$aroundMeLabel • ${if (hasLiveGps) "GPS 🟢" else "France"}",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text("📍", fontSize = 15.sp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${currentRadiusKm.toInt()} km · $ageSummary · ${effectiveProfiles.size} profil(s)${if (hasLiveGps) " 🟢" else ""}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     Spacer(modifier = Modifier.width(8.dp))
 
                     FilledTonalButton(
                         onClick = { isFiltersExpanded = !isFiltersExpanded },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 40.dp)
                             .testTag("nearby_collapse_toggle_button")
                     ) {
                         Text(
-                            text = if (isFiltersExpanded) "Replier" else "Déplier",
-                            fontSize = 11.sp,
+                            text = if (isFiltersExpanded) "Replier" else "Filtres",
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Icon(
                             imageVector = if (isFiltersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isFiltersExpanded) "Replier Autour de Vous" else "Déplier Autour de Vous",
-                            modifier = Modifier.size(18.dp)
+                            contentDescription = if (isFiltersExpanded) "Replier les filtres" else "Déplier les filtres",
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -524,29 +518,31 @@ fun NearbyDogsScreen(
             }
         }
 
-        // Compteur & Statut
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (isShowingOutsideRadiusBanner) {
-                    "${effectiveProfiles.size} profil(s) affichés (hors rayon ${currentRadiusKm.toInt()} km)"
+        // Indicateur de chargement / statut hors rayon uniquement quand nécessaire (pour afficher les profils immédiatement)
+        if (isLoading || isShowingOutsideRadiusBanner) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isShowingOutsideRadiusBanner) {
+                    Text(
+                        text = "${effectiveProfiles.size} profil(s) affichés (hors rayon ${currentRadiusKm.toInt()} km)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DogCoralDark
+                    )
                 } else {
-                    "${effectiveProfiles.size} profil(s) trouvé(s)"
-                },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = DogCoralDark
-            )
-            if (isLoading) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Recherche Firestore...", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.width(1.dp))
+                }
+                if (isLoading) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Recherche Firestore...", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -783,6 +779,12 @@ fun NearbyDogCard(
                             )
                         }
                     }
+
+                    PresenceStatusPill(
+                        lastActiveAtMillis = profile.human.lastActiveAtMillis,
+                        isOnline = profile.human.isOnline,
+                        onDarkImage = true
+                    )
                 }
 
                 // Bas de photo épuré : Prénom & Âge de la personne

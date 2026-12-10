@@ -137,7 +137,12 @@ service cloud.firestore {
           && isValidId(messageId)
           && (isAdmin() || incoming().senderId == request.auth.uid)
           && isBoundedString(incoming().text, 4000);
-        allow update, delete: if isAdmin();
+        allow update: if isAdmin() || (
+          isConversationParticipant(conversationId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['walkStatus', 'walkRespondedBy', 'walkRespondedAtMillis'])
+          && incoming().get('walkStatus', '') in ['PROPOSEE', 'CONFIRMEE', 'ANNULEE', 'TERMINEE']
+        );
+        allow delete: if isAdmin();
       }
     }
 
@@ -445,6 +450,17 @@ service cloud.firestore {
         && isBoundedString(incoming().get('note', ''), 1000);
       allow update: if isSignedIn() && (
         isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['confirmations'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /danger_alerts/{alertId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(alertId)
+        && isBoundedString(incoming().get('title', ''), 200)
+        && isBoundedString(incoming().get('description', ''), 2000);
+      allow update: if isSignedIn() && (
+        isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['confirmationsCount', 'isResolved', 'resolvedAtMillis', 'resolvedByUserId'])
       );
       allow delete: if isAdmin();
     }

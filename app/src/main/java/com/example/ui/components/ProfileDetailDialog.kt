@@ -228,6 +228,11 @@ fun ProfileDetailDialog(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
+                                PresenceStatusPill(
+                                    lastActiveAtMillis = profile.human.lastActiveAtMillis,
+                                    isOnline = profile.human.isOnline,
+                                    onDarkImage = true
+                                )
                             }
                         }
                     }

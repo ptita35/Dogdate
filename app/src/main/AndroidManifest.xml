@@ -136,6 +136,10 @@
             android:name=".notifications.PostWalkReviewReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".notifications.WalkReminderReceiver"
+            android:exported="false" />
+
         <!-- Widget Écran d'accueil Santé & Météo -->
         <receiver
             android:name=".widget.DogHealthWidgetProvider"

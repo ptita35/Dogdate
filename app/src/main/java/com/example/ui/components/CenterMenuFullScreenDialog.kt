@@ -470,7 +470,7 @@ fun CenterMenuFullScreenDialog(
         )
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.background,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("center_nav_dropdown_menu")
@@ -488,7 +488,7 @@ fun CenterMenuFullScreenDialog(
                             Brush.verticalGradient(
                                 listOf(
                                     DogCoralPrimary.copy(alpha = 0.14f),
-                                    MaterialTheme.colorScheme.background
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
                                 )
                             )
                         )

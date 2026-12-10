@@ -49,11 +49,32 @@ fun DuoWalkInviteDialog(
         )
     }
 
+    val isDarkSurface = MaterialTheme.colorScheme.surface.let {
+        (it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f) < 0.5f
+    }
+    val coralBg = if (isDarkSurface) DarkModeCoralContainer else DogCoralLight
+    val coralFg = if (isDarkSurface) DarkModeCoralText else DogCoralDark
+    val tealBg = if (isDarkSurface) DarkModeTealContainer else DogTealContainer
+    val tealFg = if (isDarkSurface) DarkModeTealText else DogTealDark
+
+    var rdvQuery by remember { mutableStateOf("") }
     var selectedLocation by remember { mutableStateOf(suggestedSpot.spotName) }
     var customLocation by remember { mutableStateOf("") }
     var selectedTimeSlot by remember { mutableStateOf("Samedi à 15h00") }
     var customDateTime by remember { mutableStateOf("") }
     var walkNotes by remember { mutableStateOf("Rencontre en terrain neutre avec laisse détendue et friandises !") }
+
+    val searchableSpots = remember(rdvQuery, targetProfile) {
+        val allNames = (
+            listOf(suggestedSpot.spotName) +
+                targetProfile.human.favoriteSpots +
+                DogDatingData.FRANCE_PARK_SPOTS.map { "${it.name} (${it.sector})" } +
+                DogDatingData.POPULAR_WALK_SPOTS
+            ).distinct()
+        val q = rdvQuery.trim()
+        if (q.isBlank()) allNames.take(10)
+        else allNames.filter { it.contains(q, ignoreCase = true) }.take(10)
+    }
 
     val presetTimes = listOf(
         "Ce soir à 18h30",
@@ -90,13 +111,13 @@ fun DuoWalkInviteDialog(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(DogTealContainer),
+                                .background(tealBg),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
                                 contentDescription = null,
-                                tint = DogTealSecondary,
+                                tint = tealFg,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -136,7 +157,7 @@ fun DuoWalkInviteDialog(
                 ) {
                     // Dog info reminder
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = DogCoralLight),
+                        colors = CardDefaults.cardColors(containerColor = coralBg),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Row(
@@ -152,12 +173,12 @@ fun DuoWalkInviteDialog(
                                     text = "${targetProfile.dog.name} (${targetProfile.dog.breed.displayName})",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
-                                    color = DogCoralDark
+                                    color = coralFg
                                 )
                                 Text(
                                     text = "Âge : ${targetProfile.dog.displayAge} • ${targetProfile.dog.energy.label}",
                                     fontSize = 12.sp,
-                                    color = DogCoralDark.copy(alpha = 0.85f)
+                                    color = coralFg.copy(alpha = 0.9f)
                                 )
                             }
                         }
@@ -166,15 +187,15 @@ fun DuoWalkInviteDialog(
                     // 1. Lieu de rendez-vous
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(18.dp))
+                            Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, tint = tealFg, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Lieu de rendez-vous", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Choisir le lieu de RDV ou de balade", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
 
                         // CARTE SUGGESTION MÉTÉO & DISTANCE
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = DogTealContainer),
+                            colors = CardDefaults.cardColors(containerColor = tealBg),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -193,7 +214,7 @@ fun DuoWalkInviteDialog(
                                         text = "💡 Suggéré selon météo & distance",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
-                                        color = DogTealDark
+                                        color = tealFg
                                     )
                                     Surface(
                                         color = DogTealSecondary,
@@ -224,21 +245,30 @@ fun DuoWalkInviteDialog(
                                     text = "📍 ${suggestedSpot.distanceInfo}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = DogTealDark
+                                    color = tealFg
                                 )
                             }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Spots recommendations
-                        Text("Autres spots populaires :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(
+                            value = rdvQuery,
+                            onValueChange = { rdvQuery = it },
+                            label = { Text("Rechercher un parc ou une ville en France") },
+                            placeholder = { Text("Ex: Thabor, Tête d'Or, Vincennes, Lyon...") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text("Parcs et lieux de RDV :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(6.dp))
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            items(targetProfile.human.favoriteSpots + DogDatingData.POPULAR_WALK_SPOTS.take(4)) { spot ->
+                            items(searchableSpots) { spot ->
                                 val isSelected = selectedLocation == spot && customLocation.isEmpty()
                                 FilterChip(
                                     selected = isSelected,
@@ -248,8 +278,8 @@ fun DuoWalkInviteDialog(
                                     },
                                     label = { Text(spot, fontSize = 11.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = DogTealContainer,
-                                        selectedLabelColor = DogTealDark
+                                        selectedContainerColor = tealBg,
+                                        selectedLabelColor = tealFg
                                     )
                                 )
                             }
@@ -259,9 +289,9 @@ fun DuoWalkInviteDialog(
                         OutlinedTextField(
                             value = customLocation,
                             onValueChange = { customLocation = it },
-                            label = { Text("Ou entrez un lieu personnalisé") },
-                            placeholder = { Text("Ex: Square des Batignolles") },
-                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Ou saisissez une adresse / point de RDV précis") },
+                            placeholder = { Text("Ex: Entrée Sud du Parc, devant la fontaine") },
+                            modifier = Modifier.fillMaxWidth().testTag("duo_walk_custom_location_input"),
                             singleLine = true
                         )
                     }
@@ -269,9 +299,9 @@ fun DuoWalkInviteDialog(
                     // 2. Date et Heure
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.Schedule, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(18.dp))
+                            Icon(imageVector = Icons.Default.Schedule, contentDescription = null, tint = tealFg, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Date et Heure souhaitées", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Date et Heure souhaitées", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
 
@@ -305,7 +335,7 @@ fun DuoWalkInviteDialog(
 
                     // 3. Message / Notes
                     Column {
-                        Text("Message d'invitation", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Message d'invitation", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.height(6.dp))
                         OutlinedTextField(
                             value = walkNotes,
@@ -316,21 +346,22 @@ fun DuoWalkInviteDialog(
                         )
                     }
 
-                    // Dog Safety Tip
+                    // Pending Validation Notice + Dog Safety Tip
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        color = if (isDarkSurface) DarkModeAmberContainer else DogAmberLight
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("💡", fontSize = 20.sp)
+                            Text("⏳", fontSize = 20.sp)
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Conseil balade : pour une première rencontre réussie, prévoyez une marche dynamique en parallèle avant de détacher les chiens.",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Validation requise : la balade restera « En attente » jusqu'à ce que ${targetProfile.human.name} l'accepte.",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDarkSurface) DarkModeAmberText else DogAmberDark
                             )
                         }
                     }
@@ -346,8 +377,8 @@ fun DuoWalkInviteDialog(
                 ) {
                     Button(
                         onClick = {
-                            val finalLocation = customLocation.ifBlank { selectedLocation }
-                            val finalDateTime = customDateTime.ifBlank { selectedTimeSlot }
+                            val finalLocation = customLocation.trim().ifBlank { selectedLocation }
+                            val finalDateTime = customDateTime.trim().ifBlank { selectedTimeSlot }
                             onConfirmWalk(finalLocation, finalDateTime, walkNotes)
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
@@ -358,7 +389,7 @@ fun DuoWalkInviteDialog(
                             .testTag("submit_duo_walk_invite")
                     ) {
                         Text(
-                            text = "Envoyer la proposition de balade 🌳🐾",
+                            text = "Envoyer la proposition (en attente) ⏳",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )

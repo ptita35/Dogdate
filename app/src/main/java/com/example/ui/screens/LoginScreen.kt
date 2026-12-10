@@ -17,6 +17,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import coil.compose.AsyncImage
+import com.example.ui.components.AppWallpaperStyle
+import com.example.ui.components.DogDateWallpaperBackground
 import com.example.utils.BackgroundEmailHelper
 import com.example.utils.ImageStorageHelper
 import androidx.compose.foundation.lazy.LazyRow
@@ -98,6 +100,7 @@ fun LoginScreen(
     onOpenDogReadinessQuiz: () -> Unit = {},
     isDarkMode: Boolean = false,
     onToggleDarkMode: () -> Unit = {},
+    wallpaperStyle: AppWallpaperStyle = AppWallpaperStyle.PARC_ENSOLEILLE,
     externalErrorMessage: String? = null,
     onDismissExternalError: () -> Unit = {},
     onCheckBanned: (suspend (email: String, phone: String) -> BannedAccountStatus?)? = null,
@@ -391,10 +394,15 @@ fun LoginScreen(
         }
     }
 
-    Column(
+    DogDateWallpaperBackground(
+        isDark = isDarkMode,
+        wallpaperStyle = wallpaperStyle,
         modifier = modifier
+    ) {
+    Column(
+        modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .verticalScroll(rememberScrollState())
             .testTag("login_screen")
     ) {
@@ -2891,6 +2899,7 @@ fun LoginScreen(
                 activeAvatarTarget = null
             }
         )
+    }
     }
 }
 

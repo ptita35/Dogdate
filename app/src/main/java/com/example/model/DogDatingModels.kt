@@ -308,7 +308,11 @@ data class HumanProfile(
     val surveillanceReportCount: Int = 0,
     val surveillanceAiAuditSummary: String = "",
     val surveillanceAiAuditRiskLevel: String = "",
-    val surveillanceAiAuditAtMillis: Long = 0L
+    val surveillanceAiAuditAtMillis: Long = 0L,
+    val lastActiveAtMillis: Long = 0L,
+    val isOnline: Boolean = false,
+    val dogAllergiesNote: String = "",
+    val leashReactivityNote: String = ""
 ) {
     val hasSocialLinks: Boolean
         get() = instagram.isNotBlank() || tiktok.isNotBlank() || facebook.isNotBlank() || petInstagram.isNotBlank()
@@ -474,7 +478,9 @@ data class WalkAppointment(
     val locationName: String,
     val dateTimeStr: String,
     val note: String = "",
-    val isConfirmed: Boolean = true
+    val isConfirmed: Boolean = false,
+    val status: WalkStatus = WalkStatus.PROPOSEE,
+    val proposerId: String = ""
 )
 
 data class HealthReminderItem(
@@ -521,7 +527,8 @@ data class DuoWalkInvitation(
     val location: String,
     val dateTime: String,
     val notes: String = "",
-    val status: WalkStatus = WalkStatus.CONFIRMEE,
+    val status: WalkStatus = WalkStatus.PROPOSEE,
+    val proposerId: String = "",
     val souvenirPhotoUri: String? = null, // Photo prise lors de la rencontre
     val reviewReport: WalkReviewReport? = null, // Compte-rendu (QCM + étoiles + IA)
     val weatherForecast: String = "☀️ Idéal pour toutous (20°C, doux)"
@@ -1331,3 +1338,151 @@ data class SponsorAd(
     val clicksCount: Long = 0L,
     val createdAtMillis: Long = System.currentTimeMillis()
 )
+
+object PresenceHelper {
+    private const val ONLINE_WINDOW_MILLIS = 3L * 60L * 1000L
+
+    fun isRecentlyOnline(
+        lastActiveAtMillis: Long,
+        isOnline: Boolean,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (lastActiveAtMillis <= 0L) return isOnline
+        val age = (nowMillis - lastActiveAtMillis).coerceAtLeast(0L)
+        return isOnline && age <= ONLINE_WINDOW_MILLIS
+    }
+
+    fun formatPresence(
+        lastActiveAtMillis: Long,
+        isOnline: Boolean,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String? {
+        if (isRecentlyOnline(lastActiveAtMillis, isOnline, nowMillis)) {
+            return "🟢 En ligne"
+        }
+        if (lastActiveAtMillis <= 0L) return null
+        val elapsedMillis = (nowMillis - lastActiveAtMillis).coerceAtLeast(0L)
+        val minutes = (elapsedMillis / 60_000L).toInt().coerceAtLeast(1)
+        return when {
+            minutes < 60 -> "🕒 Dernière connexion, il y a $minutes min"
+            minutes < 24 * 60 -> "🕒 Dernière connexion, il y a ${minutes / 60} h"
+            else -> "🕒 Dernière connexion, il y a ${minutes / (24 * 60)} j"
+        }
+    }
+}
+
+enum class PawHeatAlertLevel {
+    NONE,
+    WARNING,
+    DANGER
+}
+
+data class PawHeatCheckResult(
+    val level: PawHeatAlertLevel,
+    val headline: String,
+    val advice: String,
+    val groundTempC: Int,
+    val airTempC: Int
+)
+
+object PawHeatCheckHelper {
+    fun evaluate(weather: CanineWeatherInfo): PawHeatCheckResult {
+        return when {
+            weather.asphaltRisk == PawAsphaltRisk.DANGER ||
+                weather.groundEstimatedTempC >= 35 ||
+                weather.airTempC >= 28 -> {
+                PawHeatCheckResult(
+                    level = PawHeatAlertLevel.DANGER,
+                    headline = "🔴 Canicule & bitume brûlant (${weather.groundEstimatedTempC}°C au sol)",
+                    advice = "Test des 7 secondes obligatoire (dos de la main sur l'asphalte). Privilégiez l'herbe, les sous-bois et emportez ${weather.recommendedWaterMl} ml d'eau.",
+                    groundTempC = weather.groundEstimatedTempC,
+                    airTempC = weather.airTempC
+                )
+            }
+            weather.asphaltRisk == PawAsphaltRisk.CAUTION ||
+                weather.groundEstimatedTempC >= 27 ||
+                weather.airTempC >= 24 -> {
+                PawHeatCheckResult(
+                    level = PawHeatAlertLevel.WARNING,
+                    headline = "🟡 Sol chaud (${weather.groundEstimatedTempC}°C au sol · ${weather.airTempC}°C air)",
+                    advice = "Évitez le bitume en plein soleil pour protéger les coussinets. Préférez les zones ombragées et prévoyez ${weather.recommendedWaterMl} ml d'eau.",
+                    groundTempC = weather.groundEstimatedTempC,
+                    airTempC = weather.airTempC
+                )
+            }
+            else -> {
+                PawHeatCheckResult(
+                    level = PawHeatAlertLevel.NONE,
+                    headline = "🟢 Coussinets en sécurité (${weather.groundEstimatedTempC}°C au sol)",
+                    advice = "Température douce idéale pour marcher.",
+                    groundTempC = weather.groundEstimatedTempC,
+                    airTempC = weather.airTempC
+                )
+            }
+        }
+    }
+}
+
+object WalkTimeParser {
+    private val TIME_REGEX = Regex("""(\d{1,2})\s*[hH:]\s*(\d{0,2})""")
+
+    fun parseWalkStartMillis(
+        dateTimeText: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Long? {
+        val trimmed = dateTimeText.trim()
+        if (trimmed.isEmpty()) return null
+        val match = TIME_REGEX.find(trimmed) ?: return null
+        val hour = match.groupValues[1].toIntOrNull()?.coerceIn(0, 23) ?: return null
+        val minute = match.groupValues[2].toIntOrNull()?.coerceIn(0, 59) ?: 0
+
+        val cal = java.util.Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(java.util.Calendar.HOUR_OF_DAY, hour)
+            set(java.util.Calendar.MINUTE, minute)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val lower = trimmed.lowercase(java.util.Locale.FRENCH)
+        when {
+            lower.contains("après-demain") -> cal.add(java.util.Calendar.DAY_OF_YEAR, 2)
+            lower.contains("demain") -> cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            lower.contains("samedi") -> advanceToDayOfWeek(cal, java.util.Calendar.SATURDAY, nowMillis)
+            lower.contains("dimanche") -> advanceToDayOfWeek(cal, java.util.Calendar.SUNDAY, nowMillis)
+            lower.contains("lundi") -> advanceToDayOfWeek(cal, java.util.Calendar.MONDAY, nowMillis)
+            lower.contains("mardi") -> advanceToDayOfWeek(cal, java.util.Calendar.TUESDAY, nowMillis)
+            lower.contains("mercredi") -> advanceToDayOfWeek(cal, java.util.Calendar.WEDNESDAY, nowMillis)
+            lower.contains("jeudi") -> advanceToDayOfWeek(cal, java.util.Calendar.THURSDAY, nowMillis)
+            lower.contains("vendredi") -> advanceToDayOfWeek(cal, java.util.Calendar.FRIDAY, nowMillis)
+            else -> if (cal.timeInMillis <= nowMillis) cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+        return cal.timeInMillis
+    }
+
+    private fun advanceToDayOfWeek(
+        cal: java.util.Calendar,
+        targetDay: Int,
+        nowMillis: Long
+    ) {
+        var safety = 0
+        while ((cal.get(java.util.Calendar.DAY_OF_WEEK) != targetDay || cal.timeInMillis <= nowMillis) && safety < 8) {
+            cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            safety++
+        }
+    }
+
+    /**
+     * Calcule l'horodatage de déclenchement du rappel 1h avant la balade.
+     * Si l'heure - 1h est déjà passée mais que la balade est à venir (ou proche), planifie dans 10s.
+     */
+    fun computePreWalkReminderTriggerMillis(
+        dateTimeText: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Long {
+        val walkStart = parseWalkStartMillis(dateTimeText, nowMillis)
+            ?: return nowMillis + 15_000L
+        val oneHourBefore = walkStart - 3_600_000L
+        return if (oneHourBefore > nowMillis + 5_000L) oneHourBefore else nowMillis + 10_000L
+    }
+}
+

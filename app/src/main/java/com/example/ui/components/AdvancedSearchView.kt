@@ -137,7 +137,7 @@ fun AdvancedSearchView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .testTag("advanced_search_view")
     ) {
         // En-tête de la recherche avec champ textuel

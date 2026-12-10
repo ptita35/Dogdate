@@ -80,6 +80,8 @@ import com.example.ui.components.MenuLayoutPickerDialog
 import com.example.ui.components.MenuLayoutStyle
 import com.example.ui.components.SponsorAdInterstitialDialog
 import com.example.ui.components.SubscriptionPlansDialog
+import com.example.ui.components.DogDateWallpaperBackground
+import com.example.ui.components.GoogleWalkCheckInDialog
 import com.example.ui.screens.CommunityTab
 import com.example.ui.screens.DiscoveryScreen
 import com.example.ui.screens.DogMapAndCommunityScreen
@@ -91,6 +93,7 @@ import com.example.ui.screens.MyProfileScreen
 import com.example.ui.screens.NearbyDogsScreen
 import com.example.ui.screens.ProWorkspaceScreen
 import com.example.ui.screens.ReportDangerDialog
+import com.example.ui.screens.SimplifiedWalkAndCheckInScreen
 import com.example.ui.theme.DogCoralPrimary
 import com.example.ui.theme.DogTealSecondary
 import com.example.ui.theme.MyApplicationTheme
@@ -100,7 +103,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.res.stringResource
 import com.example.data.FirestoreDogDatingRepository
+import com.example.model.ChatMessageType
 import com.example.model.ProAppointmentStatus
+import com.example.model.WalkStatus
 import com.example.notifications.DogDatingNotificationHelper
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -166,6 +171,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
     var isCenterNavMenuOpen by remember { mutableStateOf(false) }
     var isFlashWalkModalOpen by remember { mutableStateOf(false) }
     var isMenuLayoutPickerOpen by remember { mutableStateOf(false) }
+    var preWalkCheckInSpot by remember { mutableStateOf<String?>(null) }
     val isSupervisor = uiState.userProfile.isAdmin && com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor()
 
     LaunchedEffect(uiState.userProfile.isProAccount, uiState.isLoggedIn) {
@@ -173,14 +179,6 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             currentTab = MainNavTab.PRO_AGENDA
         } else if (!uiState.userProfile.isProAccount && currentTab == MainNavTab.PRO_AGENDA) {
             currentTab = MainNavTab.DISCOVERY
-        }
-    }
-
-    LaunchedEffect(uiState.appExperienceMode) {
-        if (uiState.appExperienceMode == com.example.ui.components.AppExperienceMode.SIMPLIFIED &&
-            currentTab == MainNavTab.DUO_WALKS
-        ) {
-            currentTab = if (uiState.userProfile.isProAccount) MainNavTab.PRO_AGENDA else MainNavTab.DISCOVERY
         }
     }
 
@@ -273,8 +271,15 @@ fun DogDatingApp(activityIntent: Intent? = null) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshPlayBilling()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.refreshPlayBilling()
+                    viewModel.updateOwnPresence(true)
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    viewModel.updateOwnPresence(false)
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -334,6 +339,12 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             }
         } else if (targetTab == "DISCOVERY") {
             currentTab = if (uiState.userProfile.isProAccount) MainNavTab.PRO_AGENDA else MainNavTab.DISCOVERY
+        } else if (targetTab == "CHECKIN") {
+            val targetSpot = activityIntent.getStringExtra(DogDatingNotificationHelper.EXTRA_TARGET_SPOT)
+            preWalkCheckInSpot = targetSpot
+            currentTab = MainNavTab.DUO_WALKS
+            selectedCommunityTab = CommunityTab.MAP
+            viewModel.openCheckInDialog()
         }
     }
 
@@ -343,6 +354,26 @@ fun DogDatingApp(activityIntent: Intent? = null) {
     val remainingCount = (filteredList.size - uiState.currentIndex).coerceAtLeast(0)
 
     val unreadMatchCount = uiState.matches.count { it.hasUnread }
+    val effectiveUidForProposals = viewModel.getEffectiveUserId()
+    val pendingWalkProposalsCount = remember(uiState.matches, effectiveUidForProposals) {
+        uiState.matches.count { match ->
+            val sw = match.scheduledWalk
+            val hasPendingScheduledWalk = sw != null &&
+                sw.status == WalkStatus.PROPOSEE &&
+                sw.proposerId.isNotBlank() &&
+                sw.proposerId != effectiveUidForProposals
+            val hasPendingIncomingChatProposal = match.messages.any { msg ->
+                msg.sender != "ME" && (
+                    (msg.type == ChatMessageType.WALK_APPOINTMENT &&
+                        msg.walkAppointment != null &&
+                        msg.walkAppointment.status == WalkStatus.PROPOSEE &&
+                        !msg.walkAppointment.isConfirmed) ||
+                        (msg.walkInvite != null && msg.walkInvite.status == WalkStatus.PROPOSEE)
+                    )
+            }
+            hasPendingScheduledWalk || hasPendingIncomingChatProposal
+        }
+    }
     val isDark = uiState.isDarkMode ?: isSystemInDarkTheme()
 
     MyApplicationTheme(darkTheme = isDark) {
@@ -354,11 +385,16 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                 onOpenDogReadinessQuiz = { viewModel.openDogReadinessQuiz() },
                 isDarkMode = isDark,
                 onToggleDarkMode = { viewModel.toggleDarkMode() },
+                wallpaperStyle = uiState.wallpaperStyle,
                 externalErrorMessage = uiState.loginBanErrorMessage,
                 onDismissExternalError = { viewModel.clearLoginBanError() },
                 onCheckBanned = { email, phone -> viewModel.isIdentifierBanned(email, phone) }
             )
         } else {
+            DogDateWallpaperBackground(
+                isDark = isDark,
+                wallpaperStyle = uiState.wallpaperStyle
+            ) {
             val isProAccount = uiState.userProfile.isProAccount
             val hasLostDogAlert = uiState.lostDogAlerts.any { !it.isFound }
             val pendingProCount = if (isProAccount) {
@@ -383,6 +419,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                 uiState.profiles.count { it.human.isUnderSurveillance }
             Scaffold(
             modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
             topBar = {
                 if (uiState.activeChatMatch == null) {
                     DogDateLogoTopBar(
@@ -546,7 +583,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                                 uiState.dailySuperWoofsUsed
                             ).coerceAtLeast(0),
                         onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) },
-                        isDistanceFallbackActive = viewModel.filteredDiscoveryResult.usedDistanceFallback
+                        isDistanceFallbackActive = viewModel.filteredDiscoveryResult.usedDistanceFallback,
+                        pendingWalkProposalsCount = pendingWalkProposalsCount,
+                        unreadChatsCount = unreadMatchCount,
+                        onOpenChats = { currentTab = MainNavTab.CHATS }
                     )
                 }
 
@@ -583,6 +623,40 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                 }
 
                 MainNavTab.DUO_WALKS -> {
+                    if (uiState.appExperienceMode == com.example.ui.components.AppExperienceMode.SIMPLIFIED) {
+                        SimplifiedWalkAndCheckInScreen(
+                            userProfile = uiState.userProfile,
+                            currentUserId = viewModel.getEffectiveUserId(),
+                            activeParkCheckIn = uiState.activeParkCheckIn,
+                            liveParkCheckIns = uiState.liveParkCheckIns,
+                            matches = uiState.matches,
+                            collectiveWalks = uiState.collectiveWalks,
+                            dangerAlerts = uiState.dangerAlerts,
+                            userLatitude = uiState.userLatitude ?: uiState.userProfile.latitude,
+                            userLongitude = uiState.userLongitude ?: uiState.userProfile.longitude,
+                            canineWeather = uiState.canineWeather,
+                            pendingWalkProposalsCount = pendingWalkProposalsCount,
+                            unreadChatsCount = unreadMatchCount,
+                            onOpenChats = { currentTab = MainNavTab.CHATS },
+                            onStartParkCheckIn = { park, dur, note, lat, lon, isGoogle, distMeters ->
+                                viewModel.startParkCheckIn(park, dur, note, lat, lon, isGoogle, distMeters)
+                            },
+                            onStopParkCheckIn = { viewModel.stopParkCheckIn() },
+                            onProposeWalk = { profile -> viewModel.openWalkInviteModal(profile) },
+                            onRespondToWalkProposal = { matchId, walkId, accept ->
+                                viewModel.respondToWalkProposal(matchId, null, walkId, accept)
+                            },
+                            onOpenChat = { match ->
+                                currentTab = MainNavTab.CHATS
+                                viewModel.openChat(match)
+                            },
+                            onJoinCollectiveWalk = { viewModel.joinCollectiveWalk(it) },
+                            onLeaveCollectiveWalk = { viewModel.leaveCollectiveWalk(it) },
+                            onOpenReportDanger = { viewModel.openReportDanger() },
+                            onConfirmDanger = { viewModel.confirmDanger(it) },
+                            onResolveDanger = { viewModel.resolveDangerAlert(it) }
+                        )
+                    } else {
                     DogMapAndCommunityScreen(
                         userProfile = uiState.userProfile,
                         currentUserId = viewModel.getEffectiveUserId(),
@@ -600,6 +674,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                             viewModel.reportDanger(type, title, sector, details, desc)
                         },
                         onConfirmDanger = { viewModel.confirmDanger(it) },
+                        onResolveDanger = { viewModel.resolveDangerAlert(it) },
+                        onRespondToWalkProposal = { matchId, walkId, accept ->
+                            viewModel.respondToWalkProposal(matchId, null, walkId, accept)
+                        },
                         onReportLostDog = { name, breed, sector, time, desc, signs, phone, photo, alertType, radiusKm ->
                             viewModel.reportLostDog(name, breed, sector, time, desc, signs, phone, photo, alertType, radiusKm)
                         },
@@ -728,6 +806,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onSelectTab = { selectedCommunityTab = it },
                         onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) }
                     )
+                    }
                 }
 
                 MainNavTab.CHATS -> {
@@ -749,6 +828,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onSendPhotoMessage = { photoUri -> viewModel.sendPhotoMessage(photoUri) },
                         onSendVoiceMemo = { sec -> viewModel.sendVoiceMemo(sec) },
                         onSendWalkAppointment = { loc, dt, note -> viewModel.sendWalkAppointment(loc, dt, note) },
+                        onRespondToWalkProposal = { matchId, messageId, walkOrApptId, accept ->
+                            viewModel.respondToWalkProposal(matchId, messageId, walkOrApptId, accept)
+                        },
                         onShareLocation = { name, lat, lon -> viewModel.shareLiveLocation(name, lat, lon) },
                         trustedSafetyContact = uiState.userProfile.trustedSafetyContact,
                         safetyWalkSessions = uiState.safetyWalkSessions,
@@ -780,7 +862,8 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         dailyAiRemaining = (DogDatingViewModel.FREE_DAILY_AI_ICEBREAKER_LIMIT - uiState.dailyAiIcebreakersUsed).coerceAtLeast(0),
                         onOpenSubscription = { tab -> viewModel.openSubscriptionDialog(tab) },
                         onOpenProfileDetails = { profile -> viewModel.openProfileDetails(profile) },
-                        onLikeBack = { profile -> viewModel.onSwipeRight(profile) }
+                        onLikeBack = { profile -> viewModel.onSwipeRight(profile) },
+                        userProfile = uiState.userProfile
                     )
                 }
 
@@ -803,6 +886,8 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onOpenTutorial = { viewModel.openTutorial() },
                         isDarkMode = isDark,
                         onToggleDarkMode = { viewModel.toggleDarkMode() },
+                        wallpaperStyle = uiState.wallpaperStyle,
+                        onSelectWallpaperStyle = { viewModel.setWallpaperStyle(it) },
                         onOpenAiSupport = { viewModel.openAiSupport("PROFILE") },
                         selectedLogoId = uiState.selectedLogoId,
                         onOpenLogoSelection = { viewModel.openLogoSelection() },
@@ -1161,9 +1246,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
         )
     }
 
-    // Modal 17: Signalement de danger rapide depuis le Mode Laisse en main
+    // Modal 17: Signalement de danger rapide depuis le Mode Laisse en main ou Simplifié
     if (uiState.isReportDangerOpen) {
         ReportDangerDialog(
+            initialSector = uiState.userProfile.locality,
             onDismiss = { viewModel.closeReportDanger() },
             onReport = { type, title, sector, details, desc ->
                 viewModel.reportDanger(type, title, sector, details, desc)
@@ -1470,6 +1556,26 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             onOpenPremium = { viewModel.openSubscriptionDialog(0) },
             onBecomeSponsorClick = { adminMessagingState = 0 to "SPONSOR" }
         )
+    }
+
+    // Modal 31: Check-in Balade global (ex. depuis la notification 1h avant la balade)
+    if (uiState.isCheckInDialogOpen) {
+        GoogleWalkCheckInDialog(
+            userDogName = uiState.userProfile.activeWalkDog?.name ?: uiState.userProfile.dogName.ifBlank { "mon toutou" },
+            initialLatitude = uiState.userLatitude ?: uiState.userProfile.latitude.takeIf { it != 0.0 },
+            initialLongitude = uiState.userLongitude ?: uiState.userProfile.longitude.takeIf { it != 0.0 },
+            canineWeather = uiState.canineWeather,
+            preselectedSpotName = preWalkCheckInSpot,
+            onDismiss = {
+                viewModel.closeCheckInDialog()
+                preWalkCheckInSpot = null
+            },
+            onConfirmCheckIn = { park, duration, note, lat, lon, isGoogle, distMeters ->
+                viewModel.startParkCheckIn(park, duration, note, lat, lon, isGoogle, distMeters)
+                preWalkCheckInSpot = null
+            }
+        )
+    }
     }
     }
 }

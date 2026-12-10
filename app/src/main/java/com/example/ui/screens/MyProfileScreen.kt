@@ -68,6 +68,7 @@ import com.example.ui.components.LastWalkTimerCard
 import com.example.ui.components.ParkPassportDialog
 import com.example.ui.components.WalkTimeSlotsAndPromptsSection
 import com.example.ui.components.AppExperienceMode
+import com.example.ui.components.AppWallpaperStyle
 import com.example.utils.SocialMediaHelper
 import com.example.data.DogDatingData
 
@@ -98,6 +99,8 @@ fun MyProfileScreen(
     onOpenTutorial: () -> Unit = {},
     isDarkMode: Boolean = false,
     onToggleDarkMode: () -> Unit = {},
+    wallpaperStyle: AppWallpaperStyle = AppWallpaperStyle.PARC_ENSOLEILLE,
+    onSelectWallpaperStyle: (AppWallpaperStyle) -> Unit = {},
     onOpenAiSupport: () -> Unit = {},
     selectedLogoId: String = "crest_dating",
     onOpenLogoSelection: () -> Unit = {},
@@ -252,7 +255,7 @@ fun MyProfileScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .verticalScroll(scrollState)
             .padding(16.dp)
             .testTag("my_profile_screen"),
@@ -597,7 +600,7 @@ fun MyProfileScreen(
                                     color = if (simplifiedSelected) DogTealDark else MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Essentiel & lisible : rencontres, proximité, messages",
+                                    text = "Essentiel & lisible : rencontres, proximité, check-in & balade, messages",
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -856,6 +859,13 @@ fun MyProfileScreen(
                         }
                         Switch(checked = isDarkMode, onCheckedChange = { onToggleDarkMode() })
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    WallpaperPickerSection(
+                        selectedStyle = wallpaperStyle,
+                        onSelectStyle = onSelectWallpaperStyle
+                    )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
@@ -3613,6 +3623,13 @@ fun MyProfileScreen(
                         Text("Choisir", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                WallpaperPickerSection(
+                    selectedStyle = wallpaperStyle,
+                    onSelectStyle = onSelectWallpaperStyle
+                )
             }
         }
         } // Fin APPARENCE notifications
@@ -4756,6 +4773,111 @@ fun MyProfileScreen(
                 activeAvatarTarget = null
             }
         )
+    }
+}
+
+@Composable
+private fun WallpaperPickerSection(
+    selectedStyle: AppWallpaperStyle,
+    onSelectStyle: (AppWallpaperStyle) -> Unit
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("wallpaper_picker_section")
+    ) {
+        Column {
+            Text(
+                text = "🖼️ Ambiance & Fond d'écran",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.5.sp
+            )
+            Text(
+                text = "Choisissez parmi 4 ambiances pour l'arrière-plan de l'application",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(AppWallpaperStyle.entries) { style ->
+                val isSelected = selectedStyle == style
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) DogTealContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = BorderStroke(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) DogTealSecondary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    ),
+                    modifier = Modifier
+                        .width(126.dp)
+                        .clickable { onSelectStyle(style) }
+                        .testTag("wallpaper_option_${style.name.lowercase()}")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val resId = style.drawableResId
+                            if (resId != null) {
+                                Image(
+                                    painter = painterResource(id = resId),
+                                    contentDescription = style.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFFFFF8F2), Color(0xFFE7F3EF))
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("✨", fontSize = 24.sp)
+                                }
+                            }
+                            if (isSelected) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = DogTealSecondary,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(20.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("✓", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = "${style.emoji} ${style.title}",
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (isSelected) DogTealDark else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

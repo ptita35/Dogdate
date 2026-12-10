@@ -103,6 +103,8 @@ fun DogMapAndCommunityScreen(
     onSendChatMessage: (walkId: String, text: String) -> Unit,
     onReportDanger: (type: DangerType, title: String, sector: String, details: String, desc: String) -> Unit,
     onConfirmDanger: (String) -> Unit,
+    onResolveDanger: (String) -> Unit = {},
+    onRespondToWalkProposal: (matchId: String, walkId: String?, accept: Boolean) -> Unit = { _, _, _ -> },
     onReportLostDog: (dogName: String, breed: String, sector: String, timeDisplay: String, desc: String, signs: String, phone: String, photoUri: String?, alertType: LostOrFoundType, radiusKm: Double) -> Unit,
     onMarkLostDogFound: (String) -> Unit,
     onUpdateYellowRibbon: (YellowRibbonStatus) -> Unit,
@@ -237,11 +239,12 @@ fun DogMapAndCommunityScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("dog_map_community_screen"),
+        containerColor = Color.Transparent,
         topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
             ) {
                 // Header titre avec compteur de chiens perdus ou dangers urgents
                 Row(
@@ -339,7 +342,10 @@ fun DogMapAndCommunityScreen(
                         wazeReports = wazeReports,
                         onAddWazeMapReport = onAddWazeMapReport,
                         onConfirmWazeMapReport = onConfirmWazeMapReport,
-                        monthlyChallenges = monthlyChallenges
+                        monthlyChallenges = monthlyChallenges,
+                        dangerAlerts = dangerAlerts,
+                        onConfirmDanger = onConfirmDanger,
+                        onResolveDanger = onResolveDanger
                     )
                 }
 
@@ -359,10 +365,13 @@ fun DogMapAndCommunityScreen(
                 CommunityTab.DUO_WALKS -> {
                     DuoWalksScreen(
                         matches = matches,
+                        userProfile = userProfile,
                         onOpenChat = onOpenChat,
                         onProposeWalk = onProposeWalk,
                         onOpenWalkReview = onOpenWalkReview,
-                        onSaveWalkSouvenirPhoto = onSaveWalkSouvenirPhoto
+                        onSaveWalkSouvenirPhoto = onSaveWalkSouvenirPhoto,
+                        currentUserId = currentUserId,
+                        onRespondToWalkProposal = onRespondToWalkProposal
                     )
                 }
 
@@ -464,6 +473,7 @@ fun DogMapAndCommunityScreen(
                         dangerAlerts = dangerAlerts,
                         lostDogAlerts = lostDogAlerts,
                         onConfirmDanger = onConfirmDanger,
+                        onResolveDanger = onResolveDanger,
                         onOpenReportDanger = { isReportDangerOpen = true },
                         onOpenReportLostDog = { isReportLostDogOpen = true },
                         onMarkFound = onMarkLostDogFound,
@@ -522,6 +532,7 @@ fun DogMapAndCommunityScreen(
     // Modal 4: Signaler un danger
     if (isReportDangerOpen) {
         ReportDangerDialog(
+            initialSector = userProfile.locality,
             onDismiss = { isReportDangerOpen = false },
             onReport = onReportDanger
         )
@@ -707,7 +718,10 @@ private fun FranceParksMapContent(
     wazeReports: List<WazeMapReport> = emptyList(),
     onAddWazeMapReport: (WazeReportType, String, String, String) -> Unit = { _, _, _, _ -> },
     onConfirmWazeMapReport: (String) -> Unit = {},
-    monthlyChallenges: List<MonthlyChallenge> = emptyList()
+    monthlyChallenges: List<MonthlyChallenge> = emptyList(),
+    dangerAlerts: List<DangerAlert> = emptyList(),
+    onConfirmDanger: (String) -> Unit = {},
+    onResolveDanger: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     var mapTargetFilter by remember { mutableStateOf(MapTargetFilter.TOUT) }
@@ -717,6 +731,7 @@ private fun FranceParksMapContent(
     var selectedProfileForMap by remember { mutableStateOf<DatingProfile?>(null) }
     var selectedCheckInForMap by remember { mutableStateOf<DogWalkCheckIn?>(null) }
     var selectedCollectiveWalkForMap by remember { mutableStateOf<CollectiveWalk?>(null) }
+    var selectedDangerForMap by remember { mutableStateOf<DangerAlert?>(null) }
     var selectedRadiusKm by remember { mutableStateOf<Double?>(null) }
     var isCheckInModalOpen by remember { mutableStateOf(false) }
 
@@ -1004,21 +1019,33 @@ private fun FranceParksMapContent(
                     selectedCollectiveWalkForMap = null
                     selectedCheckInForMap = null
                     selectedProfileForMap = null
+                    selectedDangerForMap = null
                     onSelectSpot(spot)
                 },
                 onSelectProfile = { profile ->
                     selectedProfileForMap = profile
                     selectedCheckInForMap = null
                     selectedCollectiveWalkForMap = null
+                    selectedDangerForMap = null
                 },
                 onSelectCheckIn = { checkIn ->
                     selectedCheckInForMap = checkIn
                     selectedCollectiveWalkForMap = null
                     selectedProfileForMap = null
+                    selectedDangerForMap = null
                 },
                 onSelectCollectiveWalk = { walk ->
                     selectedCollectiveWalkForMap = walk
                     selectedCheckInForMap = null
+                    selectedProfileForMap = null
+                    selectedDangerForMap = null
+                },
+                dangerAlerts = dangerAlerts,
+                selectedDangerId = selectedDangerForMap?.id,
+                onSelectDanger = { alert ->
+                    selectedDangerForMap = alert
+                    selectedCheckInForMap = null
+                    selectedCollectiveWalkForMap = null
                     selectedProfileForMap = null
                 },
                 onRequestLocation = onRequestLocation,
@@ -1054,10 +1081,97 @@ private fun FranceParksMapContent(
                         Text("🔵 Votre position GPS", fontSize = 12.sp)
                         Text("🟠 Membre sociable", fontSize = 12.sp)
                         Text("🟡 Ruban Jaune (besoin d'espace)", fontSize = 12.sp)
+                        Text("⚠️ Danger signalé (périmètre)", fontSize = 12.sp)
                         Text("🟢 En balade maintenant", fontSize = 12.sp)
                         Text("🟣 Balade de meute", fontSize = 12.sp)
                         Text("🌳 Parc canin / ⭐ Favori", fontSize = 12.sp)
                         Text("〰️ Itinéraire balisé", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        // CARTE DE DÉTAIL DU DANGER SÉLECTIONNÉ SUR LA CARTE
+        selectedDangerForMap?.let { rawAlert ->
+            val alert = dangerAlerts.find { it.id == rawAlert.id } ?: rawAlert
+            if (!alert.isResolved) {
+                val dist = LocationHelper.calculateDistanceKm(userLatitude, userLongitude, alert.latitude, alert.longitude)
+                val distText = if (dist < 1.0) "${(dist * 1000).toInt()} m" else "$dist km"
+                val dangerColor = Color(alert.type.badgeColorHex)
+                item {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.5.dp, dangerColor),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("map_danger_detail_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "⚠️ ALERTE VIGILANCE • ${alert.type.emoji} ${alert.type.label}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = dangerColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = { selectedDangerForMap = null }, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.Default.Close, contentDescription = "Fermer", modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            Text(
+                                text = alert.title,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "📍 ${alert.sector} • ${alert.locationDetails} (à $distText)",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = alert.description,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Signalé par ${alert.authorName} • ${alert.timestampDisplay}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = { onConfirmDanger(alert.id) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f).testTag("map_confirm_danger_btn")
+                                ) {
+                                    Text("👍 Confirmer (${alert.confirmationsCount})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Button(
+                                    onClick = {
+                                        onResolveDanger(alert.id)
+                                        selectedDangerForMap = null
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f).testTag("map_resolve_danger_btn")
+                                ) {
+                                    Text("Résolu ✅", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2024,6 +2138,7 @@ private fun FranceParksMapContent(
             userDogName = userProfile.dogName.ifBlank { "mon toutou" },
             initialLatitude = userLatitude,
             initialLongitude = userLongitude,
+            canineWeather = canineWeather,
             onDismiss = { isCheckInModalOpen = false },
             onConfirmCheckIn = { park, duration, note, lat, lon, isGoogle, distMeters ->
                 onStartParkCheckIn(park, duration, note, lat, lon, isGoogle, distMeters)
@@ -2264,6 +2379,7 @@ private fun SafetyAlertsContent(
     dangerAlerts: List<DangerAlert>,
     lostDogAlerts: List<LostDogAlert>,
     onConfirmDanger: (String) -> Unit,
+    onResolveDanger: (String) -> Unit = {},
     onOpenReportDanger: () -> Unit,
     onOpenReportLostDog: () -> Unit,
     onMarkFound: (String) -> Unit,
@@ -2275,10 +2391,19 @@ private fun SafetyAlertsContent(
     onConfirmWazeMapReport: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val activeDangerAlerts = remember(dangerAlerts) { dangerAlerts.filter { !it.isResolved } }
+    val isDarkSurface = MaterialTheme.colorScheme.surface.let {
+        (it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f) < 0.5f
+    }
+    val tealFg = if (isDarkSurface) DarkModeTealText else DogTealDark
+    val alertCardBg = if (isDarkSurface) Color(0xFF3A1D20) else Color(0xFFFFEBEE)
+    val alertCardTitleColor = if (isDarkSurface) Color(0xFFFFB4AB) else Color(0xFFC62828)
+    val alertCardSubColor = if (isDarkSurface) Color(0xFFFFDAD6) else Color(0xFFB71C1C)
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color.Transparent)
             .testTag("safety_alerts_content"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -2335,7 +2460,7 @@ private fun SafetyAlertsContent(
         item {
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFFFEBEE),
+                color = alertCardBg,
                 border = BorderStroke(1.5.dp, Color(0xFFC62828)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -2354,12 +2479,12 @@ private fun SafetyAlertsContent(
                                 text = "Centre Anti-Poison Vétérinaire",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = Color(0xFFC62828)
+                                color = alertCardTitleColor
                             )
                             Text(
                                 text = "CAPAE-Ouest • 02 40 68 77 40 (Toute la France • 24/7)",
                                 fontSize = 10.sp,
-                                color = Color(0xFFB71C1C)
+                                color = alertCardSubColor
                             )
                         }
                     }
@@ -2388,11 +2513,11 @@ private fun SafetyAlertsContent(
                         OutlinedButton(
                             onClick = onOpenPoisonGuide,
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, Color(0xFFC62828)),
+                            border = BorderStroke(1.dp, alertCardTitleColor),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.heightIn(min = 40.dp).testTag("btn_map_poison_guide")
                         ) {
-                            Text("Guide 📖", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                            Text("Guide 📖", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = alertCardTitleColor)
                         }
                     }
                 }
@@ -2402,7 +2527,7 @@ private fun SafetyAlertsContent(
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                colors = CardDefaults.cardColors(containerColor = alertCardBg),
                 border = BorderStroke(1.5.dp, Color(0xFFD32F2F)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -2420,9 +2545,9 @@ private fun SafetyAlertsContent(
                                     text = "SOS Toutou France (Urgences)",
                                     fontWeight = FontWeight.Black,
                                     fontSize = 15.sp,
-                                    color = Color(0xFFC62828)
+                                    color = alertCardTitleColor
                                 )
-                                Text("Avis de recherche de chiens égarés", fontSize = 11.sp, color = Color(0xFFB71C1C))
+                                Text("Avis de recherche de chiens égarés", fontSize = 11.sp, color = alertCardSubColor)
                             }
                         }
                         Button(
@@ -2597,70 +2722,102 @@ private fun SafetyAlertsContent(
             }
         }
 
-        items(dangerAlerts) { alert ->
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, Color(alert.type.badgeColorHex).copy(alpha = 0.4f)),
-                modifier = Modifier.fillMaxWidth().testTag("danger_alert_item_${alert.id}")
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(alert.type.badgeColorHex).copy(alpha = 0.15f)
+        if (activeDangerAlerts.isEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "✅ Aucun danger actif signalé pour le moment.",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = tealFg,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+        } else {
+            items(activeDangerAlerts, key = { it.id }) { alert ->
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
+                    border = BorderStroke(1.dp, Color(alert.type.badgeColorHex).copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth().testTag("danger_alert_item_${alert.id}")
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(alert.type.badgeColorHex).copy(alpha = 0.16f)
                             ) {
-                                Text(alert.type.emoji, fontSize = 14.sp)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = alert.type.label,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(alert.type.badgeColorHex)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(alert.type.emoji, fontSize = 14.sp)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = alert.type.label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(alert.type.badgeColorHex)
+                                    )
+                                }
                             }
+
+                            Text(
+                                text = alert.timestampDisplay,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
+                        Text(text = alert.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            text = alert.timestampDisplay,
+                            text = "📍 ${alert.sector} • ${alert.locationDetails}",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontWeight = FontWeight.Medium,
+                            color = tealFg
                         )
-                    }
+                        Text(text = alert.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
 
-                    Text(text = alert.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = "📍 ${alert.sector} • ${alert.locationDetails}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = DogTealDark
-                    )
-                    Text(text = alert.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Signalé par ${alert.authorName}",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        FilledTonalButton(
-                            onClick = { onConfirmDanger(alert.id) },
-                            shape = RoundedCornerShape(10.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("👍 Vu / Confirmer (${alert.confirmationsCount})", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Signalé par ${alert.authorName}",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilledTonalButton(
+                                    onClick = { onConfirmDanger(alert.id) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 40.dp)
+                                ) {
+                                    Text("👍 Vu (${alert.confirmationsCount})", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = { onResolveDanger(alert.id) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 40.dp).testTag("resolve_danger_btn_${alert.id}")
+                                ) {
+                                    Text("Résolu ✅", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = tealFg)
+                                }
+                            }
                         }
                     }
                 }
@@ -3121,20 +3278,22 @@ fun CreateCollectiveWalkDialog(
 
 @Composable
 fun ReportDangerDialog(
+    initialSector: String = "",
     onDismiss: () -> Unit,
     onReport: (type: DangerType, title: String, sector: String, details: String, desc: String) -> Unit
 ) {
     var selectedType by remember { mutableStateOf(DangerType.CHENILLES_PROCESSIONNAIRES) }
     var title by remember { mutableStateOf("") }
-    var sector by remember { mutableStateOf("") }
+    var sector by remember(initialSector) { mutableStateOf(initialSector) }
     var locationDetails by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var validationError by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().testTag("report_danger_dialog")
         ) {
             Column(
                 modifier = Modifier
@@ -3142,7 +3301,7 @@ fun ReportDangerDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("⚠️ Signaler un Danger pour Toutous", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFFC62828))
+                Text("⚠️ Signaler un Danger pour Toutous", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFFD32F2F))
 
                 Text("Type de danger :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3157,11 +3316,14 @@ fun ReportDangerDialog(
 
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Titre du danger") },
+                    onValueChange = {
+                        title = it
+                        validationError = null
+                    },
+                    label = { Text("Titre du danger *") },
                     placeholder = { Text("Ex: Chenilles au pied des pins") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("report_danger_title_input")
                 )
 
                 OutlinedTextField(
@@ -3170,7 +3332,7 @@ fun ReportDangerDialog(
                     label = { Text("Ville / Quartier / Parc") },
                     placeholder = { Text("Ex: Lyon (Tête d'Or), Paris (Vincennes), Nantes...") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("report_danger_sector_input")
                 )
 
                 OutlinedTextField(
@@ -3190,16 +3352,29 @@ fun ReportDangerDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                if (validationError != null) {
+                    Text(
+                        text = validationError!!,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Annuler") }
                     Button(
                         onClick = {
-                            if (title.isNotBlank()) {
-                                onReport(selectedType, title, sector, locationDetails, description)
+                            val cleanTitle = title.trim()
+                            if (cleanTitle.isEmpty()) {
+                                validationError = "Veuillez indiquer un titre pour alerter la communauté."
+                            } else {
+                                onReport(selectedType, cleanTitle, sector.trim(), locationDetails.trim(), description.trim())
                                 onDismiss()
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                        modifier = Modifier.testTag("submit_report_danger_button")
                     ) {
                         Text("Alerter la communauté", fontWeight = FontWeight.Bold)
                     }

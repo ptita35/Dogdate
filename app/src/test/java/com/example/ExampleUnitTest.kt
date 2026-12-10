@@ -930,4 +930,132 @@ class ExampleUnitTest {
     assertTrue(bothSummary.contains("Dogdate - Rennes : dogdate@netc.fr"))
     assertTrue(bothSummary.contains("Dogdate - France : dogdate-france@netc.fr"))
   }
+
+  @Test
+  fun `walk proposals default to PROPOSEE awaiting validation instead of CONFIRMEE`() {
+    val invitation = com.example.model.DuoWalkInvitation(
+      id = "walk_test_1",
+      profileId = "profile_camille",
+      partnerName = "Camille",
+      dogName = "Milo",
+      dogBreed = "Golden Retriever",
+      location = "Parc du Thabor",
+      dateTime = "Samedi à 15h00"
+    )
+    assertEquals(com.example.model.WalkStatus.PROPOSEE, invitation.status)
+    assertEquals("", invitation.proposerId)
+
+    val appointment = com.example.model.WalkAppointment(
+      locationName = "Parc de la Tête d'Or",
+      dateTimeStr = "Demain à 11h00",
+      note = "On se retrouve à l'entrée Sud"
+    )
+    assertEquals(com.example.model.WalkStatus.PROPOSEE, appointment.status)
+    assertFalse(appointment.isConfirmed)
+    assertEquals("", appointment.proposerId)
+  }
+
+  @Test
+  fun `danger alerts start active and can be resolved while simplified mode highlights check-in`() {
+    val danger = com.example.model.DangerAlert(
+      type = com.example.model.DangerType.CHENILLES_PROCESSIONNAIRES,
+      title = "Nid au pied d'un pin",
+      sector = "Rennes (Gayeulles)",
+      locationDetails = "Allée Nord",
+      description = "Tenir en laisse",
+      authorName = "Lucas",
+      timestampDisplay = "14:20",
+      latitude = 48.13,
+      longitude = -1.64
+    )
+    assertFalse(danger.isResolved)
+    assertTrue(danger.latitude != 0.0)
+    val resolved = danger.copy(isResolved = true)
+    assertTrue(resolved.isResolved)
+
+    val simplifiedSubtitle = com.example.ui.components.AppExperienceMode.SIMPLIFIED.subtitle
+    assertTrue(simplifiedSubtitle.contains("Check-in", ignoreCase = true))
+    assertTrue(simplifiedSubtitle.contains("Balade", ignoreCase = true))
+  }
+
+  @Test
+  fun `presence helper formats online and relative last connection times cleanly`() {
+    val now = 1_800_000_000_000L
+    assertEquals("🟢 En ligne", com.example.model.PresenceHelper.formatPresence(now - 60_000L, true, now))
+    assertFalse(com.example.model.PresenceHelper.isRecentlyOnline(now - 10 * 60_000L, true, now))
+    assertEquals(
+      "🕒 Dernière connexion, il y a 10 min",
+      com.example.model.PresenceHelper.formatPresence(now - 10 * 60_000L, false, now)
+    )
+    assertEquals(
+      "🕒 Dernière connexion, il y a 3 h",
+      com.example.model.PresenceHelper.formatPresence(now - 3 * 60 * 60_000L, false, now)
+    )
+    assertEquals(
+      "🕒 Dernière connexion, il y a 2 j",
+      com.example.model.PresenceHelper.formatPresence(now - 2 * 24 * 60 * 60_000L, false, now)
+    )
+    assertNull(com.example.model.PresenceHelper.formatPresence(0L, false, now))
+  }
+
+  @Test
+  fun `paw heat check helper classifies safe warning and danger ground temperatures`() {
+    val safeWeather = com.example.model.CanineWeatherInfo(
+      airTempC = 17,
+      groundEstimatedTempC = 19,
+      asphaltRisk = com.example.model.PawAsphaltRisk.SAFE,
+      recommendedWaterMl = 400
+    )
+    assertEquals(com.example.model.PawHeatAlertLevel.NONE, com.example.model.PawHeatCheckHelper.evaluate(safeWeather).level)
+
+    val warmWeather = safeWeather.copy(
+      airTempC = 25,
+      groundEstimatedTempC = 29,
+      asphaltRisk = com.example.model.PawAsphaltRisk.CAUTION
+    )
+    val warmRes = com.example.model.PawHeatCheckHelper.evaluate(warmWeather)
+    assertEquals(com.example.model.PawHeatAlertLevel.WARNING, warmRes.level)
+    assertTrue(warmRes.headline.contains("Sol chaud"))
+
+    val hotWeather = safeWeather.copy(
+      airTempC = 32,
+      groundEstimatedTempC = 43,
+      asphaltRisk = com.example.model.PawAsphaltRisk.DANGER,
+      recommendedWaterMl = 800
+    )
+    val hotRes = com.example.model.PawHeatCheckHelper.evaluate(hotWeather)
+    assertEquals(com.example.model.PawHeatAlertLevel.DANGER, hotRes.level)
+    assertTrue(hotRes.advice.contains("7 secondes"))
+    assertTrue(hotRes.advice.contains("800 ml"))
+  }
+
+  @Test
+  fun `walk time parser schedules 1h pre-walk reminder before future walk and wallpaper styles resolve properly`() {
+    val nowCal = java.util.Calendar.getInstance().apply {
+      set(2026, java.util.Calendar.DECEMBER, 10, 9, 0, 0)
+      set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val nowMs = nowCal.timeInMillis
+    val parsedTomorrow = com.example.model.WalkTimeParser.parseWalkStartMillis("Demain à 15h30", nowMs)
+    assertNotNull(parsedTomorrow)
+    val expectedCal = java.util.Calendar.getInstance().apply {
+      timeInMillis = parsedTomorrow!!
+    }
+    assertEquals(11, expectedCal.get(java.util.Calendar.DAY_OF_MONTH))
+    assertEquals(15, expectedCal.get(java.util.Calendar.HOUR_OF_DAY))
+    assertEquals(30, expectedCal.get(java.util.Calendar.MINUTE))
+
+    val trigger = com.example.model.WalkTimeParser.computePreWalkReminderTriggerMillis("Demain à 15h30", nowMs)
+    assertEquals(parsedTomorrow!! - 3_600_000L, trigger)
+
+    val styles = com.example.ui.components.AppWallpaperStyle.entries
+    assertEquals(4, styles.size)
+    styles.forEach { style ->
+      assertEquals(style, com.example.ui.components.AppWallpaperStyle.fromStorageKey(style.name))
+    }
+    assertEquals(
+      com.example.ui.components.AppWallpaperStyle.PARC_ENSOLEILLE,
+      com.example.ui.components.AppWallpaperStyle.fromStorageKey("UNKNOWN")
+    )
+  }
 }

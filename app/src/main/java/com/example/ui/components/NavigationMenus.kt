@@ -101,7 +101,7 @@ enum class AppExperienceMode(
     SIMPLIFIED(
         title = "Mode Simplifié (Essentiel)",
         shortLabel = "Simplifié",
-        subtitle = "L'essentiel en grand format : Découverte, À proximité, Messages et Paramètres / Profil",
+        subtitle = "Interface simple & lisible : Découverte, Autour, Check-in & Balade, Messages et Profil",
         emoji = "🌿"
     );
 
@@ -170,7 +170,7 @@ fun DogDateLogoTopBar(
     val isSimplified = appExperienceMode == AppExperienceMode.SIMPLIFIED
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         tonalElevation = 2.dp,
         shadowElevation = 1.dp,
         modifier = modifier
@@ -433,6 +433,18 @@ fun DogDateLogoTopBar(
                                 onSelectMainTab(MainNavTab.NEARBY)
                             }
                         )
+
+                        if (isSimplified) {
+                            LogoDirectMenuItem(
+                                emoji = "🌳",
+                                title = "Check-in & Balade",
+                                isActive = currentTab == MainNavTab.DUO_WALKS,
+                                onClick = {
+                                    isLogoMenuOpen = false
+                                    onSelectMainTab(MainNavTab.DUO_WALKS)
+                                }
+                            )
+                        }
 
                         LogoDirectMenuItem(
                             emoji = "💬",
@@ -950,12 +962,75 @@ fun DogDateBottomNavigationBar(
     onSelectAdvancedSearch: (Boolean) -> Unit,
     centerDropdownContent: @Composable ColumnScope.() -> Unit = {}
 ) {
-    val effectiveStyle = if (appExperienceMode == AppExperienceMode.SIMPLIFIED) {
-        MenuLayoutStyle.ESSENTIEL_EPURE
-    } else {
-        menuLayoutStyle
+    if (appExperienceMode == AppExperienceMode.SIMPLIFIED) {
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            tonalElevation = 6.dp,
+            windowInsets = WindowInsets.navigationBars,
+            modifier = Modifier.testTag("main_bottom_nav_simplified")
+        ) {
+            EssentialPrimaryNavItem(
+                currentTab = currentTab,
+                isProAccount = isProAccount,
+                pendingProCount = pendingProCount,
+                onSelectMainTab = onSelectMainTab,
+                onSelectAdvancedSearch = onSelectAdvancedSearch
+            )
+            EssentialNearbyNavItem(currentTab = currentTab, onSelectMainTab = onSelectMainTab)
+            NavigationBarItem(
+                selected = currentTab == MainNavTab.DUO_WALKS,
+                onClick = { onSelectMainTab(MainNavTab.DUO_WALKS) },
+                icon = {
+                    BadgedBox(
+                        badge = {
+                            if (hasLostDogAlert) {
+                                Badge(containerColor = Color(0xFFD32F2F)) {
+                                    Text("!", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (currentTab == MainNavTab.DUO_WALKS) Icons.Filled.Park else Icons.Outlined.Park,
+                            contentDescription = "Check-in et Balade"
+                        )
+                    }
+                },
+                label = {
+                    Text(
+                        text = "Balade",
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = DogTealSecondary,
+                    selectedTextColor = DogTealSecondary,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+                ),
+                modifier = Modifier.testTag("nav_walks_tab")
+            )
+            EssentialChatsNavItem(
+                currentTab = currentTab,
+                isProAccount = isProAccount,
+                unreadMatchCount = unreadMatchCount,
+                onSelectMainTab = onSelectMainTab
+            )
+            EssentialProfileNavItem(
+                currentTab = currentTab,
+                isProAccount = isProAccount,
+                isSupervisor = isSupervisor,
+                onSelectMainTab = onSelectMainTab
+            )
+        }
+        return
     }
-    when (effectiveStyle) {
+
+    when (menuLayoutStyle) {
         MenuLayoutStyle.PILULE_FLOTTANTE -> {
             FloatingPillBottomBar(
                 currentTab = currentTab,
@@ -971,7 +1046,7 @@ fun DogDateBottomNavigationBar(
 
         MenuLayoutStyle.ESSENTIEL_EPURE -> {
             NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 6.dp,
                 windowInsets = WindowInsets.navigationBars,
                 modifier = Modifier.testTag("main_bottom_nav_essentiel")

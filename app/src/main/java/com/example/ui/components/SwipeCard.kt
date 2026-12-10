@@ -320,6 +320,12 @@ fun SwipeCard(
                 }
             }
 
+            PresenceStatusPill(
+                lastActiveAtMillis = profile.human.lastActiveAtMillis,
+                isOnline = profile.human.isOnline,
+                onDarkImage = true
+            )
+
             if (profile.human.isCertifiedMaster) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),

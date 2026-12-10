@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -55,7 +56,10 @@ import com.example.ui.components.AiMessageAssistantDialog
 import com.example.ui.components.FirstMeetupChecklistDialog
 import com.example.ui.components.SafetyWalkDialog
 import coil.compose.AsyncImage
+import com.example.ui.UserProfileData
 import com.example.ui.components.AvatarOrPhotoImage
+import com.example.ui.components.PresenceStatusPill
+import com.example.ui.components.WalkCompatibilityCard
 
 @Composable
 fun MatchesAndChatScreen(
@@ -74,6 +78,7 @@ fun MatchesAndChatScreen(
     onSendPhotoMessage: (String) -> Unit = {},
     onSendVoiceMemo: (Int) -> Unit = {},
     onSendWalkAppointment: (String, String, String) -> Unit = { _, _, _ -> },
+    onRespondToWalkProposal: (matchId: String, messageId: String?, walkOrApptId: String?, accept: Boolean) -> Unit = { _, _, _, _ -> },
     onShareLocation: (String, Double, Double) -> Unit = { _, _, _ -> },
     trustedSafetyContact: TrustedSafetyContact = TrustedSafetyContact(),
     safetyWalkSessions: List<SafetyWalkSession> = emptyList(),
@@ -92,17 +97,22 @@ fun MatchesAndChatScreen(
     onOpenSubscription: (Int) -> Unit = {},
     onOpenProfileDetails: (DatingProfile) -> Unit = {},
     onLikeBack: (DatingProfile) -> Unit = {},
+    userProfile: UserProfileData = UserProfileData(),
     modifier: Modifier = Modifier
 ) {
     if (activeChat != null) {
         // Individual Chat View
         ChatDetailView(
             match = activeChat,
+            userProfile = userProfile,
             onBack = onBackFromChat,
             onSendMessage = onSendMessage,
             onSendPhotoMessage = onSendPhotoMessage,
             onSendVoiceMemo = onSendVoiceMemo,
             onSendWalkAppointment = onSendWalkAppointment,
+            onRespondToWalkProposal = { msgId, walkOrApptId, accept ->
+                onRespondToWalkProposal(activeChat.id, msgId, walkOrApptId, accept)
+            },
             onShareLocation = onShareLocation,
             onProposeWalk = { onProposeWalk(activeChat.profile) },
             onGenerateAiMessage = onGenerateAiMessage,
@@ -195,10 +205,21 @@ private fun MatchesListView(
         matches.count { it.hasUnread }
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accentCoral = if (isDark) DarkModeCoralText else DogCoralDark
+    val accentTeal = if (isDark) DarkModeTealText else DogTealDark
+    val accentAmber = if (isDark) DarkModeAmberText else DogAmberDark
+    val pastelCoralBg = if (isDark) DarkModeCoralContainer else DogCoralLight
+    val onPastelCoralText = if (isDark) Color(0xFFFFE5E6) else OnPastelCoral
+    val pastelTealBg = if (isDark) DarkModeTealContainer else DogTealContainer
+    val onPastelTealText = if (isDark) Color(0xFFD7F5DB) else OnPastelTeal
+    val pastelAmberBg = if (isDark) DarkModeAmberContainer else DogAmberLight
+    val onPastelAmberText = if (isDark) Color(0xFFFFEAC9) else OnPastelAmber
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .testTag("matches_list_view")
     ) {
         // Top Header
@@ -247,7 +268,7 @@ private fun MatchesListView(
                 if (unreadCount > 0) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = DogCoralPrimary
+                        color = DogCoralDark
                     ) {
                         Text(
                             text = "$unreadCount non lu${if (unreadCount > 1) "s" else ""}",
@@ -264,7 +285,8 @@ private fun MatchesListView(
         AnimatedVisibility(visible = isLegendVisible) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -274,11 +296,11 @@ private fun MatchesListView(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Légende Messagerie", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = DogCoralDark)
-                    Text("• ⚡ Canal Officiel : annonces de l'équipe DogDate et suivi de vos tickets support", fontSize = 11.5.sp, lineHeight = 15.sp)
-                    Text("• 🐾 Affinités : personnes avec un intérêt mutuel pour discuter et vous rencontrer", fontSize = 11.5.sp, lineHeight = 15.sp)
-                    Text("• ⭐ Favoris secrets : profils mis de côté pour un envoi différé sans pression", fontSize = 11.5.sp, lineHeight = 15.sp)
-                    Text("• 🛡️ Balade Sécurité & 📋 Mémo : disponibles en haut de chaque conversation", fontSize = 11.5.sp, lineHeight = 15.sp)
+                    Text("Légende Messagerie", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = accentCoral)
+                    Text("• ⚡ Canal Officiel : annonces de l'équipe DogDate et suivi de vos tickets support", fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text("• 🐾 Affinités : personnes avec un intérêt mutuel pour discuter et vous rencontrer", fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text("• ⭐ Favoris secrets : profils mis de côté pour un envoi différé sans pression", fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text("• 🛡️ Balade Sécurité & 📋 Mémo : disponibles en haut de chaque conversation", fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -409,7 +431,7 @@ private fun MatchesListView(
                                     text = "CANAL OFFICIEL & ANNONCES 📢",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = DogAmberDark
+                                    color = accentAmber
                                 )
                                 Text(
                                     text = "Administration DogDate",
@@ -437,7 +459,7 @@ private fun MatchesListView(
                                     }
                                     .testTag("conversation_row_match_admin_official"),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (hasAdminUnread) DogCoralLight.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
+                                    containerColor = if (hasAdminUnread) pastelCoralBg.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
                                 ),
                                 shape = RoundedCornerShape(16.dp),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -452,7 +474,7 @@ private fun MatchesListView(
                                         modifier = Modifier
                                             .size(54.dp)
                                             .clip(CircleShape)
-                                            .background(DogAmberLight)
+                                            .background(pastelAmberBg)
                                             .border(2.dp, DogAmberTertiary, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -487,7 +509,7 @@ private fun MatchesListView(
                                         Text(
                                             text = lastAdminMsg?.text ?: "Annonces officielles, assistance et alertes canines partout en France.",
                                             fontSize = 13.sp,
-                                            color = if (hasAdminUnread) DogCoralPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (hasAdminUnread) accentCoral else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
                                             fontWeight = if (hasAdminUnread) FontWeight.SemiBold else FontWeight.Normal,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
@@ -502,13 +524,13 @@ private fun MatchesListView(
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = DogAmberLight
+                                                color = pastelAmberBg
                                             ) {
                                                 Text(
                                                     text = "Canal officiel • Toujours disponible",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = DogAmberDark,
+                                                    color = onPastelAmberText,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 )
                                             }
@@ -619,7 +641,7 @@ private fun MatchesListView(
                         items(filteredRegularMatches, key = { it.id }) { match ->
                             val lastMessage = match.messages.lastOrNull()
                             Surface(
-                                color = MaterialTheme.colorScheme.surface,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSelectMatch(match) }
@@ -695,36 +717,60 @@ private fun MatchesListView(
                                             )
                                         }
 
+                                        PresenceStatusPill(
+                                            lastActiveAtMillis = match.profile.human.lastActiveAtMillis,
+                                            isOnline = match.profile.human.isOnline,
+                                            modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                                        )
+
                                         Spacer(modifier = Modifier.height(2.dp))
 
                                         Text(
                                             text = lastMessage?.text ?: "Vous avez matché ! Dites bonjour 🐾",
                                             fontSize = 13.sp,
                                             lineHeight = 17.sp,
-                                            color = if (match.hasUnread) DogCoralPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontWeight = if (match.hasUnread) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (match.hasUnread) accentCoral else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                            fontWeight = if (match.hasUnread) FontWeight.Bold else FontWeight.Normal,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
 
                                         // Walk badge if planned
-                                        if (match.scheduledWalk != null) {
+                                        val walk = match.scheduledWalk
+                                        if (walk != null) {
+                                            val isPending = walk.status == WalkStatus.PROPOSEE
+                                            val isCancelled = walk.status == WalkStatus.ANNULEE
+                                            val badgeBg = when {
+                                                isCancelled -> if (isDark) DarkModeCoralContainer else DogCoralLight
+                                                isPending -> pastelAmberBg
+                                                else -> pastelTealBg
+                                            }
+                                            val badgeFg = when {
+                                                isCancelled -> onPastelCoralText
+                                                isPending -> onPastelAmberText
+                                                else -> onPastelTealText
+                                            }
+                                            val badgePrefix = when {
+                                                isCancelled -> "❌ Refusée :"
+                                                isPending -> "⏳ À valider :"
+                                                else -> "🌳 Confirmée :"
+                                            }
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = DogTealContainer
+                                                color = badgeBg
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text("🌳", fontSize = 11.sp)
-                                                    Spacer(modifier = Modifier.width(4.dp))
                                                     Text(
-                                                        text = "Balade ${match.scheduledWalk.dateTime}",
+                                                        text = "$badgePrefix ${walk.dateTime} • ${walk.location}",
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = DogTealDark
+                                                        color = badgeFg,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
                                             }
@@ -939,7 +985,7 @@ private fun MatchesListView(
                                     text = "NOUVEAUX MATCHS RAPIDES 🐾",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = DogCoralPrimary,
+                                    color = accentCoral,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
@@ -1065,13 +1111,13 @@ private fun MatchesListView(
                                                     )
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
-                                                    color = DogCoralLight
+                                                    color = pastelCoralBg
                                                 ) {
                                                     Text(
                                                         text = "${match.profile.compatibilityPercentage}% compatible",
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = DogCoralDark,
+                                                        color = onPastelCoralText,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
                                                 }
@@ -1112,7 +1158,8 @@ private fun MatchesListView(
                                                     text = "🌳 ${human.favoriteSpots.first()}",
                                                     fontSize = 11.sp,
                                                     lineHeight = 14.sp,
-                                                    color = DogTealDark,
+                                                    color = accentTeal,
+                                                    fontWeight = FontWeight.Medium,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -1222,11 +1269,13 @@ private fun MatchesListView(
 @Composable
 private fun ChatDetailView(
     match: MatchItem,
+    userProfile: UserProfileData = UserProfileData(),
     onBack: () -> Unit,
     onSendMessage: (String) -> Unit,
     onSendPhotoMessage: (String) -> Unit = {},
     onSendVoiceMemo: (Int) -> Unit = {},
     onSendWalkAppointment: (String, String, String) -> Unit = { _, _, _ -> },
+    onRespondToWalkProposal: (messageId: String?, walkOrApptId: String?, accept: Boolean) -> Unit = { _, _, _ -> },
     onShareLocation: (String, Double, Double) -> Unit = { _, _, _ -> },
     onProposeWalk: () -> Unit,
     onGenerateAiMessage: (DatingProfile, AiMessageTone, String?, (String) -> Unit) -> Unit = { _, _, _, _ -> },
@@ -1249,6 +1298,17 @@ private fun ChatDetailView(
     val isAdminChannel = remember(match.id, match.profile.id) {
         match.id == "match_admin_official" || match.profile.id == "admin_official_support"
     }
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accentCoral = if (isDark) DarkModeCoralText else DogCoralDark
+    val accentTeal = if (isDark) DarkModeTealText else DogTealDark
+    val accentAmber = if (isDark) DarkModeAmberText else DogAmberDark
+    val pastelCoralBg = if (isDark) DarkModeCoralContainer else DogCoralLight
+    val onPastelCoralText = if (isDark) Color(0xFFFFE5E6) else OnPastelCoral
+    val pastelTealBg = if (isDark) DarkModeTealContainer else DogTealContainer
+    val onPastelTealText = if (isDark) Color(0xFFD7F5DB) else OnPastelTeal
+    val pastelAmberBg = if (isDark) DarkModeAmberContainer else DogAmberLight
+    val onPastelAmberText = if (isDark) Color(0xFFFFEAC9) else OnPastelAmber
+
     var inputText by remember { mutableStateOf("") }
     var isAiAssistantOpen by remember { mutableStateOf(false) }
     var isSharePhoneDialogVisible by remember { mutableStateOf(false) }
@@ -1276,7 +1336,7 @@ private fun ChatDetailView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .testTag("chat_detail_view")
     ) {
         // Chat App Bar
@@ -1288,7 +1348,7 @@ private fun ChatDetailView(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(DogAmberLight)
+                                .background(pastelAmberBg)
                                 .border(1.5.dp, DogAmberTertiary, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1299,12 +1359,13 @@ private fun ChatDetailView(
                             Text(
                                 text = "Équipe DogDate ⚡",
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Administration & Support Officiel",
                                 fontSize = 11.sp,
-                                color = DogTealDark,
+                                color = accentTeal,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1335,13 +1396,25 @@ private fun ChatDetailView(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (match.profile.human.hasPet) {
-                                    "${match.profile.dog.breed.displayName} • à ${String.format("%.1f", match.profile.human.distanceKm)} km"
-                                } else {
-                                    "Passionné(e) d'animaux • à ${String.format("%.1f", match.profile.human.distanceKm)} km"
+                                text = buildString {
+                                    if (match.profile.human.hasPet) {
+                                        append("${match.profile.dog.breed.displayName} • à ${String.format("%.1f", match.profile.human.distanceKm)} km")
+                                    } else {
+                                        append("Passionné(e) d'animaux • à ${String.format("%.1f", match.profile.human.distanceKm)} km")
+                                    }
+                                    val presenceText = PresenceHelper.formatPresence(
+                                        match.profile.human.lastActiveAtMillis,
+                                        match.profile.human.isOnline
+                                    )
+                                    if (!presenceText.isNullOrBlank()) {
+                                        append(" • ")
+                                        append(presenceText)
+                                    }
                                 },
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1356,14 +1429,14 @@ private fun ChatDetailView(
                 if (isAdminChannel) {
                     FilledTonalButton(
                         onClick = { onOpenAdminSupportCenter(1, "GENERAL") },
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = DogAmberLight),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = pastelAmberBg),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier
                             .padding(end = 6.dp)
                             .testTag("chat_admin_tickets_button")
                     ) {
-                        Text("📋 Tickets", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogAmberDark)
+                        Text("📋 Tickets", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelAmberText)
                     }
                     Button(
                         onClick = { onOpenAdminSupportCenter(0, "GENERAL") },
@@ -1380,13 +1453,13 @@ private fun ChatDetailView(
                     // Button to schedule walk appointment in chat
                     FilledTonalIconButton(
                         onClick = { isScheduleAppointmentOpen = true },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = DogTealContainer),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = pastelTealBg),
                         modifier = Modifier.testTag("chat_schedule_rdv_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = "Fixer RDV",
-                            tint = DogTealDark,
+                            tint = onPastelTealText,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1396,13 +1469,13 @@ private fun ChatDetailView(
                     // AI Assistant Magic Wand Button
                     FilledTonalIconButton(
                         onClick = { isAiAssistantOpen = true },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = DogCoralLight),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = pastelCoralBg),
                         modifier = Modifier.testTag("chat_open_ai_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = "Rédiger avec l'IA",
-                            tint = DogCoralDark,
+                            tint = onPastelCoralText,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1412,13 +1485,15 @@ private fun ChatDetailView(
                     // Report & Surveillance button
                     FilledTonalIconButton(
                         onClick = onReportAndMonitorUser,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFFFFEBEE)),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (isDark) Color(0xFF541C1F) else Color(0xFFFFEBEE)
+                        ),
                         modifier = Modifier.testTag("chat_report_surveillance_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Flag,
                             contentDescription = "Signaler et mettre sous surveillance",
-                            tint = Color(0xFFC62828),
+                            tint = if (isDark) Color(0xFFFFCDD2) else Color(0xFFC62828),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1428,7 +1503,7 @@ private fun ChatDetailView(
                     // Button to propose walk directly from chat
                     Button(
                         onClick = onProposeWalk,
-                        colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                        colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary, contentColor = Color.White),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         modifier = Modifier.padding(end = 8.dp).testTag("chat_propose_walk_button")
@@ -1439,7 +1514,7 @@ private fun ChatDetailView(
                     }
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
         )
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1450,7 +1525,9 @@ private fun ChatDetailView(
             val deadlineMillis = ongoingSafetySession.expectedReturnMillis ?: 0L
             val isOverdue = deadlineMillis > 0L && System.currentTimeMillis() > deadlineMillis
             Surface(
-                color = if (isOverdue || ongoingSafetySession.deadManAlertTriggered) Color(0xFFFFEBEE) else Color(0xFFE8F5E9),
+                color = if (isOverdue || ongoingSafetySession.deadManAlertTriggered) {
+                    if (isDark) Color(0xFF5E1B1E) else Color(0xFFFFEBEE)
+                } else pastelTealBg,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { isSafetyWalkDialogOpen = true }
@@ -1462,6 +1539,9 @@ private fun ChatDetailView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val bannerTextColor = if (isOverdue || ongoingSafetySession.deadManAlertTriggered) {
+                        if (isDark) Color(0xFFFFCDD2) else Color(0xFFB71C1C)
+                    } else onPastelTealText
                     Text(
                         text = if (isOverdue || ongoingSafetySession.deadManAlertTriggered) {
                             "⏰ Retour prévu dépassé (${ongoingSafetySession.expectedReturnDisplay}) ! Confirmez ou alertez"
@@ -1470,14 +1550,14 @@ private fun ChatDetailView(
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isOverdue || ongoingSafetySession.deadManAlertTriggered) Color(0xFFB71C1C) else Color(0xFF1B5E20),
+                        color = bannerTextColor,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
                         onClick = { onConfirmReturnedSafely(ongoingSafetySession.id) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                     ) {
-                        Text("Bien rentré(e) ✅", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20))
+                        Text("Bien rentré(e) ✅", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelTealText)
                     }
                 }
             }
@@ -1501,7 +1581,8 @@ private fun ChatDetailView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = DogAmberLight.copy(alpha = 0.72f)),
+                        colors = CardDefaults.cardColors(containerColor = pastelAmberBg.copy(alpha = 0.94f)),
+                        border = BorderStroke(1.dp, DogAmberTertiary.copy(alpha = 0.45f)),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(
@@ -1512,13 +1593,13 @@ private fun ChatDetailView(
                             Text(
                                 text = "⚡ Canal Direct Administration DogDate",
                                 fontWeight = FontWeight.Black,
-                                color = DogAmberDark,
+                                color = onPastelAmberText,
                                 fontSize = 14.sp
                             )
                             Text(
                                 text = "Écrivez directement ci-dessous ou ouvrez un ticket structuré (catégorie, urgence, pièce jointe) vers notre support officiel (Dogdate - Rennes : dogdate@netc.fr · Dogdate - France : dogdate-france@netc.fr).",
                                 fontSize = 11.5.sp,
-                                color = DogAmberDark.copy(alpha = 0.9f),
+                                color = onPastelAmberText.copy(alpha = 0.92f),
                                 textAlign = TextAlign.Center
                             )
                             Row(
@@ -1530,7 +1611,7 @@ private fun ChatDetailView(
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.weight(1f).heightIn(min = 40.dp)
                                 ) {
-                                    Text("📋 Suivi tickets", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("📋 Suivi tickets", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelAmberText)
                                 }
                                 Button(
                                     onClick = { onOpenAdminSupportCenter(0, "GENERAL") },
@@ -1548,19 +1629,20 @@ private fun ChatDetailView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = DogCoralLight.copy(alpha = 0.7f)),
+                        colors = CardDefaults.cardColors(containerColor = pastelCoralBg.copy(alpha = 0.94f)),
+                        border = BorderStroke(1.dp, DogCoralPrimary.copy(alpha = 0.4f)),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("🐾 Duo canin confirmé !", fontWeight = FontWeight.Bold, color = DogCoralDark, fontSize = 14.sp)
+                            Text("🐾 Duo canin confirmé !", fontWeight = FontWeight.Bold, color = onPastelCoralText, fontSize = 14.sp)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Vous et ${match.profile.human.name} avez eu un coup de cœur mutuel. Échangez des photos de vos toutous, un vocal ou fixez un rendez-vous !",
+                                text = "Vous et ${match.profile.human.name} avez eu un coup de cœur mutuel. Échangez des photos de vos toutous, un vocal ou proposez un lieu de rendez-vous !",
                                 fontSize = 12.sp,
-                                color = DogCoralDark.copy(alpha = 0.9f),
+                                color = onPastelCoralText.copy(alpha = 0.92f),
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -1572,7 +1654,12 @@ private fun ChatDetailView(
                 MessageBubble(
                     message = message,
                     partnerName = if (isAdminChannel) "Administration DogDate ⚡" else match.profile.human.name,
-                    dogName = if (isAdminChannel) "" else match.profile.dog.name
+                    dogName = if (isAdminChannel) "" else match.profile.dog.name,
+                    userProfile = userProfile,
+                    partnerProfile = if (isAdminChannel) null else match.profile,
+                    onRespondToWalk = { msgId, walkOrApptId, accept ->
+                        onRespondToWalkProposal(msgId, walkOrApptId, accept)
+                    }
                 )
             }
         }
@@ -1581,7 +1668,7 @@ private fun ChatDetailView(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1590,32 +1677,32 @@ private fun ChatDetailView(
                 item {
                     AssistChip(
                         onClick = { onOpenAdminSupportCenter(0, "GENERAL") },
-                        label = { Text("✉️ Ticket structuré", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                        label = { Text("✉️ Ticket structuré", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelTealText) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = pastelTealBg),
                         modifier = Modifier.testTag("admin_chip_compose_ticket")
                     )
                 }
                 item {
                     AssistChip(
                         onClick = { onOpenAdminSupportCenter(1, "GENERAL") },
-                        label = { Text("📋 Suivi réponses", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogAmberDark) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = DogAmberLight),
+                        label = { Text("📋 Suivi réponses", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelAmberText) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = pastelAmberBg),
                         modifier = Modifier.testTag("admin_chip_track_tickets")
                     )
                 }
                 item {
                     AssistChip(
                         onClick = { onOpenAdminSupportCenter(0, "BUG") },
-                        label = { Text("🐛 Signaler un bug", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralDark) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = DogCoralLight),
+                        label = { Text("🐛 Signaler un bug", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelCoralText) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = pastelCoralBg),
                         modifier = Modifier.testTag("admin_chip_bug")
                     )
                 }
                 item {
                     AssistChip(
                         onClick = { onOpenAdminSupportCenter(0, "COMPTE_PRO") },
-                        label = { Text("💼 Compte Pro / Certif", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                        label = { Text("💼 Compte Pro / Certif", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelTealText) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = pastelTealBg),
                         modifier = Modifier.testTag("admin_chip_pro")
                     )
                 }
@@ -1625,17 +1712,17 @@ private fun ChatDetailView(
                 AssistChip(
                     onClick = { isScheduleAppointmentOpen = true },
                     label = {
-                        Text("📅 Fixer un RDV", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                        Text("📅 Fixer un RDV", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelTealText)
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = null,
-                            tint = DogTealSecondary,
+                            tint = onPastelTealText,
                             modifier = Modifier.size(15.dp)
                         )
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelTealBg),
                     modifier = Modifier.testTag("quick_schedule_rdv_chip")
                 )
             }
@@ -1645,17 +1732,17 @@ private fun ChatDetailView(
                 AssistChip(
                     onClick = { isShareLocationOpen = true },
                     label = {
-                        Text("📍 Point de RDV", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                        Text("📍 Lieu de RDV", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelTealText)
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Place,
                             contentDescription = null,
-                            tint = DogTealSecondary,
+                            tint = onPastelTealText,
                             modifier = Modifier.size(15.dp)
                         )
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelTealBg),
                     modifier = Modifier.testTag("quick_share_location_chip")
                 )
             }
@@ -1665,9 +1752,9 @@ private fun ChatDetailView(
                 AssistChip(
                     onClick = { isSafetyWalkDialogOpen = true },
                     label = {
-                        Text("🛡️ Balade en sécurité", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20))
+                        Text("🛡️ Balade en sécurité", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelTealText)
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFE8F5E9)),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelTealBg),
                     modifier = Modifier.testTag("quick_safety_walk_chip")
                 )
             }
@@ -1677,9 +1764,9 @@ private fun ChatDetailView(
                 AssistChip(
                     onClick = { isMeetupChecklistOpen = true },
                     label = {
-                        Text("📋 Guide 1ère rencontre", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogAmberDark)
+                        Text("📋 Guide 1ère rencontre", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelAmberText)
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogAmberLight),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelAmberBg),
                     modifier = Modifier.testTag("quick_first_meetup_guide_chip")
                 )
             }
@@ -1689,9 +1776,9 @@ private fun ChatDetailView(
                 AssistChip(
                     onClick = { isWouldYouRatherOpen = true },
                     label = {
-                        Text("🎲 Tu préfères…", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralDark)
+                        Text("🎲 Tu préfères…", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelCoralText)
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogCoralLight),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelCoralBg),
                     modifier = Modifier.testTag("quick_would_you_rather_chip")
                 )
             }
@@ -1705,18 +1792,18 @@ private fun ChatDetailView(
                             text = if (isPremium) "✨ Rédiger avec l'IA" else "✨ Rédiger avec l'IA ($dailyAiRemaining rest.)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = DogCoralDark
+                            color = onPastelCoralText
                         )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = DogCoralPrimary,
+                            tint = onPastelCoralText,
                             modifier = Modifier.size(15.dp)
                         )
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogCoralLight.copy(alpha = 0.85f)),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelCoralBg),
                     modifier = Modifier.testTag("quick_ai_chip")
                 )
             }
@@ -1726,17 +1813,17 @@ private fun ChatDetailView(
                 AssistChip(
                     onClick = { isSharePhoneDialogVisible = true },
                     label = {
-                        Text("📱 Envoyer mon numéro", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                        Text("📱 Envoyer mon numéro", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelTealText)
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Phone,
                             contentDescription = null,
-                            tint = DogTealSecondary,
+                            tint = onPastelTealText,
                             modifier = Modifier.size(15.dp)
                         )
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelTealBg),
                     modifier = Modifier.testTag("quick_share_phone_chip")
                 )
             }
@@ -1748,9 +1835,9 @@ private fun ChatDetailView(
                         inputText = "🌙 Coucou ! Pour la garde de soirée, tu pars vers quelle heure et tu penses rentrer vers quelle heure ?"
                     },
                     label = {
-                        Text("🌙 Horaires soirée", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogAmberDark)
+                        Text("🌙 Horaires soirée", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelAmberText)
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogAmberLight.copy(alpha = 0.7f)),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelAmberBg),
                     modifier = Modifier.testTag("quick_sitting_hours_chip")
                 )
             }
@@ -1760,9 +1847,9 @@ private fun ChatDetailView(
                         inputText = "🥣 Peux-tu me donner les consignes de repas, la dernière sortie pipi (ex : 22h) et ses habitudes du soir ?"
                     },
                     label = {
-                        Text("🥣 Consignes repas & 22h", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogTealDark)
+                        Text("🥣 Consignes repas & 22h", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelTealText)
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogTealContainer.copy(alpha = 0.7f)),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelTealBg),
                     modifier = Modifier.testTag("quick_sitting_instructions_chip")
                 )
             }
@@ -1772,9 +1859,9 @@ private fun ChatDetailView(
                         inputText = "📸 Tout se passe très bien par ici ! Je t'envoie des nouvelles et une photo tout à l'heure 🐾"
                     },
                     label = {
-                        Text("📸 Nouvelles / photo ?", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DogCoralDark)
+                        Text("📸 Nouvelles / photo ?", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onPastelCoralText)
                     },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = DogCoralLight.copy(alpha = 0.7f)),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = pastelCoralBg),
                     modifier = Modifier.testTag("quick_sitting_photo_chip")
                 )
             }
@@ -1967,17 +2054,17 @@ private fun ChatDetailView(
         )
     }
 
-    // Modal Fixer un Rendez-vous de Balade
+    // Modal Fixer un Rendez-vous de Balade (avec choix libre ou parc recommandé)
     if (isScheduleAppointmentOpen) {
         val partnerCity = match.profile.human.city.trim()
         val cityParks = com.example.data.DogDatingData.FRANCE_PARK_SPOTS
             .filter { spot ->
-                partnerCity.isNotBlank() && (
-                    partnerCity.contains(spot.sector, ignoreCase = true) ||
-                        spot.sector.contains(partnerCity, ignoreCase = true)
-                    )
+                itMatchesCity(spot, partnerCity)
             }
             .map { it.name }
+        val allOtherParks = com.example.data.DogDatingData.FRANCE_PARK_SPOTS
+            .filter { it.type != SpotType.VETERINAIRE_URGENCE }
+            .map { "${it.name} (${it.sector})" }
         val suggestedSpots = (
             match.profile.human.favoriteSpots.filter { it.isNotBlank() } +
                 cityParks +
@@ -2001,68 +2088,139 @@ private fun ChatDetailView(
             "Dimanche à 15h00"
         )
         var selectedSpot by remember { mutableStateOf(suggestedSpots.first()) }
+        var customSpotInput by remember { mutableStateOf("") }
         var selectedTime by remember { mutableStateOf(timeOptions.first()) }
+        var customTimeInput by remember { mutableStateOf("") }
         var customNote by remember { mutableStateOf("On apporte la balle et les friandises !") }
 
         AlertDialog(
             onDismissRequest = { isScheduleAppointmentOpen = false },
             icon = {
-                Icon(Icons.Default.CalendarToday, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(36.dp))
+                Icon(Icons.Default.CalendarToday, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(34.dp))
             },
             title = {
-                Text("Fixer un rendez-vous de balade", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Proposer un RDV de balade", fontWeight = FontWeight.Bold, fontSize = 17.sp)
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Lieu de la balade :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    suggestedSpots.take(4).forEach { spot ->
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        Text(
+                            text = "Votre binôme devra accepter la proposition pour la confirmer.",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    item {
+                        Text("Lieu de RDV ou de balade :", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = customSpotInput,
+                            onValueChange = { customSpotInput = it },
+                            label = { Text("Saisir un lieu précis (rue, parc, forêt…)") },
+                            placeholder = { Text("Ex: Parc du Thabor, entrée rue de Paris") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("rdv_custom_location_input")
+                        )
+                    }
+                    item {
+                        Text("Ou choisir un spot suggéré :", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(suggestedSpots.take(5)) { spot ->
+                        val isChosen = customSpotInput.isBlank() && selectedSpot == spot
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedSpot = spot }
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    selectedSpot = spot
+                                    customSpotInput = ""
+                                }
                                 .padding(vertical = 2.dp)
                         ) {
-                            RadioButton(selected = selectedSpot == spot, onClick = { selectedSpot = spot })
-                            Text(spot, fontSize = 13.sp)
+                            RadioButton(
+                                selected = isChosen,
+                                onClick = {
+                                    selectedSpot = spot
+                                    customSpotInput = ""
+                                }
+                            )
+                            Text(spot, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Date & Heure :", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    timeOptions.take(3).forEach { time ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedTime = time }
-                                .padding(vertical = 2.dp)
-                        ) {
-                            RadioButton(selected = selectedTime == time, onClick = { selectedTime = time })
-                            Text(time, fontSize = 13.sp)
+                    if (allOtherParks.isNotEmpty()) {
+                        item {
+                            Text("Parcs en France :", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(allOtherParks.take(8)) { parkLabel ->
+                                    FilterChip(
+                                        selected = customSpotInput == parkLabel,
+                                        onClick = { customSpotInput = parkLabel },
+                                        label = { Text(parkLabel, fontSize = 11.sp) }
+                                    )
+                                }
+                            }
                         }
                     }
-
-                    OutlinedTextField(
-                        value = customNote,
-                        onValueChange = { customNote = it },
-                        label = { Text("Petite note") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("Date & Heure souhaitées :", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(timeOptions) { time ->
+                                FilterChip(
+                                    selected = customTimeInput.isBlank() && selectedTime == time,
+                                    onClick = {
+                                        selectedTime = time
+                                        customTimeInput = ""
+                                    },
+                                    label = { Text(time, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = customTimeInput,
+                            onValueChange = { customTimeInput = it },
+                            label = { Text("Ou préciser un autre jour / horaire") },
+                            placeholder = { Text("Ex: Jeudi à 18h15") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    item {
+                        OutlinedTextField(
+                            value = customNote,
+                            onValueChange = { customNote = it },
+                            label = { Text("Petite note pour la rencontre") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onSendWalkAppointment(selectedSpot, selectedTime, customNote)
+                        val finalSpot = customSpotInput.trim().ifBlank { selectedSpot }
+                        val finalTime = customTimeInput.trim().ifBlank { selectedTime }
+                        onSendWalkAppointment(finalSpot, finalTime, customNote)
                         isScheduleAppointmentOpen = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("confirm_rdv_proposal_button")
                 ) {
-                    Text("Confirmer le RDV 🐾", fontWeight = FontWeight.Bold)
+                    Text("Proposer le RDV ⏳", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -2073,7 +2231,7 @@ private fun ChatDetailView(
         )
     }
 
-    // Modal Partager un Point de Rendez-vous GPS
+    // Modal Partager un Point de Rendez-vous GPS ou un lieu choisi
     if (isShareLocationOpen) {
         val partnerCity = match.profile.human.city.trim()
         val partnerLat = match.profile.human.latitude
@@ -2085,7 +2243,7 @@ private fun ChatDetailView(
                         it.sector.contains(partnerCity, ignoreCase = true)
                     )
             }
-            .take(4)
+            .take(5)
             .map { Triple(it.name, it.latitude, it.longitude) }
         val spots = if (matchingCitySpots.isNotEmpty()) {
             matchingCitySpots
@@ -2103,20 +2261,61 @@ private fun ChatDetailView(
             )
             baseSpots + com.example.data.DogDatingData.FRANCE_PARK_SPOTS
                 .filter { it.type != com.example.model.SpotType.VETERINAIRE_URGENCE }
-                .take(3)
-                .map { Triple(it.name, it.latitude, it.longitude) }
+                .take(4)
+                .map { Triple("${it.name} (${it.sector})", it.latitude, it.longitude) }
         }
+        var customPlaceName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { isShareLocationOpen = false },
             icon = { Icon(Icons.Default.Place, contentDescription = null, tint = DogTealSecondary, modifier = Modifier.size(36.dp)) },
-            title = { Text("Partager un point de rendez-vous", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = { Text("Choisir un lieu de RDV", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Choisissez le point GPS à envoyer pour que votre binôme ouvre son itinéraire en direct :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    spots.forEach { (name, lat, lon) ->
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        Text(
+                            text = "Saisissez un lieu exact de RDV ou choisissez un parc :",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = customPlaceName,
+                            onValueChange = { customPlaceName = it },
+                            label = { Text("Lieu de RDV personnalisé") },
+                            placeholder = { Text("Ex: Entrée Parc des Buttes-Chaumont") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("share_custom_rdv_input")
+                        )
+                        if (customPlaceName.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Button(
+                                onClick = {
+                                    val query = customPlaceName.trim()
+                                    val matched = com.example.data.DogDatingData.FRANCE_PARK_SPOTS.firstOrNull {
+                                        query.contains(it.name, ignoreCase = true) || query.contains(it.sector, ignoreCase = true)
+                                    }
+                                    onShareLocation(query, matched?.latitude ?: partnerLat, matched?.longitude ?: partnerLon)
+                                    isShareLocationOpen = false
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Envoyer « ${customPlaceName.trim()} » 📍", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    items(spots) { (name, lat, lon) ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -2128,8 +2327,8 @@ private fun ChatDetailView(
                                 Text("📍", fontSize = 18.sp)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
-                                    Text(name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                    Text("Coordonnées GPS directes", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("Envoyer ce point de RDV", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -2205,15 +2404,36 @@ private fun ChatDetailView(
     }
 }
 
+private fun itMatchesCity(spot: DogParkSpot, partnerCity: String): Boolean {
+    return partnerCity.isNotBlank() && (
+        partnerCity.contains(spot.sector, ignoreCase = true) ||
+            spot.sector.contains(partnerCity, ignoreCase = true)
+        )
+}
+
 @Composable
 private fun MessageBubble(
     message: ChatMessage,
     partnerName: String = "Partenaire",
-    dogName: String = "Toutou"
+    dogName: String = "Toutou",
+    userProfile: UserProfileData = UserProfileData(),
+    partnerProfile: DatingProfile? = null,
+    onRespondToWalk: (messageId: String?, walkOrApptId: String?, accept: Boolean) -> Unit = { _, _, _ -> }
 ) {
     val isMe = message.sender == "ME"
     val context = LocalContext.current
     var isPlayingAudio by remember { mutableStateOf(false) }
+
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val outgoingBg = DogCoralDark
+    val incomingBg = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    val incomingBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val pastelTealBg = if (isDark) DarkModeTealContainer else DogTealContainer
+    val onPastelTealText = if (isDark) Color(0xFFD7F5DB) else OnPastelTeal
+    val pastelAmberBg = if (isDark) DarkModeAmberContainer else DogAmberLight
+    val onPastelAmberText = if (isDark) Color(0xFFFFEAC9) else OnPastelAmber
+    val pastelCoralBg = if (isDark) DarkModeCoralContainer else DogCoralLight
+    val onPastelCoralText = if (isDark) Color(0xFFFFE5E6) else OnPastelCoral
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -2224,7 +2444,8 @@ private fun MessageBubble(
             message.type == ChatMessageType.IMAGE && !message.mediaUri.isNullOrBlank() -> {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (isMe) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant),
+                    colors = CardDefaults.cardColors(containerColor = if (isMe) outgoingBg else incomingBg),
+                    border = if (isMe) null else incomingBorder,
                     modifier = Modifier.widthIn(max = 260.dp)
                 ) {
                     Column(modifier = Modifier.padding(6.dp)) {
@@ -2253,8 +2474,9 @@ private fun MessageBubble(
             message.type == ChatMessageType.AUDIO -> {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = if (isMe) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (isMe) outgoingBg else incomingBg,
                     contentColor = if (isMe) Color.White else MaterialTheme.colorScheme.onSurface,
+                    border = if (isMe) null else incomingBorder,
                     modifier = Modifier.widthIn(max = 240.dp)
                 ) {
                     Row(
@@ -2268,12 +2490,12 @@ private fun MessageBubble(
                             },
                             modifier = Modifier
                                 .size(34.dp)
-                                .background(if (isMe) Color.White.copy(alpha = 0.25f) else DogCoralLight, CircleShape)
+                                .background(if (isMe) Color.White.copy(alpha = 0.25f) else pastelCoralBg, CircleShape)
                         ) {
                             Icon(
                                 imageVector = if (isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 contentDescription = "Écouter",
-                                tint = if (isMe) Color.White else DogCoralDark,
+                                tint = if (isMe) Color.White else onPastelCoralText,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -2283,87 +2505,153 @@ private fun MessageBubble(
                                 Text(
                                     text = if (isPlayingAudio) "▶ En écoute..." else "🎤 Mémo vocal",
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isMe) Color.White else MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(" ▂▃▅", fontSize = 10.sp, color = if (isMe) Color.White.copy(alpha = 0.8f) else DogCoralPrimary)
+                                Text(" ▂▃▅", fontSize = 10.sp, color = if (isMe) Color.White.copy(alpha = 0.9f) else DogCoralPrimary)
                             }
                             Text(
                                 text = "0:${message.audioDurationSec ?: 12} min",
                                 fontSize = 10.sp,
-                                color = if (isMe) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isMe) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
             }
 
-            // 3. Carte Rendez-vous de Balade Convenu
+            // 3. Carte Proposition / Rendez-vous de Balade
             message.type == ChatMessageType.WALK_APPOINTMENT && message.walkAppointment != null -> {
                 val appt = message.walkAppointment
+                val apptStatus = when {
+                    appt.status == WalkStatus.ANNULEE -> WalkStatus.ANNULEE
+                    appt.status == WalkStatus.CONFIRMEE || appt.isConfirmed -> WalkStatus.CONFIRMEE
+                    else -> WalkStatus.PROPOSEE
+                }
+                val cardBg = when (apptStatus) {
+                    WalkStatus.CONFIRMEE -> pastelTealBg
+                    WalkStatus.ANNULEE -> pastelCoralBg
+                    else -> pastelAmberBg
+                }
+                val titleFg = when (apptStatus) {
+                    WalkStatus.CONFIRMEE -> onPastelTealText
+                    WalkStatus.ANNULEE -> onPastelCoralText
+                    else -> onPastelAmberText
+                }
+                val headerLabel = when (apptStatus) {
+                    WalkStatus.CONFIRMEE -> "Rendez-vous confirmé !"
+                    WalkStatus.ANNULEE -> "Proposition refusée / annulée"
+                    WalkStatus.TERMINEE -> "Balade terminée ⭐"
+                    WalkStatus.PROPOSEE -> if (isMe) "En attente de validation ⏳" else "Proposition de RDV reçue ⏳"
+                }
+
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DogTealContainer),
-                    modifier = Modifier.widthIn(max = 290.dp)
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, titleFg.copy(alpha = 0.28f)),
+                    modifier = Modifier.widthIn(max = 295.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.CalendarToday, contentDescription = null, tint = DogTealDark, modifier = Modifier.size(18.dp))
+                            Icon(imageVector = Icons.Default.CalendarToday, contentDescription = null, tint = titleFg, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Rendez-vous convenu !", fontWeight = FontWeight.Bold, color = DogTealDark, fontSize = 14.sp)
+                            Text(headerLabel, fontWeight = FontWeight.Bold, color = titleFg, fontSize = 14.sp)
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text("📍 Lieu : ${appt.locationName}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("⏰ Horaire : ${appt.dateTimeStr}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("📍 Lieu : ${appt.locationName}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = titleFg)
+                        Text("⏰ Horaire : ${appt.dateTimeStr}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = titleFg.copy(alpha = 0.92f))
                         if (appt.note.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text("📝 ${appt.note}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("📝 ${appt.note}", fontSize = 11.sp, color = titleFg.copy(alpha = 0.85f))
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            // Bouton Itinéraire Google Maps
-                            Button(
-                                onClick = {
-                                    try {
-                                        val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode(appt.locationName))
-                                        val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
-                                        context.startActivity(mapIntent)
-                                    } catch (e: Exception) {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(appt.locationName))))
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Itinéraire", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
 
-                            // Bouton Ajouter au Calendrier
-                            OutlinedButton(
-                                onClick = {
-                                    try {
-                                        val calIntent = Intent(Intent.ACTION_INSERT).apply {
-                                            data = CalendarContract.Events.CONTENT_URI
-                                            putExtra(CalendarContract.Events.TITLE, "Balade DogDate avec $partnerName ($dogName)")
-                                            putExtra(CalendarContract.Events.EVENT_LOCATION, appt.locationName)
-                                            putExtra(CalendarContract.Events.DESCRIPTION, "Rendez-vous balade canine.")
-                                        }
-                                        context.startActivity(calIntent)
-                                    } catch (e: Exception) {
-                                        Toast.makeText(context, "Ajouté aux rappels !", Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                modifier = Modifier.weight(1f)
+                        if (apptStatus == WalkStatus.PROPOSEE && !isMe) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                             ) {
-                                Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Agenda", fontSize = 11.sp)
+                                Button(
+                                    onClick = { onRespondToWalk(message.id, appt.id, true) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary, contentColor = Color.White),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f).testTag("accept_walk_btn_${message.id}")
+                                ) {
+                                    Text("Accepter ✅", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = { onRespondToWalk(message.id, appt.id, false) },
+                                    border = BorderStroke(1.dp, PassRed),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f).testTag("decline_walk_btn_${message.id}")
+                                ) {
+                                    Text("Refuser ❌", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = titleFg)
+                                }
+                            }
+                        } else if (apptStatus == WalkStatus.PROPOSEE && isMe) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = DogAmberDark.copy(alpha = 0.20f)
+                            ) {
+                                Text(
+                                    text = "⏳ En attente de réponse de $partnerName",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = titleFg,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        } else if (apptStatus == WalkStatus.CONFIRMEE) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                Button(
+                                    onClick = {
+                                        try {
+                                            val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode(appt.locationName))
+                                            val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
+                                            context.startActivity(mapIntent)
+                                        } catch (e: Exception) {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(appt.locationName))))
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary, contentColor = Color.White),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(13.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Itinéraire", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        try {
+                                            val calIntent = Intent(Intent.ACTION_INSERT).apply {
+                                                data = CalendarContract.Events.CONTENT_URI
+                                                putExtra(CalendarContract.Events.TITLE, "Balade DogDate avec $partnerName ($dogName)")
+                                                putExtra(CalendarContract.Events.EVENT_LOCATION, appt.locationName)
+                                                putExtra(CalendarContract.Events.DESCRIPTION, "Rendez-vous balade canine.")
+                                            }
+                                            context.startActivity(calIntent)
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "Ajouté aux rappels !", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    border = BorderStroke(1.dp, titleFg.copy(alpha = 0.6f)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(13.dp), tint = titleFg)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Agenda", fontSize = 11.sp, color = titleFg)
+                                }
+                            }
+                            if (partnerProfile != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                WalkCompatibilityCard(
+                                    userProfile = userProfile,
+                                    partnerProfile = partnerProfile
+                                )
                             }
                         }
                     }
@@ -2374,17 +2662,18 @@ private fun MessageBubble(
             message.type == ChatMessageType.LOCATION_SHARE -> {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                    colors = CardDefaults.cardColors(containerColor = pastelTealBg),
+                    border = BorderStroke(1.dp, onPastelTealText.copy(alpha = 0.25f)),
                     modifier = Modifier.widthIn(max = 280.dp)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("📍", fontSize = 18.sp)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Point de rencontre direct", fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32), fontSize = 13.sp)
+                            Text("Point de rendez-vous", fontWeight = FontWeight.Bold, color = onPastelTealText, fontSize = 13.sp)
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(message.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(message.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = onPastelTealText)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
                             onClick = {
@@ -2404,51 +2693,106 @@ private fun MessageBubble(
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(message.text))))
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                            colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary, contentColor = Color.White),
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Ouvrir l'itinéraire Google Maps", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Ouvrir sur la carte", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            // 5. Walk Invitation Legacy Card
+            // 5. Walk Invitation Card (avec validation destinataire)
             message.walkInvite != null -> {
+                val invite = message.walkInvite
+                val inviteStatus = invite.status
+                val cardBg = when (inviteStatus) {
+                    WalkStatus.CONFIRMEE -> pastelTealBg
+                    WalkStatus.ANNULEE -> pastelCoralBg
+                    else -> pastelAmberBg
+                }
+                val titleFg = when (inviteStatus) {
+                    WalkStatus.CONFIRMEE -> onPastelTealText
+                    WalkStatus.ANNULEE -> onPastelCoralText
+                    else -> onPastelAmberText
+                }
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DogTealContainer),
-                    modifier = Modifier.widthIn(max = 280.dp)
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, titleFg.copy(alpha = 0.28f)),
+                    modifier = Modifier.widthIn(max = 290.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null, tint = DogTealSecondary)
+                            Icon(imageVector = Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null, tint = titleFg)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Proposition de Balade Duo", fontWeight = FontWeight.Bold, color = DogTealDark, fontSize = 13.sp)
+                            Text("Proposition de Balade Duo", fontWeight = FontWeight.Bold, color = titleFg, fontSize = 13.sp)
                         }
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text("📍 Lieu : ${message.walkInvite.location}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text("⏰ Horaire : ${message.walkInvite.dateTime}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        if (message.walkInvite.notes.isNotEmpty()) {
+                        Text("📍 Lieu : ${invite.location}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = titleFg)
+                        Text("⏰ Horaire : ${invite.dateTime}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = titleFg.copy(alpha = 0.92f))
+                        if (invite.notes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text("📝 ${message.walkInvite.notes}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("📝 ${invite.notes}", fontSize = 11.sp, color = titleFg.copy(alpha = 0.85f))
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = DogTealSecondary,
-                            contentColor = Color.White
-                        ) {
-                            Text(
-                                text = "Balade confirmée 🐾",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        if (inviteStatus == WalkStatus.PROPOSEE && !isMe) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = { onRespondToWalk(message.id, invite.id, true) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary, contentColor = Color.White),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f).testTag("accept_walk_btn_${message.id}")
+                                ) {
+                                    Text("Accepter ✅", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = { onRespondToWalk(message.id, invite.id, false) },
+                                    border = BorderStroke(1.dp, PassRed),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f).testTag("decline_walk_btn_${message.id}")
+                                ) {
+                                    Text("Refuser ❌", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = titleFg)
+                                }
+                            }
+                        } else {
+                            val badgeColor = when (inviteStatus) {
+                                WalkStatus.CONFIRMEE -> DogTealSecondary
+                                WalkStatus.ANNULEE -> PassRed
+                                WalkStatus.TERMINEE -> NeutralMedium
+                                WalkStatus.PROPOSEE -> DogAmberDark
+                            }
+                            val badgeLabel = when (inviteStatus) {
+                                WalkStatus.CONFIRMEE -> "Balade confirmée 🐾"
+                                WalkStatus.ANNULEE -> "Balade refusée ✕"
+                                WalkStatus.TERMINEE -> "Balade terminée ⭐"
+                                WalkStatus.PROPOSEE -> "⏳ En attente de validation"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = badgeColor,
+                                contentColor = Color.White
+                            ) {
+                                Text(
+                                    text = badgeLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (inviteStatus == WalkStatus.CONFIRMEE && partnerProfile != null) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                WalkCompatibilityCard(
+                                    userProfile = userProfile,
+                                    partnerProfile = partnerProfile
+                                )
+                            }
                         }
                     }
                 }
@@ -2463,25 +2807,35 @@ private fun MessageBubble(
                         bottomStart = if (isMe) 16.dp else 4.dp,
                         bottomEnd = if (isMe) 4.dp else 16.dp
                     ),
-                    color = if (isMe) DogCoralPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (isMe) outgoingBg else incomingBg,
                     contentColor = if (isMe) Color.White else MaterialTheme.colorScheme.onSurface,
+                    border = if (isMe) null else incomingBorder,
                     modifier = Modifier.widthIn(max = 280.dp)
                 ) {
                     Text(
                         text = message.text,
                         fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        color = if (isMe) Color.White else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = message.timestamp,
-            fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+        ) {
+            Text(
+                text = message.timestamp,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+            )
+        }
     }
 }
 
@@ -2491,6 +2845,12 @@ private fun FavoritesSectionView(
     onRemoveFavorite: (FavoriteProfileItem) -> Unit,
     onSendFavoriteNow: (FavoriteProfileItem) -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val pastelAmberBg = if (isDark) DarkModeAmberContainer else DogAmberLight
+    val onPastelAmberText = if (isDark) Color(0xFFFFEAC9) else OnPastelAmber
+    val pastelTealBg = if (isDark) DarkModeTealContainer else DogTealContainer
+    val onPastelTealText = if (isDark) Color(0xFFD7F5DB) else OnPastelTeal
+
     if (favorites.isEmpty()) {
         Box(
             modifier = Modifier
@@ -2527,7 +2887,7 @@ private fun FavoritesSectionView(
             item {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = DogAmberLight.copy(alpha = 0.5f),
+                    color = pastelAmberBg.copy(alpha = 0.94f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -2539,7 +2899,7 @@ private fun FavoritesSectionView(
                         Text(
                             text = "Les messages de vos favoris partent à un moment secret d'ici la fin du délai choisi. Vous ne serez PAS prévenu(e) lors de l'envoi : vous recevrez une alerte UNIQUEMENT si le destinataire vous répond !",
                             fontSize = 11.sp,
-                            color = DogAmberDark,
+                            color = onPastelAmberText,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -2549,7 +2909,7 @@ private fun FavoritesSectionView(
             items(favorites) { item ->
                 Card(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier.fillMaxWidth().testTag("favorite_card_${item.id}")
                 ) {
@@ -2588,7 +2948,8 @@ private fun FavoritesSectionView(
                                     Text(
                                         text = item.profile.displayTitleWithPet,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     if (item.profile.human.isCertifiedMaster) {
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -2614,7 +2975,7 @@ private fun FavoritesSectionView(
                         // Question secrète
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
@@ -2623,7 +2984,8 @@ private fun FavoritesSectionView(
                                 Text(
                                     text = "« ${item.secretQuestion} »",
                                     fontSize = 12.sp,
-                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -2636,13 +2998,13 @@ private fun FavoritesSectionView(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = DogAmberLight
+                                color = pastelAmberBg
                             ) {
                                 Text(
                                     text = "⏳ Délai choisi : ${if (item.selectedDays == 7) "1 semaine" else "${item.selectedDays} jours"}",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = DogAmberDark,
+                                    color = onPastelAmberText,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -2651,7 +3013,7 @@ private fun FavoritesSectionView(
                                 text = if (item.hasReplied) "Réponse reçue ! 🎉" else "En attente de réponse 🤫",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (item.hasReplied) LikeGreen else DogTealDark
+                                color = if (item.hasReplied) LikeGreen else onPastelTealText
                             )
                         }
 
@@ -2659,7 +3021,7 @@ private fun FavoritesSectionView(
                             // Affichage de la réponse du destinataire
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = DogTealContainer,
+                                color = pastelTealBg,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
@@ -2667,13 +3029,13 @@ private fun FavoritesSectionView(
                                         text = "💬 Réponse de ${item.profile.human.name} :",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = DogTealDark
+                                        color = onPastelTealText
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = "« ${item.replyText} »",
                                         fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = onPastelTealText
                                     )
                                 }
                             }
@@ -2692,7 +3054,7 @@ private fun FavoritesSectionView(
                             // En attente : message explicatif anti-stress
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -2708,9 +3070,9 @@ private fun FavoritesSectionView(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth().testTag("trigger_partner_reply_${item.id}")
                             ) {
-                                Icon(imageVector = Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = DogTealDark)
+                                Icon(imageVector = Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = onPastelTealText)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Recevoir la réponse de ${item.profile.human.name} 💬", fontSize = 11.sp, color = DogTealDark)
+                                Text("Recevoir la réponse de ${item.profile.human.name} 💬", fontSize = 11.sp, color = onPastelTealText)
                             }
                         }
                     }

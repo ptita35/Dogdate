@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -34,7 +35,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.ui.UserProfileData
 import com.example.ui.components.AvatarOrPhotoImage
+import com.example.ui.components.WalkCompatibilityCard
 import com.example.model.DatingProfile
 import com.example.model.DuoWalkInvitation
 import com.example.model.MatchItem
@@ -56,6 +59,9 @@ fun DuoWalksScreen(
     onProposeWalk: (DatingProfile) -> Unit,
     onOpenWalkReview: (DuoWalkInvitation) -> Unit,
     onSaveWalkSouvenirPhoto: (walkId: String, photoUri: String) -> Unit,
+    currentUserId: String = "",
+    userProfile: UserProfileData = UserProfileData(),
+    onRespondToWalkProposal: (matchId: String, walkId: String?, accept: Boolean) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -101,13 +107,16 @@ fun DuoWalksScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .testTag("duo_walks_screen"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // 1. Top Header
         item {
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val tealBg = if (isDark) DarkModeTealContainer else DogTealContainer
+            val tealFg = if (isDark) DarkModeTealText else DogTealDark
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -130,12 +139,12 @@ fun DuoWalksScreen(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = DogTealContainer
+                        color = tealBg
                     ) {
                         Text(
                             text = "${walks.size} prévue(s)",
                             fontWeight = FontWeight.Bold,
-                            color = DogTealDark,
+                            color = tealFg,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
@@ -229,6 +238,11 @@ fun DuoWalksScreen(
                     WalkCardItem(
                         walk = walk,
                         match = match,
+                        currentUserId = currentUserId,
+                        userProfile = userProfile,
+                        onRespondToWalkProposal = { accept ->
+                            onRespondToWalkProposal(match.id, walk.id, accept)
+                        },
                         onOpenChat = { onOpenChat(match) },
                         onOpenReview = { onOpenWalkReview(walk) },
                         onTakePhoto = {
@@ -372,14 +386,25 @@ fun DuoWalksScreen(
 private fun WalkCardItem(
     walk: DuoWalkInvitation,
     match: MatchItem,
+    currentUserId: String,
+    userProfile: UserProfileData = UserProfileData(),
+    onRespondToWalkProposal: (Boolean) -> Unit,
     onOpenChat: () -> Unit,
     onOpenReview: () -> Unit,
     onTakePhoto: () -> Unit,
     onPickPhoto: () -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val tealFg = if (isDark) DarkModeTealText else DogTealDark
+    val tealBg = if (isDark) DarkModeTealContainer else DogTealContainer
+    val amberFg = if (isDark) DarkModeAmberText else DogAmberDark
+    val amberBg = if (isDark) DarkModeAmberContainer else DogAmberLight.copy(alpha = 0.7f)
+    val coralFg = if (isDark) DarkModeCoralText else DogCoralDark
+    val isPending = walk.status == WalkStatus.PROPOSEE
+    val canResponderValidate = isPending && walk.proposerId.isNotBlank() && walk.proposerId != currentUserId
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth().testTag("walk_card_${walk.id}")
     ) {
@@ -392,7 +417,7 @@ private fun WalkCardItem(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(walk.status.badgeColorHex).copy(alpha = 0.15f)
+                    color = Color(walk.status.badgeColorHex).copy(alpha = 0.18f)
                 ) {
                     Text(
                         text = walk.status.label,
@@ -410,7 +435,45 @@ private fun WalkCardItem(
                         text = walk.dateTime,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = DogTealDark
+                        color = tealFg
+                    )
+                }
+            }
+
+            if (canResponderValidate) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { onRespondToWalkProposal(true) },
+                        colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("accept_walk_card_${walk.id}")
+                    ) {
+                        Text("Accepter ✅", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { onRespondToWalkProposal(false) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = coralFg),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("decline_walk_card_${walk.id}")
+                    ) {
+                        Text("Refuser ❌", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else if (isPending) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = amberBg,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "⏳ En attente de validation par ${walk.partnerName}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = amberFg,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                     )
                 }
             }
@@ -418,7 +481,7 @@ private fun WalkCardItem(
             // Météo prévue
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = DogAmberLight.copy(alpha = 0.5f)
+                color = amberBg
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -428,7 +491,7 @@ private fun WalkCardItem(
                         text = "☀️ Météo : ${walk.weatherForecast}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = DogAmberDark
+                        color = amberFg
                     )
                 }
             }
@@ -501,6 +564,13 @@ private fun WalkCardItem(
                         fontWeight = FontWeight.Medium
                     )
                 }
+            }
+
+            if (walk.status == WalkStatus.CONFIRMEE) {
+                WalkCompatibilityCard(
+                    userProfile = userProfile,
+                    partnerProfile = match.profile
+                )
             }
 
             // PHOTO SOUVENIR DE LA RENCONTRE

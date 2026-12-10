@@ -35,9 +35,11 @@ object DogDatingNotificationHelper {
     const val NOTIFICATION_ID_ACTIVITY_TIMER = 1008
     const val NOTIFICATION_ID_SURVEILLANCE = 1009
     const val NOTIFICATION_ID_SITTING_HELP = 1010
+    const val NOTIFICATION_ID_PRE_WALK = 1011
 
     const val EXTRA_TARGET_TAB = "target_tab"
     const val EXTRA_TARGET_MATCH_ID = "target_match_id"
+    const val EXTRA_TARGET_SPOT = "target_spot"
 
     /**
      * Initialise les canaux de notifications pour Android 8.0 (API 26+)
@@ -848,6 +850,104 @@ object DogDatingNotificationHelper {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_SITTING_HELP, notification)
         } catch (e: SecurityException) {
             Log.e(TAG, "SecurityException while posting sitting help notification", e)
+        }
+    }
+
+    /**
+     * Notification de rappel 1 heure avant une balade validée :
+     * inclut le lieu de RDV, la météo prévue et un bouton direct pour activer le Check-in en arrivant.
+     */
+    fun showPreWalkReminderNotification(
+        context: Context,
+        walkId: String,
+        partnerName: String,
+        dogName: String,
+        spotName: String,
+        dateTimeText: String,
+        weatherSummary: String
+    ) {
+        if (!hasNotificationPermission(context)) return
+        initChannels(context)
+
+        val checkInIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TARGET_TAB, "CHECKIN")
+            putExtra(EXTRA_TARGET_SPOT, spotName)
+        }
+        val requestCode = (walkId.hashCode() and 0x7FFFFFFF) % 10000 + 7000
+        val checkInPendingIntent = PendingIntent.getActivity(
+            context,
+            requestCode,
+            checkInIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val title = "🐾 Balade dans 1h : $spotName"
+        val cleanWeather = weatherSummary.trim().ifBlank { "Météo douce prévue" }
+        val message = "RDV ($dateTimeText) avec $partnerName & $dogName • $cleanWeather. Touchez pour activer votre Check-in en arrivant !"
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_MESSAGES)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(checkInPendingIntent)
+            .addAction(
+                R.mipmap.ic_launcher,
+                "📍 Activer Check-in",
+                checkInPendingIntent
+            )
+            .setAutoCancel(true)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(requestCode, notification)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "SecurityException while posting pre-walk reminder notification", e)
+        }
+    }
+
+    /**
+     * Planifie le rappel local 1h avant une balade confirmée (sans permission exact-alarm requise).
+     */
+    fun schedulePreWalkReminder(
+        context: Context,
+        walkId: String,
+        partnerName: String,
+        dogName: String,
+        spotName: String,
+        dateTimeText: String,
+        weatherSummary: String,
+        triggerAtMillis: Long
+    ) {
+        try {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val intent = Intent(context, WalkReminderReceiver::class.java).apply {
+                putExtra(WalkReminderReceiver.EXTRA_WALK_ID, walkId)
+                putExtra(WalkReminderReceiver.EXTRA_PARTNER_NAME, partnerName)
+                putExtra(WalkReminderReceiver.EXTRA_DOG_NAME, dogName)
+                putExtra(WalkReminderReceiver.EXTRA_SPOT_NAME, spotName)
+                putExtra(WalkReminderReceiver.EXTRA_DATE_TIME, dateTimeText)
+                putExtra(WalkReminderReceiver.EXTRA_WEATHER, weatherSummary)
+            }
+            val requestCode = (walkId.hashCode() and 0x7FFFFFFF) % 10000 + 7000
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val now = System.currentTimeMillis()
+            val effectiveTrigger = if (triggerAtMillis <= now + 3_000L) now + 10_000L else triggerAtMillis
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                effectiveTrigger,
+                pendingIntent
+            )
+            Log.d(TAG, "Scheduled 1h pre-walk reminder for $walkId at $effectiveTrigger ($spotName)")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to schedule pre-walk reminder", e)
         }
     }
 }

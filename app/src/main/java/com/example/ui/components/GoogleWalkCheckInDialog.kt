@@ -73,6 +73,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.data.DogDatingData
 import com.example.location.LocationHelper
+import com.example.model.CanineWeatherInfo
 import com.example.model.DogParkSpot
 import com.example.ui.theme.DogTealDark
 import com.example.ui.theme.DogTealSecondary
@@ -90,6 +91,8 @@ fun GoogleWalkCheckInDialog(
     userDogName: String,
     initialLatitude: Double? = null,
     initialLongitude: Double? = null,
+    canineWeather: CanineWeatherInfo = DogDatingData.DEFAULT_CANINE_WEATHER,
+    preselectedSpotName: String? = null,
     onDismiss: () -> Unit,
     onConfirmCheckIn: (
         parkName: String,
@@ -118,10 +121,29 @@ fun GoogleWalkCheckInDialog(
     var isGoogleVerified by remember { mutableStateOf(false) }
     var locationStatusMessage by remember { mutableStateOf("Recherche de votre position GPS...") }
 
+    val prematchedSpot = remember(preselectedSpotName) {
+        val target = preselectedSpotName?.trim().orEmpty()
+        if (target.isBlank()) null
+        else allSpots.firstOrNull {
+            it.name.equals(target, ignoreCase = true) ||
+                target.contains(it.name, ignoreCase = true) ||
+                it.name.contains(target, ignoreCase = true)
+        }
+    }
+
     // Spot sélectionné et distance
-    var selectedSpot by remember { mutableStateOf(allSpots.first()) }
+    var selectedSpot by remember(prematchedSpot) { mutableStateOf(prematchedSpot ?: allSpots.first()) }
+    var customParkName by remember(preselectedSpotName, prematchedSpot) {
+        mutableStateOf(
+            if (!preselectedSpotName.isNullOrBlank() && prematchedSpot == null) preselectedSpotName.trim()
+            else ""
+        )
+    }
     var selectedDuration by remember { mutableIntStateOf(45) }
     var userNote by remember { mutableStateOf("Viens nous rejoindre pour faire jouer les toutous !") }
+    val isDarkSurface = MaterialTheme.colorScheme.surface.let {
+        (it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f) < 0.5f
+    }
 
     val durations = remember { listOf(15, 30, 45, 60, 90) }
     val suggestedNotes = remember {
@@ -175,7 +197,9 @@ fun GoogleWalkCheckInDialog(
                         }
 
                         if (closest != null) {
-                            selectedSpot = closest
+                            if (preselectedSpotName.isNullOrBlank()) {
+                                selectedSpot = closest
+                            }
                             val distKm = LocationHelper.calculateDistanceKm(
                                 loc.latitude, loc.longitude,
                                 closest.latitude, closest.longitude
@@ -202,7 +226,9 @@ fun GoogleWalkCheckInDialog(
                                     )
                                 }
                                 if (closest != null) {
-                                    selectedSpot = closest
+                                    if (preselectedSpotName.isNullOrBlank()) {
+                                        selectedSpot = closest
+                                    }
                                     val distKm = LocationHelper.calculateDistanceKm(
                                         lastLoc.latitude, lastLoc.longitude,
                                         closest.latitude, closest.longitude
@@ -299,12 +325,14 @@ fun GoogleWalkCheckInDialog(
             ) {
                 // CARTOUCHE DE GÉOLOCALISATION GOOGLE
                 item {
+                    val verifiedBg = if (isDarkSurface) Color(0xFF193524) else Color(0xFFE8F5E9)
+                    val verifiedFg = if (isDarkSurface) Color(0xFFA5D6A7) else Color(0xFF1B5E20)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (isGoogleVerified) Color(0xFFE8F5E9) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        color = if (isGoogleVerified) verifiedBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (isGoogleVerified) Color(0xFF81C784) else MaterialTheme.colorScheme.outlineVariant
+                            if (isGoogleVerified) Color(0xFF66BB6A) else MaterialTheme.colorScheme.outlineVariant
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -328,7 +356,7 @@ fun GoogleWalkCheckInDialog(
                                         Icon(
                                             imageVector = Icons.Default.CheckCircle,
                                             contentDescription = null,
-                                            tint = Color(0xFF2E7D32),
+                                            tint = verifiedFg,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     } else {
@@ -344,7 +372,7 @@ fun GoogleWalkCheckInDialog(
                                         text = if (isGoogleVerified) "Localisation Google certifiée 🛰️" else "Localisation Google",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isGoogleVerified) Color(0xFF1B5E20) else MaterialTheme.colorScheme.onSurface
+                                        color = if (isGoogleVerified) verifiedFg else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
 
@@ -374,14 +402,16 @@ fun GoogleWalkCheckInDialog(
                             Text(
                                 text = locationStatusMessage,
                                 fontSize = 11.sp,
-                                color = if (isGoogleVerified) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isGoogleVerified) verifiedFg else MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
                             if (isGoogleVerified) {
+                                val latHem = if (userGpsLocation.first >= 0) "N" else "S"
+                                val lonHem = if (userGpsLocation.second >= 0) "E" else "O"
                                 Text(
-                                    text = "Coordonnées GPS : ${String.format("%.4f", userGpsLocation.first)}° N, ${String.format("%.4f", userGpsLocation.second)}° O",
+                                    text = "Coordonnées GPS : ${String.format("%.4f", kotlin.math.abs(userGpsLocation.first))}° $latHem, ${String.format("%.4f", kotlin.math.abs(userGpsLocation.second))}° $lonHem",
                                     fontSize = 10.sp,
-                                    color = Color(0xFF388E3C),
+                                    color = verifiedFg,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -389,17 +419,34 @@ fun GoogleWalkCheckInDialog(
                     }
                 }
 
-                // SÉLECTION DU PARC CANIN
+                // ALERTE CANICULE & COUSSINETS AUTOMATIQUE AVANT LE CHECK-IN
+                item {
+                    PawHeatCheckBanner(canineWeather = canineWeather)
+                }
+
+                // SÉLECTION DU PARC CANIN OU LIEU PERSONNALISÉ
                 item {
                     Text(
-                        text = "🌳 Parc ou Espace Canin :",
+                        text = "🌳 Parc ou lieu de rendez-vous :",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Sélectionnez où vous vous trouvez avec ${userDogName.ifBlank { "votre chien" }} :",
+                        text = "Sélectionnez un parc ou saisissez le lieu où vous vous trouvez avec ${userDogName.ifBlank { "votre chien" }} :",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = customParkName,
+                        onValueChange = { customParkName = it },
+                        label = { Text("Ou saisir un parc / lieu de RDV") },
+                        placeholder = { Text("Ex: Square de la Paix, Quai du Canal...") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("checkin_custom_park_input")
                     )
                 }
 
@@ -547,6 +594,7 @@ fun GoogleWalkCheckInDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val chosenName = customParkName.trim().ifBlank { selectedSpot.name }
                     val finalLat = if (isGoogleVerified) userGpsLocation.first else selectedSpot.latitude
                     val finalLon = if (isGoogleVerified) userGpsLocation.second else selectedSpot.longitude
                     val distKm = LocationHelper.calculateDistanceKm(
@@ -558,7 +606,7 @@ fun GoogleWalkCheckInDialog(
                     val distMeters = (distKm * 1000).toInt()
 
                     onConfirmCheckIn(
-                        selectedSpot.name,
+                        chosenName,
                         selectedDuration,
                         userNote,
                         finalLat,
@@ -568,7 +616,7 @@ fun GoogleWalkCheckInDialog(
                     )
                     Toast.makeText(
                         context,
-                        "🟢 Check-in activé à ${selectedSpot.name} ! Visible sur la carte canine 🐾",
+                        "🟢 Check-in activé à $chosenName ! Visible sur la carte canine 🐾",
                         Toast.LENGTH_LONG
                     ).show()
                 },

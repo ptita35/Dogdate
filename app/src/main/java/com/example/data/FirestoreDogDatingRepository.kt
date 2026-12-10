@@ -172,6 +172,10 @@ class FirestoreDogDatingRepository(
                 "openForDiscoveryWalk" to profile.openForDiscoveryWalk,
                 "isIncognitoPaused" to profile.isIncognitoPaused,
                 "dogs" to if (effectiveHasPet) dogsData else emptyList<Map<String, Any>>(),
+                "lastActiveAtMillis" to System.currentTimeMillis(),
+                "isOnline" to true,
+                "dogAllergiesNote" to profile.carePassport.allergies,
+                "leashReactivityNote" to profile.carePassport.fearsAndTriggers,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             docRef.set(data, SetOptions.merge()).await()
@@ -247,6 +251,10 @@ class FirestoreDogDatingRepository(
                     "openForDiscoveryWalk" to profile.openForDiscoveryWalk,
                     "isIncognitoPaused" to profile.isIncognitoPaused,
                     "dogs" to dogsData,
+                    "lastActiveAtMillis" to System.currentTimeMillis(),
+                    "isOnline" to true,
+                    "dogAllergiesNote" to profile.carePassport.allergies,
+                    "leashReactivityNote" to profile.carePassport.fearsAndTriggers,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 db.collection("dating_profiles").document(userId).set(datingDoc, SetOptions.merge()).await()
@@ -258,6 +266,27 @@ class FirestoreDogDatingRepository(
             Log.e(TAG, "Error saving user profile to Firestore", e)
             false
         }
+    }
+
+    /**
+     * Met à jour l'état de présence ("En ligne" / "Dernière connexion") sans toucher aux autres champs du profil.
+     */
+    suspend fun updateUserPresence(
+        userId: String,
+        isOnline: Boolean,
+        lastActiveAtMillis: Long = System.currentTimeMillis()
+    ) {
+        if (userId.isBlank() || userId == "current_user" || userId == "user_dogdate_guest" || auth.currentUser == null) return
+        val payload = mapOf(
+            "isOnline" to isOnline,
+            "lastActiveAtMillis" to lastActiveAtMillis
+        )
+        try {
+            db.collection("users").document(userId).set(payload, SetOptions.merge()).await()
+        } catch (_: Exception) {}
+        try {
+            db.collection("dating_profiles").document(userId).update(payload).await()
+        } catch (_: Exception) {}
     }
 
     /**
@@ -541,12 +570,18 @@ class FirestoreDogDatingRepository(
                         )
 
                         val timestampStr = formatTimestamp(doc.getTimestamp("timestamp"))
+                        val typeName = doc.getString("type") ?: ChatMessageType.TEXT.name
+                        val msgType = ChatMessageType.entries.firstOrNull { it.name == typeName } ?: ChatMessageType.TEXT
+                        val mediaUri = doc.getString("mediaUri")
+                        val audioDurationSec = (doc.get("audioDurationSec") as? Number)?.toInt()
+                        val locationData = doc.getString("locationData")
+                        val proposerId = doc.getString("walkProposerId") ?: senderId
 
                         // Duo walk invitation parsed if exists
                         val walkInviteId = doc.getString("walkInviteId")
                         val walkInvite = if (!walkInviteId.isNullOrEmpty()) {
-                            val statusName = doc.getString("walkStatus") ?: WalkStatus.CONFIRMEE.name
-                            val status = WalkStatus.entries.find { it.name == statusName } ?: WalkStatus.CONFIRMEE
+                            val statusName = doc.getString("walkStatus") ?: WalkStatus.PROPOSEE.name
+                            val status = WalkStatus.entries.find { it.name == statusName } ?: WalkStatus.PROPOSEE
                             DuoWalkInvitation(
                                 id = walkInviteId,
                                 profileId = doc.getString("profileId") ?: "",
@@ -556,8 +591,28 @@ class FirestoreDogDatingRepository(
                                 location = doc.getString("walkLocation") ?: "Parc local",
                                 dateTime = doc.getString("walkDateTime") ?: "Ce samedi",
                                 notes = doc.getString("walkNotes") ?: "",
-                                status = status
+                                status = status,
+                                proposerId = proposerId
                             )
+                        } else null
+
+                        val apptId = doc.getString("apptId")
+                        val walkAppointment = if (msgType == ChatMessageType.WALK_APPOINTMENT || !apptId.isNullOrEmpty()) {
+                            val statusName = doc.getString("walkStatus") ?: WalkStatus.PROPOSEE.name
+                            val status = WalkStatus.entries.find { it.name == statusName } ?: WalkStatus.PROPOSEE
+                            val locName = doc.getString("apptLocation") ?: doc.getString("walkLocation") ?: "Parc local"
+                            val dtStr = doc.getString("apptDateTime") ?: doc.getString("walkDateTime") ?: ""
+                            if (locName.isNotBlank() || dtStr.isNotBlank()) {
+                                WalkAppointment(
+                                    id = apptId ?: doc.id,
+                                    locationName = locName,
+                                    dateTimeStr = dtStr,
+                                    note = doc.getString("apptNote") ?: doc.getString("walkNotes") ?: "",
+                                    isConfirmed = status == WalkStatus.CONFIRMEE,
+                                    status = status,
+                                    proposerId = proposerId
+                                )
+                            } else null
                         } else null
 
                         ChatMessage(
@@ -565,7 +620,12 @@ class FirestoreDogDatingRepository(
                             sender = if (isFromMe) "ME" else "THEM",
                             text = text,
                             timestamp = timestampStr,
-                            walkInvite = walkInvite
+                            walkInvite = walkInvite,
+                            type = msgType,
+                            mediaUri = mediaUri,
+                            audioDurationSec = audioDurationSec,
+                            walkAppointment = walkAppointment,
+                            locationData = locationData
                         )
                     } catch (e: Exception) {
                         Log.e(TAG, "Error parsing message document", e)
@@ -588,7 +648,12 @@ class FirestoreDogDatingRepository(
         senderId: String,
         senderName: String,
         text: String,
-        walkInvite: DuoWalkInvitation? = null
+        walkInvite: DuoWalkInvitation? = null,
+        type: ChatMessageType = ChatMessageType.TEXT,
+        mediaUri: String? = null,
+        audioDurationSec: Int? = null,
+        walkAppointment: WalkAppointment? = null,
+        locationData: String? = null
     ): String? {
         return try {
             val messagesRef = db.collection("conversations")
@@ -605,9 +670,19 @@ class FirestoreDogDatingRepository(
                 "senderId" to senderId,
                 "senderName" to senderName,
                 "text" to text,
+                "type" to type.name,
                 "sentAtMillis" to sentAtMillis,
                 "timestamp" to FieldValue.serverTimestamp()
             )
+            if (!mediaUri.isNullOrBlank()) {
+                msgData["mediaUri"] = mediaUri
+            }
+            if (audioDurationSec != null) {
+                msgData["audioDurationSec"] = audioDurationSec
+            }
+            if (!locationData.isNullOrBlank()) {
+                msgData["locationData"] = locationData
+            }
 
             if (walkInvite != null) {
                 msgData["walkInviteId"] = walkInvite.id
@@ -619,20 +694,59 @@ class FirestoreDogDatingRepository(
                 msgData["walkDateTime"] = walkInvite.dateTime
                 msgData["walkNotes"] = walkInvite.notes
                 msgData["walkStatus"] = walkInvite.status.name
+                msgData["walkProposerId"] = walkInvite.proposerId.ifBlank { senderId }
+            }
+
+            if (walkAppointment != null) {
+                msgData["apptId"] = walkAppointment.id
+                msgData["apptLocation"] = walkAppointment.locationName
+                msgData["apptDateTime"] = walkAppointment.dateTimeStr
+                msgData["apptNote"] = walkAppointment.note
+                msgData["walkStatus"] = walkAppointment.status.name
+                msgData["walkProposerId"] = walkAppointment.proposerId.ifBlank { senderId }
             }
 
             messageDoc.set(msgData).await()
 
+            val convUpdates = mutableMapOf<String, Any>(
+                "lastMessageId" to msgId,
+                "lastMessage" to text,
+                "lastSenderId" to senderId,
+                "lastSentAtMillis" to sentAtMillis,
+                "lastTimestamp" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (walkInvite != null) {
+                convUpdates["scheduledWalk"] = mapOf(
+                    "id" to walkInvite.id,
+                    "profileId" to walkInvite.profileId,
+                    "partnerName" to walkInvite.partnerName,
+                    "dogName" to walkInvite.dogName,
+                    "dogBreed" to walkInvite.dogBreed,
+                    "location" to walkInvite.location,
+                    "dateTime" to walkInvite.dateTime,
+                    "notes" to walkInvite.notes,
+                    "status" to walkInvite.status.name,
+                    "proposerId" to walkInvite.proposerId.ifBlank { senderId }
+                )
+            } else if (walkAppointment != null) {
+                convUpdates["scheduledWalk"] = mapOf(
+                    "id" to walkAppointment.id,
+                    "profileId" to "",
+                    "partnerName" to "",
+                    "dogName" to "",
+                    "dogBreed" to "",
+                    "location" to walkAppointment.locationName,
+                    "dateTime" to walkAppointment.dateTimeStr,
+                    "notes" to walkAppointment.note,
+                    "status" to walkAppointment.status.name,
+                    "proposerId" to walkAppointment.proposerId.ifBlank { senderId }
+                )
+            }
+
             // Update parent conversation avec ID et horodatage client fiable + timestamp serveur
             db.collection("conversations").document(conversationId).set(
-                mapOf(
-                    "lastMessageId" to msgId,
-                    "lastMessage" to text,
-                    "lastSenderId" to senderId,
-                    "lastSentAtMillis" to sentAtMillis,
-                    "lastTimestamp" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                ),
+                convUpdates,
                 SetOptions.merge()
             ).await()
 
@@ -641,6 +755,64 @@ class FirestoreDogDatingRepository(
         } catch (e: Exception) {
             Log.e(TAG, "Error sending message to Firestore", e)
             null
+        }
+    }
+
+    /**
+     * Met à jour le statut d'une proposition de balade / RDV (CONFIRMEE ou ANNULEE)
+     * côté destinataire dans le message et dans la conversation parente.
+     */
+    suspend fun updateWalkProposalStatus(
+        conversationId: String,
+        messageId: String?,
+        walkOrApptId: String?,
+        newStatus: WalkStatus,
+        responderId: String
+    ): Result<Unit> {
+        return try {
+            val convRef = db.collection("conversations").document(conversationId)
+            val messagesRef = convRef.collection("messages")
+            val statusUpdate = mapOf(
+                "walkStatus" to newStatus.name,
+                "walkRespondedBy" to responderId,
+                "walkRespondedAtMillis" to System.currentTimeMillis()
+            )
+            var updatedAnyMsg = false
+            if (!messageId.isNullOrBlank() &&
+                !messageId.startsWith("msg_") &&
+                !messageId.startsWith("invite_") &&
+                !messageId.startsWith("preview_")
+            ) {
+                try {
+                    messagesRef.document(messageId).update(statusUpdate).await()
+                    updatedAnyMsg = true
+                } catch (_: Exception) {}
+            }
+            if (!updatedAnyMsg && !walkOrApptId.isNullOrBlank()) {
+                val byWalk = messagesRef.whereEqualTo("walkInviteId", walkOrApptId).get().await()
+                byWalk.documents.forEach { it.reference.update(statusUpdate).await() }
+                val byAppt = messagesRef.whereEqualTo("apptId", walkOrApptId).get().await()
+                byAppt.documents.forEach { it.reference.update(statusUpdate).await() }
+            }
+            val convSnap = convRef.get().await()
+            @Suppress("UNCHECKED_CAST")
+            val existingWalk = convSnap.get("scheduledWalk") as? Map<String, Any>
+            if (existingWalk != null) {
+                val updatedWalkMap = existingWalk.toMutableMap().apply {
+                    put("status", newStatus.name)
+                }
+                convRef.update(
+                    mapOf(
+                        "scheduledWalk" to updatedWalkMap,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "Error updating walk proposal status in $conversationId", e)
+            Result.failure(e)
         }
     }
 
@@ -1017,7 +1189,13 @@ class FirestoreDogDatingRepository(
                     surveillanceReportCount = (doc.getLong("surveillanceReportCount") ?: 0L).toInt(),
                     surveillanceAiAuditSummary = doc.getString("surveillanceAiAuditSummary") ?: "",
                     surveillanceAiAuditRiskLevel = doc.getString("surveillanceAiAuditRiskLevel") ?: "",
-                    surveillanceAiAuditAtMillis = doc.getLong("surveillanceAiAuditAtMillis") ?: 0L
+                    surveillanceAiAuditAtMillis = doc.getLong("surveillanceAiAuditAtMillis") ?: 0L,
+                    lastActiveAtMillis = doc.getLong("lastActiveAtMillis")
+                        ?: doc.getTimestamp("updatedAt")?.toDate()?.time
+                        ?: 0L,
+                    isOnline = doc.getBoolean("isOnline") ?: false,
+                    dogAllergiesNote = doc.getString("dogAllergiesNote") ?: "",
+                    leashReactivityNote = doc.getString("leashReactivityNote") ?: ""
                 ),
                 dog = parsedDogs.firstOrNull() ?: firstDog,
                 dogs = if (hasPetVal) parsedDogs else emptyList(),
@@ -3047,6 +3225,100 @@ class FirestoreDogDatingRepository(
             if (e is kotlinx.coroutines.CancellationException) throw e
             Log.w(TAG, "Ignoring sponsor metric increment error for $adId: ${e.message}")
         }
+    }
+
+    // ==========================================
+    // ALERTES DANGERS EN TEMPS RÉEL (/danger_alerts)
+    // ==========================================
+
+    suspend fun saveDangerAlert(alert: DangerAlert): Result<Unit> {
+        return try {
+            val data = mapOf(
+                "id" to alert.id,
+                "type" to alert.type.name,
+                "title" to alert.title,
+                "sector" to alert.sector,
+                "locationDetails" to alert.locationDetails,
+                "description" to alert.description,
+                "authorName" to alert.authorName,
+                "timestampDisplay" to alert.timestampDisplay,
+                "confirmationsCount" to alert.confirmationsCount,
+                "isResolved" to alert.isResolved,
+                "latitude" to alert.latitude,
+                "longitude" to alert.longitude,
+                "createdAt" to System.currentTimeMillis()
+            )
+            db.collection("danger_alerts").document(alert.id).set(data, SetOptions.merge()).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "Error saving danger alert ${alert.id}", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun confirmDangerAlert(alertId: String): Result<Unit> {
+        return try {
+            db.collection("danger_alerts").document(alertId)
+                .update("confirmationsCount", FieldValue.increment(1L))
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "Error confirming danger alert $alertId", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun resolveDangerAlert(alertId: String, resolverId: String): Result<Unit> {
+        return try {
+            db.collection("danger_alerts").document(alertId)
+                .update(
+                    mapOf(
+                        "isResolved" to true,
+                        "resolvedAtMillis" to System.currentTimeMillis(),
+                        "resolvedByUserId" to resolverId
+                    )
+                )
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "Error resolving danger alert $alertId", e)
+            Result.failure(e)
+        }
+    }
+
+    fun observeDangerAlerts(): Flow<List<DangerAlert>> = callbackFlow {
+        val listener = db.collection("danger_alerts")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Error observing danger alerts", error)
+                    return@addSnapshotListener
+                }
+                val list = snapshot?.documents?.mapNotNull { doc ->
+                    val data = doc.data ?: return@mapNotNull null
+                    val typeName = data["type"] as? String ?: DangerType.AUTRE_DANGER.name
+                    val type = DangerType.entries.firstOrNull { it.name == typeName } ?: DangerType.AUTRE_DANGER
+                    DangerAlert(
+                        id = data["id"] as? String ?: doc.id,
+                        type = type,
+                        title = data["title"] as? String ?: "Alerte vigilance",
+                        sector = data["sector"] as? String ?: "France",
+                        locationDetails = data["locationDetails"] as? String ?: "",
+                        description = data["description"] as? String ?: "",
+                        authorName = data["authorName"] as? String ?: "Membre DogDate",
+                        timestampDisplay = data["timestampDisplay"] as? String ?: "Récent",
+                        confirmationsCount = (data["confirmationsCount"] as? Number)?.toInt() ?: 1,
+                        isResolved = data["isResolved"] as? Boolean ?: false,
+                        latitude = (data["latitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+                        longitude = (data["longitude"] as? Number)?.toDouble() ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LON
+                    )
+                } ?: emptyList()
+                trySend(list)
+            }
+        awaitClose { listener.remove() }
     }
 
     private fun formatTimestamp(timestamp: Timestamp?): String {

@@ -329,11 +329,15 @@ fun WazeMapReportsSection(
                     }
                     IconButton(
                         onClick = {
+                            val matchedSpot = com.example.data.DogDatingData.FRANCE_PARK_SPOTS.firstOrNull { spot ->
+                                report.locationName.contains(spot.name, ignoreCase = true) ||
+                                    report.sector.contains(spot.sector, ignoreCase = true)
+                            }
                             GoogleMapsHelper.openAreaMap(
                                 context = context,
-                                latitude = com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
-                                longitude = com.example.location.LocationHelper.DEFAULT_FRANCE_LON,
-                                query = report.locationName
+                                latitude = matchedSpot?.latitude ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LAT,
+                                longitude = matchedSpot?.longitude ?: com.example.location.LocationHelper.DEFAULT_FRANCE_LON,
+                                query = listOf(report.locationName, report.sector).filter { it.isNotBlank() }.joinToString(", ")
                             )
                         },
                         modifier = Modifier
@@ -361,7 +365,7 @@ fun WazeMapReportsSection(
 
     selectedTypeToAdd?.let { reportType ->
         var locationName by remember { mutableStateOf("") }
-        var sector by remember { mutableStateOf("France") }
+        var sector by remember { mutableStateOf("") }
         var note by remember { mutableStateOf("") }
 
         AlertDialog(
@@ -369,14 +373,17 @@ fun WazeMapReportsSection(
             title = { Text("${reportType.emoji} ${reportType.label}", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = locationName, onValueChange = { locationName = it }, label = { Text("Parc / Lieu précis") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = locationName, onValueChange = { locationName = it }, label = { Text("Parc / Lieu précis *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = sector, onValueChange = { sector = it }, label = { Text("Ville / Quartier") }, placeholder = { Text("Ex: Rennes, Lyon, Paris...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Détail utile pour les maîtres") }, maxLines = 3, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onAddReport(reportType, locationName, sector, note)
+                        val cleanLocation = locationName.trim().ifBlank { reportType.label }
+                        val cleanSector = sector.trim().ifBlank { "France" }
+                        onAddReport(reportType, cleanLocation, cleanSector, note.trim())
                         selectedTypeToAdd = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(reportType.colorHex))

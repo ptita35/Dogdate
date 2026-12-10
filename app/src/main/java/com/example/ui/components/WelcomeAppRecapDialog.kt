@@ -195,7 +195,7 @@ fun WelcomeAppRecapDialog(
                         stepNumber = "3",
                         emoji = "🌳",
                         title = "Rencontrez-vous dans la vraie vie",
-                        description = "Discutez en privé, proposez un café ou une balade dans un parc de votre ville. Après votre inscription, vous pourrez aussi personnaliser le logo et la barre de menu.",
+                        description = "Discutez en privé, activez votre Check-in au parc, choisissez un lieu de RDV et validez ensemble votre balade (accessible aussi en Mode Simplifié).",
                         accentColor = Color(0xFF2E7D32)
                     )
 
