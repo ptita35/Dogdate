@@ -112,6 +112,33 @@ describe('DogDate Rennes - Zero-Trust Firestore Security Rules', () => {
       isAdmin: false,
       isCertifiedMaster: false
     }));
+
+    // Le superviseur peut mettre à jour formule et certification même sur un profil hérité contenant d'anciens champs PII
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'dating_profiles', 'legacy_user'), {
+        id: 'legacy_user',
+        humanName: 'Legacy',
+        humanAge: 30,
+        dogName: 'Buddy',
+        email: 'legacy@example.com',
+        certificationPhotoUri: 'content://old',
+        isProAccount: true,
+        isPremium: true
+      });
+    });
+    const realAdminDb = getDb({ uid: 'admin_uid', token: { email: 'servicesp12345@gmail.com', email_verified: true } });
+    await assertSucceeds(setDoc(doc(realAdminDb, 'dating_profiles', 'legacy_user'), {
+      isProAccount: false,
+      isProSubscribed: false,
+      isPremium: false,
+      isCertifiedMaster: false,
+      certificationStatus: 'REJECTED'
+    }, { merge: true }));
+
+    // Un propriétaire ne peut pas écrire de PII lors d'une mise à jour
+    await assertFails(updateDoc(doc(dbA, 'dating_profiles', 'user_a'), {
+      email: 'alice@example.com'
+    }));
   });
 
   test('4. Messagerie privée /conversations et /swipes', async () => {

@@ -114,10 +114,7 @@ fun AdminOverviewTabContent(
     modifier: Modifier = Modifier
 ) {
     val pendingCertifs = remember(profiles, inboxItems) {
-        val profCount = profiles.count {
-            it.human.certificationStatus == "PENDING_VERIFICATION" ||
-                ((!it.human.certificationPhotoUri.isNullOrBlank() || !it.human.certificationPhotoBase64.isNullOrBlank()) && !it.human.isCertifiedMaster)
-        }
+        val profCount = profiles.count { com.example.model.AdminAccountHelper.isPendingCertification(it.human) }
         val inboxCount = inboxItems.count { !it.isProcessed && it.requestType.contains("CERTIF", ignoreCase = true) }
         maxOf(profCount, inboxCount)
     }

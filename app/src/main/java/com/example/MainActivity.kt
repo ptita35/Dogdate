@@ -411,10 +411,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                     com.example.utils.BackgroundEmailHelper.loadInboxItems(context).count { !it.isProcessed }
                 } else 0
             }
-            val adminPendingCertifs = uiState.profiles.count {
-                it.human.certificationStatus == "PENDING_VERIFICATION" ||
-                    ((!it.human.certificationPhotoUri.isNullOrBlank() || !it.human.certificationPhotoBase64.isNullOrBlank()) && !it.human.isCertifiedMaster)
-            }
+            val adminPendingCertifs = com.example.model.AdminAccountHelper
+                .mergeProfilesAndAdminUsers(uiState.profiles, uiState.adminUsers)
+                .count { com.example.model.AdminAccountHelper.isPendingCertification(it.human) }
             val adminOpenAlerts = uiState.moderationReports.count { it.status == "PENDING" || it.status.isBlank() } +
                 uiState.lostDogAlerts.count { !it.isFound } +
                 uiState.profiles.count { it.human.isUnderSurveillance }
@@ -1110,6 +1109,10 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             initialTab = uiState.initialAdminTab,
             onApproveCertification = { userId -> viewModel.approveCertification(userId) },
             onRejectCertification = { userId -> viewModel.rejectCertification(userId) },
+            onSetCertificationStatus = { userId, approve, onResult ->
+                if (approve) viewModel.approveCertification(userId, onResult)
+                else viewModel.rejectCertification(userId, onResult)
+            },
             onSendBroadcastMessage = { title, message, targetUserId -> viewModel.sendAdminBroadcastMessage(title, message, targetUserId) },
             onDeleteUser = { userId -> viewModel.deleteUserAdmin(userId) },
             onTakeModerationAction = { reportId, decision, details ->

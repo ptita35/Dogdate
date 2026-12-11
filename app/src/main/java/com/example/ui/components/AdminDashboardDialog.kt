@@ -88,6 +88,10 @@ fun AdminDashboardDialog(
     initialTab: AdminTab = AdminTab.OVERVIEW,
     onApproveCertification: (userId: String) -> Unit,
     onRejectCertification: (userId: String) -> Unit,
+    onSetCertificationStatus: (userId: String, approve: Boolean, onResult: (Boolean, String) -> Unit) -> Unit = { userId, approve, onResult ->
+        if (approve) onApproveCertification(userId) else onRejectCertification(userId)
+        onResult(true, if (approve) "Badge Maître Certifié 🛡️ accordé" else "Demande refusée ✕")
+    },
     onSendBroadcastMessage: (title: String, message: String, targetUserId: String?) -> Unit,
     onDeleteUser: (userId: String) -> Unit,
     onTakeModerationAction: (reportId: String, decision: String, details: String) -> Unit = { _, _, _ -> },
@@ -252,12 +256,14 @@ fun AdminDashboardDialog(
     // Compteurs pour badges d'onglets
     val unprocessedTicketsCount = remember(inboxItems) { inboxItems.count { !it.isProcessed } }
     val pendingCertifsCount = remember(profiles, inboxItems) {
-        val profCount = profiles.count {
-            it.human.certificationStatus == "PENDING_VERIFICATION" ||
-                ((!it.human.certificationPhotoUri.isNullOrBlank() || !it.human.certificationPhotoBase64.isNullOrBlank()) && !it.human.isCertifiedMaster)
+        val pendingProfiles = profiles.filter { AdminAccountHelper.isPendingCertification(it.human) }
+        val pendingProfileIds = pendingProfiles.map { it.id }.toSet()
+        val pendingInboxOnlyCount = inboxItems.count { item ->
+            !item.isProcessed &&
+                item.requestType.contains("CERTIF", ignoreCase = true) &&
+                (item.senderUserId.isBlank() || item.senderUserId !in pendingProfileIds)
         }
-        val inboxCount = inboxItems.count { !it.isProcessed && it.requestType.contains("CERTIF", ignoreCase = true) }
-        maxOf(profCount, inboxCount)
+        pendingProfiles.size + pendingInboxOnlyCount
     }
     val openAlertsCount = remember(reports, lostDogAlerts, profiles) {
         reports.count { it.status == "PENDING" || it.status.isBlank() } +
@@ -461,11 +467,8 @@ fun AdminDashboardDialog(
                     // 1. GESTION DES CERTIFICATIONS MAÎTRE
                     // ==========================================
                     AdminTab.CERTIFICATIONS -> {
-                        val pendingCertifications = remember(profiles, inboxItems) {
-                            profiles.filter {
-                                it.human.certificationStatus == "PENDING_VERIFICATION" ||
-                                    ((!it.human.certificationPhotoUri.isNullOrBlank() || !it.human.certificationPhotoBase64.isNullOrBlank()) && !it.human.isCertifiedMaster)
-                            }
+                        val pendingCertifications = remember(profiles) {
+                            profiles.filter { AdminAccountHelper.isPendingCertification(it.human) }
                         }
                         val pendingInboxCertifs = remember(pendingCertifications, inboxItems) {
                             val profileIds = pendingCertifications.map { it.id }.toSet()
@@ -585,28 +588,80 @@ fun AdminDashboardDialog(
                                             ) {
                                                 OutlinedButton(
                                                     onClick = {
-                                                        onRejectCertification(profile.id)
-                                                        Toast.makeText(context, "Demande refusée pour ${profile.human.name}", Toast.LENGTH_SHORT).show()
+                                                        onSetCertificationStatus(profile.id, false) { ok, message ->
+                                                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                                            if (ok) {
+                                                                val matchingTicketIds = inboxItems.filter { item ->
+                                                                    !item.isProcessed &&
+                                                                        item.requestType.contains("CERTIF", ignoreCase = true) &&
+                                                                        (item.senderUserId == profile.id ||
+                                                                            (profile.human.email.isNotBlank() && item.senderEmail.equals(profile.human.email, ignoreCase = true)))
+                                                                }.map { it.id }.toSet()
+                                                                matchingTicketIds.forEach { ticketId ->
+                                                                    BackgroundEmailHelper.replyToSupportTicket(
+                                                                        context = context,
+                                                                        itemId = ticketId,
+                                                                        replyText = "Certification refusée : merci de soumettre un nouveau selfie lisible avec le code.",
+                                                                        adminEmail = adminEmail,
+                                                                        newStatus = "RESOLU"
+                                                                    )
+                                                                }
+                                                                if (matchingTicketIds.isNotEmpty()) {
+                                                                    inboxItems = inboxItems.map { item ->
+                                                                        if (item.id in matchingTicketIds) {
+                                                                            item.copy(isProcessed = true, ticketStatus = "RESOLU")
+                                                                        } else item
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
                                                     },
                                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC62828)),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .heightIn(min = 48.dp)
+                                                        .testTag("certif_reject_button_${profile.id}")
                                                 ) {
                                                     Text("Refuser ✕", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                 }
 
                                                 Button(
                                                     onClick = {
-                                                        onApproveCertification(profile.id)
-                                                        Toast.makeText(context, "Badge Maître Certifié 🛡️ accordé à ${profile.human.name} !", Toast.LENGTH_SHORT).show()
+                                                        onSetCertificationStatus(profile.id, true) { ok, message ->
+                                                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                                            if (ok) {
+                                                                val matchingTicketIds = inboxItems.filter { item ->
+                                                                    !item.isProcessed &&
+                                                                        item.requestType.contains("CERTIF", ignoreCase = true) &&
+                                                                        (item.senderUserId == profile.id ||
+                                                                            (profile.human.email.isNotBlank() && item.senderEmail.equals(profile.human.email, ignoreCase = true)))
+                                                                }.map { it.id }.toSet()
+                                                                matchingTicketIds.forEach { ticketId ->
+                                                                    BackgroundEmailHelper.replyToSupportTicket(
+                                                                        context = context,
+                                                                        itemId = ticketId,
+                                                                        replyText = "Félicitations ! Votre badge Maître Certifié 🛡️ est désormais actif sur DogDate.",
+                                                                        adminEmail = adminEmail,
+                                                                        newStatus = "RESOLU"
+                                                                    )
+                                                                }
+                                                                if (matchingTicketIds.isNotEmpty()) {
+                                                                    inboxItems = inboxItems.map { item ->
+                                                                        if (item.id in matchingTicketIds) {
+                                                                            item.copy(isProcessed = true, ticketStatus = "RESOLU")
+                                                                        } else item
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
                                                     },
                                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .heightIn(min = 48.dp)
+                                                        .testTag("certif_approve_button_${profile.id}")
                                                 ) {
                                                     Text("Valider ✅", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                 }
@@ -693,22 +748,30 @@ fun AdminDashboardDialog(
                                                 OutlinedButton(
                                                     onClick = {
                                                         val targetId = item.senderUserId.ifBlank { item.senderEmail }
-                                                        onRejectCertification(targetId)
-                                                        BackgroundEmailHelper.replyToSupportTicket(
-                                                            context = context,
-                                                            itemId = item.id,
-                                                            replyText = "Certification refusée : merci de soumettre un nouveau selfie lisible avec le code.",
-                                                            adminEmail = adminEmail,
-                                                            newStatus = "RESOLU"
-                                                        )
-                                                        inboxItems = BackgroundEmailHelper.loadInboxItems(context)
-                                                        Toast.makeText(context, "Certification refusée pour ${item.userName}", Toast.LENGTH_SHORT).show()
+                                                        onSetCertificationStatus(targetId, false) { ok, message ->
+                                                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                                            if (ok) {
+                                                                BackgroundEmailHelper.replyToSupportTicket(
+                                                                    context = context,
+                                                                    itemId = item.id,
+                                                                    replyText = "Certification refusée : merci de soumettre un nouveau selfie lisible avec le code.",
+                                                                    adminEmail = adminEmail,
+                                                                    newStatus = "RESOLU"
+                                                                )
+                                                                inboxItems = inboxItems.map { existing ->
+                                                                    if (existing.id == item.id) {
+                                                                        existing.copy(isProcessed = true, ticketStatus = "RESOLU")
+                                                                    } else existing
+                                                                }
+                                                            }
+                                                        }
                                                     },
                                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC62828)),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .heightIn(min = 48.dp)
+                                                        .testTag("certif_inbox_reject_button_${item.id}")
                                                 ) {
                                                     Text("Refuser ✕", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                 }
@@ -716,22 +779,30 @@ fun AdminDashboardDialog(
                                                 Button(
                                                     onClick = {
                                                         val targetId = item.senderUserId.ifBlank { item.senderEmail }
-                                                        onApproveCertification(targetId)
-                                                        BackgroundEmailHelper.replyToSupportTicket(
-                                                            context = context,
-                                                            itemId = item.id,
-                                                            replyText = "Félicitations ! Votre badge Maître Certifié 🛡️ est désormais actif sur DogDate.",
-                                                            adminEmail = adminEmail,
-                                                            newStatus = "RESOLU"
-                                                        )
-                                                        inboxItems = BackgroundEmailHelper.loadInboxItems(context)
-                                                        Toast.makeText(context, "Badge Maître Certifié 🛡️ accordé à ${item.userName} !", Toast.LENGTH_SHORT).show()
+                                                        onSetCertificationStatus(targetId, true) { ok, message ->
+                                                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                                            if (ok) {
+                                                                BackgroundEmailHelper.replyToSupportTicket(
+                                                                    context = context,
+                                                                    itemId = item.id,
+                                                                    replyText = "Félicitations ! Votre badge Maître Certifié 🛡️ est désormais actif sur DogDate.",
+                                                                    adminEmail = adminEmail,
+                                                                    newStatus = "RESOLU"
+                                                                )
+                                                                inboxItems = inboxItems.map { existing ->
+                                                                    if (existing.id == item.id) {
+                                                                        existing.copy(isProcessed = true, ticketStatus = "RESOLU")
+                                                                    } else existing
+                                                                }
+                                                            }
+                                                        }
                                                     },
                                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .heightIn(min = 48.dp)
+                                                        .testTag("certif_inbox_approve_button_${item.id}")
                                                 ) {
                                                     Text("Valider ✅", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                 }
@@ -1052,17 +1123,16 @@ fun AdminDashboardDialog(
 
                                                 OutlinedButton(
                                                     onClick = {
-                                                        if (profile.human.isCertifiedMaster) {
-                                                            onRejectCertification(profile.id)
-                                                            Toast.makeText(context, "Badge certifié retiré pour ${profile.human.name}", Toast.LENGTH_SHORT).show()
-                                                        } else {
-                                                            onApproveCertification(profile.id)
-                                                            Toast.makeText(context, "Badge 🛡️ accordé à ${profile.human.name}", Toast.LENGTH_SHORT).show()
+                                                        val grant = !profile.human.isCertifiedMaster
+                                                        onSetCertificationStatus(profile.id, grant) { _, message ->
+                                                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                                                         }
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("user_certif_toggle_button_${profile.id}")
                                                 ) {
                                                     Text(
                                                         text = if (profile.human.isCertifiedMaster) "Retirer 🛡️" else "+ Certifier 🛡️",
@@ -2562,7 +2632,9 @@ fun AdminDashboardDialog(
                 onSetUserPlanPreset(freshProfile.id, preset, onResult)
             },
             onToggleCertif = { grant ->
-                if (grant) onApproveCertification(freshProfile.id) else onRejectCertification(freshProfile.id)
+                onSetCertificationStatus(freshProfile.id, grant) { _, message ->
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                }
             },
             onRequestSurveillance = {
                 surveillancePromptTarget = freshProfile.id to freshProfile.human.name

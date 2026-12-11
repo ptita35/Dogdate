@@ -1475,12 +1475,20 @@ class FirestoreDogDatingRepository(
                 "certificationStatus" to "PENDING_VERIFICATION",
                 "isCertifiedMaster" to false
             )
-            val publicStatusPayload = mapOf(
+            val publicStatusPayload = mutableMapOf<String, Any>(
                 "certificationStatus" to "PENDING_VERIFICATION",
                 "isCertifiedMaster" to false
             )
             db.collection("users").document(userId).set(privatePayload, SetOptions.merge()).await()
-            db.collection("dating_profiles").document(userId).set(publicStatusPayload, SetOptions.merge()).await()
+            val datingRef = db.collection("dating_profiles").document(userId)
+            val datingSnap = try { datingRef.get().await() } catch (_: Exception) { null }
+            if (datingSnap != null && datingSnap.exists()) {
+                val legacyKeys = listOf("email", "phoneNumber", "certificationPhotoUri", "certificationPhotoBase64", "certificationText")
+                legacyKeys.forEach { key ->
+                    if (datingSnap.contains(key)) publicStatusPayload[key] = FieldValue.delete()
+                }
+                datingRef.set(publicStatusPayload, SetOptions.merge()).await()
+            }
             true
         } catch (e: Exception) {
             Log.w(TAG, "Error saving certification preview for $userId: ${e.message}")
@@ -1488,28 +1496,67 @@ class FirestoreDogDatingRepository(
         }
     }
 
-    suspend fun updateCertification(userIdOrEmail: String, isCertified: Boolean, status: String): Boolean {
+    suspend fun updateCertificationAdmin(
+        userIdOrEmail: String,
+        isCertified: Boolean,
+        status: String
+    ): Result<Unit> {
+        if (!com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(auth.currentUser)) {
+            return Result.failure(IllegalStateException("Session superviseur Gmail non vérifiée."))
+        }
+        val rawKey = userIdOrEmail.trim()
+        if (rawKey.isBlank()) {
+            return Result.failure(IllegalArgumentException("Identifiant utilisateur vide."))
+        }
         return try {
-            val updates = mapOf(
-                "isCertifiedMaster" to isCertified,
-                "certificationStatus" to status
-            )
             val resolvedIds = mutableSetOf<String>()
-            if (!userIdOrEmail.contains("@")) {
-                resolvedIds.add(userIdOrEmail)
+            if (!rawKey.contains("@")) {
+                resolvedIds.add(rawKey)
             } else {
-                val usersSnap = db.collection("users").whereEqualTo("email", userIdOrEmail).get().await()
+                val usersSnap = db.collection("users").whereEqualTo("email", rawKey).get().await()
                 usersSnap.documents.forEach { resolvedIds.add(it.id) }
             }
-            for (uid in resolvedIds) {
-                db.collection("users").document(uid).set(updates, SetOptions.merge()).await()
-                db.collection("dating_profiles").document(uid).set(updates, SetOptions.merge()).await()
+            if (resolvedIds.isEmpty()) {
+                return Result.failure(IllegalStateException("Aucun compte trouvé pour $rawKey."))
             }
-            true
+
+            val privateUpdates = mutableMapOf<String, Any>(
+                "isCertifiedMaster" to isCertified,
+                "certificationStatus" to status,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (status == "REJECTED") {
+                privateUpdates["certificationPhotoUri"] = ""
+                privateUpdates["certificationPhotoBase64"] = FieldValue.delete()
+                privateUpdates["certificationText"] = ""
+            }
+
+            val legacyKeys = listOf("email", "phoneNumber", "certificationPhotoUri", "certificationPhotoBase64", "certificationText")
+            for (uid in resolvedIds) {
+                db.collection("users").document(uid).set(privateUpdates, SetOptions.merge()).await()
+                val datingRef = db.collection("dating_profiles").document(uid)
+                val datingSnap = try { datingRef.get().await() } catch (_: Exception) { null }
+                if (datingSnap != null && datingSnap.exists()) {
+                    val publicUpdates = mutableMapOf<String, Any>(
+                        "isCertifiedMaster" to isCertified,
+                        "certificationStatus" to status,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    legacyKeys.forEach { key ->
+                        if (datingSnap.contains(key)) publicUpdates[key] = FieldValue.delete()
+                    }
+                    datingRef.set(publicUpdates, SetOptions.merge()).await()
+                }
+            }
+            Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "Error updating certification", e)
-            false
+            Result.failure(e)
         }
+    }
+
+    suspend fun updateCertification(userIdOrEmail: String, isCertified: Boolean, status: String): Boolean {
+        return updateCertificationAdmin(userIdOrEmail, isCertified, status).isSuccess
     }
 
     suspend fun sendAdminBroadcast(
@@ -2111,6 +2158,7 @@ class FirestoreDogDatingRepository(
                 publicUpdates["proBusinessName"] = cleanBiz
             }
 
+            val legacyKeys = listOf("email", "phoneNumber", "certificationPhotoUri", "certificationPhotoBase64", "certificationText")
             for (uid in targetIds) {
                 db.collection("users").document(uid).set(userUpdates, SetOptions.merge()).await()
                 val datingRef = db.collection("dating_profiles").document(uid)
@@ -2120,7 +2168,11 @@ class FirestoreDogDatingRepository(
                     null
                 }
                 if (datingSnap != null && datingSnap.exists()) {
-                    datingRef.set(publicUpdates, SetOptions.merge()).await()
+                    val scrubbedPublicUpdates = publicUpdates.toMutableMap()
+                    legacyKeys.forEach { key ->
+                        if (datingSnap.contains(key)) scrubbedPublicUpdates[key] = FieldValue.delete()
+                    }
+                    datingRef.set(scrubbedPublicUpdates, SetOptions.merge()).await()
                 }
             }
             Result.success(Unit)

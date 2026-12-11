@@ -1531,6 +1531,13 @@ enum class AdminUserPlanPreset(
 }
 
 object AdminAccountHelper {
+    fun isPendingCertification(human: HumanProfile): Boolean {
+        if (human.isCertifiedMaster) return false
+        if (human.certificationStatus == "PENDING_VERIFICATION") return true
+        if (human.certificationStatus == "REJECTED" || human.certificationStatus == "CERTIFIED") return false
+        return !human.certificationPhotoUri.isNullOrBlank() || !human.certificationPhotoBase64.isNullOrBlank()
+    }
+
     fun resolvePlanPreset(human: HumanProfile): AdminUserPlanPreset = when {
         human.isProSubscribed && human.isPremium -> AdminUserPlanPreset.PRO_PREMIUM
         human.isProSubscribed -> AdminUserPlanPreset.PRO_PLUS
@@ -1558,19 +1565,31 @@ object AdminAccountHelper {
         val usersById = adminUsers.associateBy { it.id }
         val merged = datingProfiles.map { publicProfile ->
             val privateUser = usersById[publicProfile.id] ?: return@map publicProfile
+            val resolvedCertStatus = privateUser.human.certificationStatus.takeIf { it != "NOT_REQUESTED" }
+                ?: publicProfile.human.certificationStatus
+            val resolvedCertified = when (resolvedCertStatus) {
+                "CERTIFIED" -> true
+                "REJECTED", "PENDING_VERIFICATION" -> false
+                else -> privateUser.human.isCertifiedMaster || publicProfile.human.isCertifiedMaster
+            }
+            val isRejected = resolvedCertStatus == "REJECTED"
             publicProfile.copy(
                 human = publicProfile.human.copy(
                     email = privateUser.human.email.ifBlank { publicProfile.human.email },
                     isProAccount = privateUser.human.isProAccount,
                     isProSubscribed = privateUser.human.isProSubscribed,
                     isPremium = privateUser.human.isPremium,
-                    isCertifiedMaster = privateUser.human.isCertifiedMaster || publicProfile.human.isCertifiedMaster,
-                    certificationStatus = privateUser.human.certificationStatus.takeIf { it != "NOT_REQUESTED" }
-                        ?: publicProfile.human.certificationStatus,
-                    certificationPhotoBase64 = privateUser.human.certificationPhotoBase64
-                        ?: publicProfile.human.certificationPhotoBase64,
-                    certificationPhotoUri = privateUser.human.certificationPhotoUri
-                        ?: publicProfile.human.certificationPhotoUri,
+                    isCertifiedMaster = resolvedCertified,
+                    certificationStatus = resolvedCertStatus,
+                    certificationPhotoBase64 = if (isRejected) null else {
+                        privateUser.human.certificationPhotoBase64 ?: publicProfile.human.certificationPhotoBase64
+                    },
+                    certificationPhotoUri = if (isRejected) null else {
+                        privateUser.human.certificationPhotoUri ?: publicProfile.human.certificationPhotoUri
+                    },
+                    certificationText = if (isRejected) "" else {
+                        privateUser.human.certificationText.ifBlank { publicProfile.human.certificationText }
+                    },
                     proBusinessName = privateUser.human.proBusinessName.ifBlank { publicProfile.human.proBusinessName },
                     isAdmin = privateUser.human.isAdmin || publicProfile.human.isAdmin
                 )

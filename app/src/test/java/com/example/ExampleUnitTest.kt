@@ -1243,4 +1243,63 @@ class ExampleUnitTest {
     )
     assertTrue(merged.any { it.id == "user_only_private" && it.human.email == "sophie@dogdate.fr" })
   }
+
+  @Test
+  fun `admin certification helper excludes rejected and certified accounts even when stale photos remain`() {
+    val pendingHuman = com.example.model.HumanProfile(
+      id = "u_pending",
+      name = "Nina",
+      age = 27,
+      profession = "Photographe",
+      city = "Rennes",
+      distanceKm = 1.0,
+      bio = "",
+      favoriteSpots = emptyList(),
+      walkHabits = "",
+      isCertifiedMaster = false,
+      certificationStatus = "PENDING_VERIFICATION",
+      certificationPhotoBase64 = "abc123",
+      certificationText = "CODE-99"
+    )
+    assertTrue(com.example.model.AdminAccountHelper.isPendingCertification(pendingHuman))
+
+    val rejectedWithStalePhoto = pendingHuman.copy(certificationStatus = "REJECTED")
+    assertFalse(com.example.model.AdminAccountHelper.isPendingCertification(rejectedWithStalePhoto))
+
+    val certifiedEvenIfStatusLagging = pendingHuman.copy(isCertifiedMaster = true, certificationStatus = "PENDING_VERIFICATION")
+    assertFalse(com.example.model.AdminAccountHelper.isPendingCertification(certifiedEvenIfStatusLagging))
+
+    val publicProfileWithStalePhoto = com.example.model.DatingProfile(
+      id = "u_pending",
+      human = pendingHuman,
+      dog = com.example.model.DogProfile(
+        name = "Rex",
+        breed = com.example.model.DogBreed.LABRADOR,
+        ageYears = 3,
+        size = com.example.model.DogSize.MOYEN,
+        energy = com.example.model.DogEnergy.EQUILIBRE
+      ),
+      compatibilityPercentage = 85
+    )
+    val rejectedPrivateUser = publicProfileWithStalePhoto.copy(
+      human = pendingHuman.copy(
+        isCertifiedMaster = false,
+        certificationStatus = "REJECTED",
+        certificationPhotoBase64 = null,
+        certificationPhotoUri = null,
+        certificationText = ""
+      )
+    )
+    val merged = com.example.model.AdminAccountHelper.mergeProfilesAndAdminUsers(
+      datingProfiles = listOf(publicProfileWithStalePhoto),
+      adminUsers = listOf(rejectedPrivateUser)
+    )
+    val mergedNina = merged.first { it.id == "u_pending" }
+    assertEquals("REJECTED", mergedNina.human.certificationStatus)
+    assertFalse(mergedNina.human.isCertifiedMaster)
+    assertNull(mergedNina.human.certificationPhotoBase64)
+    assertNull(mergedNina.human.certificationPhotoUri)
+    assertEquals("", mergedNina.human.certificationText)
+    assertFalse(com.example.model.AdminAccountHelper.isPendingCertification(mergedNina.human))
+  }
 }

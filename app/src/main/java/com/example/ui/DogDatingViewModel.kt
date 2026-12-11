@@ -1083,6 +1083,7 @@ class DogDatingViewModel(
                 if (remote != null) {
                     val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
                     _uiState.update { state ->
+                        val isRejected = remote.certificationStatus == "REJECTED"
                         val updated = state.userProfile.copy(
                             isProAccount = remote.isProAccount || remote.isProSubscribed,
                             isProSubscribed = remote.isProSubscribed,
@@ -1090,6 +1091,8 @@ class DogDatingViewModel(
                             subscriptionProductId = remote.subscriptionProductId,
                             isCertifiedMaster = remote.isCertifiedMaster,
                             certificationStatus = remote.certificationStatus,
+                            certificationPhotoUri = if (isRejected) null else (remote.certificationPhotoUri ?: state.userProfile.certificationPhotoUri),
+                            certificationText = if (isRejected) "" else remote.certificationText.ifBlank { state.userProfile.certificationText },
                             proBusinessName = remote.proBusinessName.ifBlank { state.userProfile.proBusinessName }
                         )
                         saveUserProfileToPrefs(prefs, updated)
@@ -3874,7 +3877,15 @@ class DogDatingViewModel(
         }
     }
 
-    fun approveCertification(userId: String) {
+    fun approveCertification(userId: String, onResult: ((Boolean, String) -> Unit)? = null) {
+        if (!isCurrentUserAdmin()) {
+            onResult?.invoke(false, "Action refusée : session superviseur Gmail non vérifiée.")
+            return
+        }
+        val previousSnapshot = AdminAccountHelper.mergeProfilesAndAdminUsers(_uiState.value.profiles, _uiState.value.adminUsers)
+            .find { it.id == userId || it.human.email.equals(userId, ignoreCase = true) }
+        val targetName = previousSnapshot?.human?.name ?: "Ce membre"
+
         _uiState.update { state ->
             val updateList = { list: List<DatingProfile> ->
                 list.map { p ->
@@ -3897,17 +3908,54 @@ class DogDatingViewModel(
         }
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
         saveUserProfileToPrefs(prefs, _uiState.value.userProfile)
+        val repo = repository
+        if (repo == null) {
+            onResult?.invoke(false, "Connexion Cloud Firestore indisponible.")
+            return
+        }
         viewModelScope.launch {
-            repository?.updateCertification(userId, isCertified = true, status = "CERTIFIED")
+            val res = repo.updateCertificationAdmin(userId, isCertified = true, status = "CERTIFIED")
+            res.onSuccess {
+                onResult?.invoke(true, "Badge Maître Certifié 🛡️ accordé à $targetName !")
+            }.onFailure { err ->
+                if (previousSnapshot != null) {
+                    _uiState.update { state ->
+                        val revert = { list: List<DatingProfile> ->
+                            list.map { p -> if (p.id == previousSnapshot.id) previousSnapshot else p }
+                        }
+                        state.copy(
+                            profiles = revert(state.profiles),
+                            adminUsers = revert(state.adminUsers)
+                        )
+                    }
+                }
+                onResult?.invoke(false, "Échec validation : ${err.localizedMessage ?: "erreur Firestore"}")
+            }
         }
     }
 
-    fun rejectCertification(userId: String) {
+    fun rejectCertification(userId: String, onResult: ((Boolean, String) -> Unit)? = null) {
+        if (!isCurrentUserAdmin()) {
+            onResult?.invoke(false, "Action refusée : session superviseur Gmail non vérifiée.")
+            return
+        }
+        val previousSnapshot = AdminAccountHelper.mergeProfilesAndAdminUsers(_uiState.value.profiles, _uiState.value.adminUsers)
+            .find { it.id == userId || it.human.email.equals(userId, ignoreCase = true) }
+        val targetName = previousSnapshot?.human?.name ?: "Ce membre"
+
         _uiState.update { state ->
             val updateList = { list: List<DatingProfile> ->
                 list.map { p ->
                     if (p.id == userId || p.human.email.equals(userId, ignoreCase = true)) {
-                        p.copy(human = p.human.copy(isCertifiedMaster = false, certificationStatus = "REJECTED"))
+                        p.copy(
+                            human = p.human.copy(
+                                isCertifiedMaster = false,
+                                certificationStatus = "REJECTED",
+                                certificationPhotoUri = null,
+                                certificationPhotoBase64 = null,
+                                certificationText = ""
+                            )
+                        )
                     } else p
                 }
             }
@@ -3915,7 +3963,12 @@ class DogDatingViewModel(
                 state.firebaseUserId == userId ||
                 (userId.contains("@") && state.userProfile.email.equals(userId, ignoreCase = true))
             val updatedUser = if (isSelf) {
-                state.userProfile.copy(isCertifiedMaster = false, certificationStatus = "REJECTED")
+                state.userProfile.copy(
+                    isCertifiedMaster = false,
+                    certificationStatus = "REJECTED",
+                    certificationPhotoUri = null,
+                    certificationText = ""
+                )
             } else state.userProfile
             state.copy(
                 profiles = updateList(state.profiles),
@@ -3925,8 +3978,29 @@ class DogDatingViewModel(
         }
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
         saveUserProfileToPrefs(prefs, _uiState.value.userProfile)
+        val repo = repository
+        if (repo == null) {
+            onResult?.invoke(false, "Connexion Cloud Firestore indisponible.")
+            return
+        }
         viewModelScope.launch {
-            repository?.updateCertification(userId, isCertified = false, status = "REJECTED")
+            val res = repo.updateCertificationAdmin(userId, isCertified = false, status = "REJECTED")
+            res.onSuccess {
+                onResult?.invoke(true, "Demande refusée pour $targetName ✕")
+            }.onFailure { err ->
+                if (previousSnapshot != null) {
+                    _uiState.update { state ->
+                        val revert = { list: List<DatingProfile> ->
+                            list.map { p -> if (p.id == previousSnapshot.id) previousSnapshot else p }
+                        }
+                        state.copy(
+                            profiles = revert(state.profiles),
+                            adminUsers = revert(state.adminUsers)
+                        )
+                    }
+                }
+                onResult?.invoke(false, "Échec du refus : ${err.localizedMessage ?: "erreur Firestore"}")
+            }
         }
     }
 

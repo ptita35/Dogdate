@@ -17,7 +17,8 @@ service cloud.firestore {
     // Superviseur vérifié par Google (email + email_verified obligatoire contre l'usurpation)
     function isAdmin() {
       return isSignedIn()
-        && request.auth.token.email == 'servicesp12345@gmail.com'
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'servicesp12345@gmail.com'
         && request.auth.token.email_verified == true;
     }
 
@@ -99,18 +100,17 @@ service cloud.firestore {
             && incoming().get('isUnderSurveillance', false) == false
             && (!('humanAge' in incoming()) || isValidAdultAge(incoming().humanAge)))
         );
-      allow update: if !incoming().keys().hasAny(['email', 'phoneNumber', 'certificationPhotoUri', 'certificationPhotoBase64', 'certificationText'])
-        && (
-          isAdmin() ||
-          (isOwner(profileId)
-            && incoming().get('isAdmin', false) == existing().get('isAdmin', false)
-            && incoming().get('isCertifiedMaster', false) == existing().get('isCertifiedMaster', false)
-            && incoming().get('isUnderSurveillance', false) == existing().get('isUnderSurveillance', false)
-            && incoming().get('surveillanceReportCount', 0) == existing().get('surveillanceReportCount', 0)
-            && (!('humanAge' in incoming().diff(existing()).affectedKeys()
-                  || 'isAdultVerified' in incoming().diff(existing()).affectedKeys())
-                || isValidAdultAge(incoming().get('humanAge', 0))))
-        );
+      allow update: if isAdmin() || (
+        !incoming().diff(existing()).affectedKeys().hasAny(['email', 'phoneNumber', 'certificationPhotoUri', 'certificationPhotoBase64', 'certificationText'])
+        && isOwner(profileId)
+        && incoming().get('isAdmin', false) == existing().get('isAdmin', false)
+        && incoming().get('isCertifiedMaster', false) == existing().get('isCertifiedMaster', false)
+        && incoming().get('isUnderSurveillance', false) == existing().get('isUnderSurveillance', false)
+        && incoming().get('surveillanceReportCount', 0) == existing().get('surveillanceReportCount', 0)
+        && (!('humanAge' in incoming().diff(existing()).affectedKeys()
+              || 'isAdultVerified' in incoming().diff(existing()).affectedKeys())
+            || isValidAdultAge(incoming().get('humanAge', 0)))
+      );
       allow delete: if isOwner(profileId) || isAdmin();
     }
 
