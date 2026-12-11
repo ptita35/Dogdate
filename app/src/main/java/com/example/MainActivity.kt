@@ -357,6 +357,7 @@ fun DogDatingApp(activityIntent: Intent? = null) {
     val effectiveUidForProposals = viewModel.getEffectiveUserId()
     val pendingWalkProposalsCount = remember(uiState.matches, effectiveUidForProposals) {
         uiState.matches.count { match ->
+            if (com.example.model.MatchSafetyHelper.isAdminOrOfficialMatch(match)) return@count false
             val sw = match.scheduledWalk
             val hasPendingScheduledWalk = sw != null &&
                 sw.status == WalkStatus.PROPOSEE &&
@@ -1094,9 +1095,15 @@ fun DogDatingApp(activityIntent: Intent? = null) {
 
     // Modal 12: Admin Supervisor Dashboard
     if (uiState.isAdminDialogOpen && isSupervisor) {
+        val mergedAdminProfiles = remember(uiState.profiles, uiState.adminUsers) {
+            com.example.model.AdminAccountHelper.mergeProfilesAndAdminUsers(
+                datingProfiles = uiState.profiles,
+                adminUsers = uiState.adminUsers
+            )
+        }
         com.example.ui.components.AdminDashboardDialog(
             adminEmail = uiState.userProfile.email.ifBlank { uiState.firebaseAuthEmail ?: com.example.utils.BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL },
-            profiles = uiState.profiles,
+            profiles = mergedAdminProfiles,
             liveCheckIns = uiState.liveParkCheckIns,
             reports = uiState.moderationReports,
             lostDogAlerts = uiState.lostDogAlerts,
@@ -1131,6 +1138,9 @@ fun DogDatingApp(activityIntent: Intent? = null) {
             onSuggestAiAnnouncement = { hint -> viewModel.suggestAdminAnnouncement(hint) },
             onToggleUserPremium = { userId, isPrem -> viewModel.toggleUserPremiumAdmin(userId, isPrem) },
             onToggleUserProSubscribed = { userId, isProSub -> viewModel.toggleUserProSubscribedAdmin(userId, isProSub) },
+            onSetUserPlanPreset = { userId, preset, onResult ->
+                viewModel.setUserPlanPresetAdmin(userId, preset, onResult)
+            },
             sponsorAds = uiState.sponsorAds,
             onSaveSponsorAd = { sponsorName, title, desc, category, promoCode, ctaLabel, targetUrl ->
                 viewModel.saveSponsorAdAdmin(sponsorName, title, desc, category, promoCode, ctaLabel, targetUrl)

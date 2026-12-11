@@ -1058,4 +1058,189 @@ class ExampleUnitTest {
       com.example.ui.components.AppWallpaperStyle.fromStorageKey("UNKNOWN")
     )
   }
+
+  @Test
+  fun `match safety helper excludes official admin and DogDate France accounts from walk lists`() {
+    val regularProfile = com.example.model.DatingProfile(
+      id = "user_claire",
+      human = com.example.model.HumanProfile(
+        id = "h_claire",
+        name = "Claire",
+        age = 28,
+        profession = "Archéologue",
+        city = "Rennes",
+        distanceKm = 1.5,
+        bio = "",
+        favoriteSpots = emptyList(),
+        walkHabits = ""
+      ),
+      dog = com.example.model.DogProfile(
+        name = "Paco",
+        breed = com.example.model.DogBreed.BEAGLE,
+        ageYears = 3,
+        size = com.example.model.DogSize.MOYEN,
+        energy = com.example.model.DogEnergy.EQUILIBRE
+      ),
+      compatibilityPercentage = 88
+    )
+    val officialAdminMatch = com.example.model.MatchItem(
+      id = "match_admin_official",
+      profile = regularProfile.copy(
+        id = "admin_official_support",
+        human = regularProfile.human.copy(id = "admin_official_support", name = "Équipe DogDate ⚡ (Admin)", isAdmin = true)
+      ),
+      matchedDate = "Officiel"
+    )
+    val dogDateFranceAdminMatch = com.example.model.MatchItem(
+      id = "match_dogdate_france",
+      profile = regularProfile.copy(
+        id = "uid_admin_fr",
+        human = regularProfile.human.copy(id = "uid_admin_fr", name = "DogDate France", isAdmin = true)
+      ),
+      matchedDate = "Aujourd'hui"
+    )
+    val normalMatch = com.example.model.MatchItem(
+      id = "match_claire",
+      profile = regularProfile,
+      matchedDate = "Aujourd'hui"
+    )
+
+    val filtered = com.example.model.MatchSafetyHelper.filterWalkEligibleMatches(
+      listOf(officialAdminMatch, dogDateFranceAdminMatch, normalMatch)
+    )
+    assertEquals(listOf("match_claire"), filtered.map { it.id })
+  }
+
+  @Test
+  fun `support ticket auto-purge expires only processed tickets older than 7 days`() {
+    val now = 2_000_000_000_000L
+    val sevenDaysMs = com.example.utils.BackgroundEmailHelper.PROCESSED_TICKET_RETENTION_MILLIS
+    val baseTicket = com.example.model.AdminInboxItem(
+      id = "t1",
+      userName = "Camille",
+      senderEmail = "camille@rennes.fr",
+      subject = "Question",
+      message = "Bonjour",
+      timestampMillis = now - (10L * 24L * 60L * 60L * 1000L),
+      isProcessed = false
+    )
+
+    // Non traité même > 10 jours -> conservé
+    assertFalse(com.example.utils.BackgroundEmailHelper.isExpiredProcessedTicket(baseTicket, now))
+
+    // Traité récemment (il y a 2 jours) même si ticket créé il y a 10 jours -> conservé
+    val recentlyProcessed = baseTicket.copy(
+      isProcessed = true,
+      adminRepliedAtMillis = now - (2L * 24L * 60L * 60L * 1000L)
+    )
+    assertEquals(
+      now - (2L * 24L * 60L * 60L * 1000L),
+      com.example.utils.BackgroundEmailHelper.processedReferenceTimestampMillis(recentlyProcessed)
+    )
+    assertFalse(com.example.utils.BackgroundEmailHelper.isExpiredProcessedTicket(recentlyProcessed, now))
+
+    // Traité il y a exactement 7 jours -> expiré
+    val expiredByReply = baseTicket.copy(
+      isProcessed = true,
+      adminRepliedAtMillis = now - sevenDaysMs
+    )
+    assertTrue(com.example.utils.BackgroundEmailHelper.isExpiredProcessedTicket(expiredByReply, now))
+
+    // Traité sans adminRepliedAtMillis renseigné -> fallback sur timestampMillis (10 jours -> expiré)
+    val expiredByTimestamp = baseTicket.copy(isProcessed = true, adminRepliedAtMillis = 0L)
+    assertEquals(
+      baseTicket.timestampMillis,
+      com.example.utils.BackgroundEmailHelper.processedReferenceTimestampMillis(expiredByTimestamp)
+    )
+    assertTrue(com.example.utils.BackgroundEmailHelper.isExpiredProcessedTicket(expiredByTimestamp, now))
+  }
+
+  @Test
+  fun `admin account helper resolves presets applies plans and merges private users with public profiles`() {
+    val baseProfile = com.example.model.DatingProfile(
+      id = "user_42",
+      human = com.example.model.HumanProfile(
+        id = "user_42",
+        name = "Lucas",
+        age = 31,
+        profession = "Éducateur",
+        city = "Rennes",
+        distanceKm = 2.0,
+        bio = "",
+        favoriteSpots = emptyList(),
+        walkHabits = ""
+      ),
+      dog = com.example.model.DogProfile(
+        name = "Milo",
+        breed = com.example.model.DogBreed.BORDER_COLLIE,
+        ageYears = 4,
+        size = com.example.model.DogSize.MOYEN,
+        energy = com.example.model.DogEnergy.TRES_ACTIF
+      ),
+      compatibilityPercentage = 90
+    )
+
+    assertEquals(
+      com.example.model.AdminUserPlanPreset.STANDARD,
+      com.example.model.AdminAccountHelper.resolvePlanPreset(baseProfile.human)
+    )
+
+    val proPlusProfile = com.example.model.AdminAccountHelper.applyPlanToProfile(
+      baseProfile,
+      com.example.model.AdminUserPlanPreset.PRO_PLUS
+    )
+    assertTrue(proPlusProfile.human.isProAccount)
+    assertTrue(proPlusProfile.human.isProSubscribed)
+    assertFalse(proPlusProfile.human.isPremium)
+    assertEquals(
+      com.example.model.AdminUserPlanPreset.PRO_PLUS,
+      com.example.model.AdminAccountHelper.resolvePlanPreset(proPlusProfile.human)
+    )
+
+    val proPremiumProfile = com.example.model.AdminAccountHelper.applyPlanToProfile(
+      proPlusProfile,
+      com.example.model.AdminUserPlanPreset.PRO_PREMIUM
+    )
+    assertTrue(proPremiumProfile.human.isProAccount)
+    assertTrue(proPremiumProfile.human.isProSubscribed)
+    assertTrue(proPremiumProfile.human.isPremium)
+    assertEquals(
+      com.example.model.AdminUserPlanPreset.PRO_PREMIUM,
+      com.example.model.AdminAccountHelper.resolvePlanPreset(proPremiumProfile.human)
+    )
+
+    val onlyInUsersAccount = baseProfile.copy(
+      id = "user_only_private",
+      human = baseProfile.human.copy(
+        id = "user_only_private",
+        name = "Sophie",
+        email = "sophie@dogdate.fr",
+        hasPet = false,
+        isPremium = true
+      )
+    )
+    val privateUpdatedPublic = baseProfile.copy(
+      human = baseProfile.human.copy(
+        email = "lucas@rennes.fr",
+        isProAccount = true,
+        isPremium = true,
+        isProSubscribed = false
+      )
+    )
+
+    val merged = com.example.model.AdminAccountHelper.mergeProfilesAndAdminUsers(
+      datingProfiles = listOf(baseProfile),
+      adminUsers = listOf(privateUpdatedPublic, onlyInUsersAccount)
+    )
+    assertEquals(2, merged.size)
+    val mergedLucas = merged.first { it.id == "user_42" }
+    assertEquals("lucas@rennes.fr", mergedLucas.human.email)
+    assertTrue(mergedLucas.human.isProAccount)
+    assertTrue(mergedLucas.human.isPremium)
+    assertEquals(
+      com.example.model.AdminUserPlanPreset.PRO_PREMIUM,
+      com.example.model.AdminAccountHelper.resolvePlanPreset(mergedLucas.human)
+    )
+    assertTrue(merged.any { it.id == "user_only_private" && it.human.email == "sophie@dogdate.fr" })
+  }
 }

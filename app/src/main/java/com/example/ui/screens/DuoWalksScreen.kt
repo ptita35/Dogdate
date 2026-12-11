@@ -41,6 +41,7 @@ import com.example.ui.components.WalkCompatibilityCard
 import com.example.model.DatingProfile
 import com.example.model.DuoWalkInvitation
 import com.example.model.MatchItem
+import com.example.model.MatchSafetyHelper
 import com.example.model.WalkStatus
 import com.example.ui.theme.*
 import com.example.utils.ImageStorageHelper
@@ -68,8 +69,11 @@ fun DuoWalksScreen(
     var currentViewMode by remember { mutableStateOf(WalkViewMode.LIST) }
     var targetWalkForPhoto by remember { mutableStateOf<String?>(null) }
 
-    val walks = remember(matches) {
-        matches.mapNotNull { match ->
+    val walkEligibleMatches = remember(matches) {
+        MatchSafetyHelper.filterWalkEligibleMatches(matches)
+    }
+    val walks = remember(walkEligibleMatches) {
+        walkEligibleMatches.mapNotNull { match ->
             match.scheduledWalk?.let { walk -> match to walk }
         }
     }
@@ -259,8 +263,8 @@ fun DuoWalksScreen(
                 }
             }
 
-            // Section: Available Matches to invite
-            if (matches.isNotEmpty()) {
+            // Section: Available Matches to invite (hors compte admin officiel)
+            if (walkEligibleMatches.isNotEmpty()) {
                 item {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
@@ -271,7 +275,7 @@ fun DuoWalksScreen(
                     )
                 }
 
-                items(matches) { match ->
+                items(walkEligibleMatches) { match ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,

@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import com.example.model.AdminAccountHelper
+import com.example.model.AdminUserPlanPreset
 import com.example.model.DatingProfile
 import com.example.model.SurveillanceActivityEntry
 import com.example.model.SurveillanceWindowHelper
@@ -227,6 +230,7 @@ fun AdminMemberInspectorDialog(
     onTogglePro: (Boolean) -> Unit,
     onTogglePremium: (Boolean) -> Unit = {},
     onToggleProSubscribed: (Boolean) -> Unit = {},
+    onSetUserPlanPreset: ((AdminUserPlanPreset, (Boolean, String) -> Unit) -> Unit)? = null,
     onToggleCertif: (Boolean) -> Unit,
     onRequestSurveillance: () -> Unit,
     onClearSurveillance: () -> Unit,
@@ -237,6 +241,7 @@ fun AdminMemberInspectorDialog(
     onZoomPhoto: (title: String, uri: String?, base64: String?) -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
     val sdf = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE) }
 
     Dialog(
@@ -348,8 +353,8 @@ fun AdminMemberInspectorDialog(
                         )
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFFFEBEE),
-                            border = BorderStroke(1.dp, Color(0xFFEF9A9A)),
+                            color = if (isDark) Color(0xFF3E1418) else Color(0xFFFFEBEE),
+                            border = BorderStroke(1.dp, if (isDark) Color(0xFFEF5350).copy(alpha = 0.55f) else Color(0xFFEF9A9A)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -362,7 +367,7 @@ fun AdminMemberInspectorDialog(
                                         text = "👁️ Dossier de Surveillance (14 jours)",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
-                                        color = Color(0xFFB71C1C)
+                                        color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB71C1C)
                                     )
                                     Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFE65100)) {
                                         Text(
@@ -378,20 +383,20 @@ fun AdminMemberInspectorDialog(
                                     Text(
                                         text = "Motif : ${profile.human.surveillanceReason}",
                                         fontSize = 11.5.sp,
-                                        color = Color(0xFF7F1D1D)
+                                        color = if (isDark) Color(0xFFFECACA) else Color(0xFF7F1D1D)
                                     )
                                 }
                                 if (profile.human.surveillanceSinceMillis > 0L) {
                                     Text(
                                         text = "Depuis le : ${sdf.format(Date(profile.human.surveillanceSinceMillis))}",
                                         fontSize = 10.5.sp,
-                                        color = Color(0xFF991B1B)
+                                        color = if (isDark) Color(0xFFFCA5A5) else Color(0xFF991B1B)
                                     )
                                 }
                                 if (profile.human.surveillanceAiAuditSummary.isNotBlank()) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = Color.White.copy(alpha = 0.85f),
+                                        color = MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.45f)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
@@ -400,12 +405,12 @@ fun AdminMemberInspectorDialog(
                                                 text = "🤖 Vérif IA Gemini (Risque : ${profile.human.surveillanceAiAuditRiskLevel.ifBlank { "MODERE" }})",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 11.sp,
-                                                color = DogTealDark
+                                                color = if (isDark) Color(0xFF5EEAD4) else DogTealDark
                                             )
                                             Text(
                                                 text = profile.human.surveillanceAiAuditSummary,
                                                 fontSize = 10.5.sp,
-                                                color = Color(0xFF1F2937)
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
                                         }
                                     }
@@ -531,6 +536,43 @@ fun AdminMemberInspectorDialog(
                         }
                     }
 
+                    // Formule & Statut du compte (1 clic synchronisé Cloud)
+                    val currentPreset = AdminAccountHelper.resolvePlanPreset(profile.human)
+                    Text("💎 Formule & Statut du compte", fontWeight = FontWeight.Black, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        AdminUserPlanPreset.entries.forEach { preset ->
+                            val isSelected = currentPreset == preset
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    if (onSetUserPlanPreset != null) {
+                                        onSetUserPlanPreset(preset) { _, msg ->
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    } else {
+                                        onTogglePro(preset.isProAccount)
+                                        onTogglePremium(preset.isPremium)
+                                        onToggleProSubscribed(preset.isProSubscribed)
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        text = "${preset.emoji} ${preset.label}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("inspector_plan_chip_${preset.name.lowercase()}")
+                            )
+                        }
+                    }
+
                     // Actions superviseur
                     Text("⚡ Actions Superviseur", fontWeight = FontWeight.Black, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(
@@ -551,57 +593,9 @@ fun AdminMemberInspectorDialog(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (profile.human.isCertifiedMaster) Color(0xFF475569) else Color(0xFF1565C0)
                             ),
-                            modifier = Modifier.heightIn(min = 44.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(if (profile.human.isCertifiedMaster) "Retirer 🛡️" else "Certifier 🛡️", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = {
-                                val next = !profile.human.isProAccount
-                                onTogglePro(next)
-                                Toast.makeText(
-                                    context,
-                                    if (next) "Compte Pro activé" else "Compte Pro retiré",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
-                            modifier = Modifier.heightIn(min = 44.dp)
-                        ) {
-                            Text(if (profile.human.isProAccount) "Retirer Pro" else "Passer Pro 💼", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = {
-                                val next = !profile.human.isPremium
-                                onTogglePremium(next)
-                                Toast.makeText(
-                                    context,
-                                    if (next) "Premium accordé à ${profile.human.name}" else "Premium retiré",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
-                            modifier = Modifier.heightIn(min = 44.dp)
-                        ) {
-                            Text(if (profile.human.isPremium) "Retirer Premium" else "Accorder Premium ✨", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = {
-                                val next = !profile.human.isProSubscribed
-                                onToggleProSubscribed(next)
-                                Toast.makeText(
-                                    context,
-                                    if (next) "Pro Payant accordé à ${profile.human.name}" else "Pro Payant retiré",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB45309)),
-                            modifier = Modifier.heightIn(min = 44.dp)
-                        ) {
-                            Text(if (profile.human.isProSubscribed) "Retirer Pro+" else "Accorder Pro+ ⭐", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
 
                         if (profile.human.isUnderSurveillance) {

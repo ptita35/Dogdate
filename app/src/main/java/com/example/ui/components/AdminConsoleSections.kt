@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -269,10 +270,11 @@ fun AdminOverviewTabContent(
                                 .clip(RoundedCornerShape(4.dp))
                         )
                     }
+                    val isDark = isSystemInDarkTheme()
                     if (gmailErrorCount > 0) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFFEBEE),
+                            color = if (isDark) Color(0xFF451218) else Color(0xFFFFEBEE),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
@@ -282,11 +284,16 @@ fun AdminOverviewTabContent(
                                 text = "⚠️ $gmailErrorCount ticket(s) en attente d'envoi Gmail API — Voir maintenant →",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFC62828),
+                                color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFC62828),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
                         }
                     }
+                    Text(
+                        text = "🧹 Hygiène boîte support : les messages traités datant de plus de 7 jours sont purgés automatiquement.",
+                        fontSize = 10.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -294,9 +301,10 @@ fun AdminOverviewTabContent(
         // File d'actions prioritaires (uniquement s'il y a des éléments à traiter)
         if (urgentTickets > 0 || pendingCertifs > 0 || openReports > 0 || activeLostDogs > 0) {
             item {
+                val isDark = isSystemInDarkTheme()
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFFF8E1),
+                    color = if (isDark) Color(0xFF332609) else Color(0xFFFFF8E1),
                     border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -305,7 +313,7 @@ fun AdminOverviewTabContent(
                             text = "⚡ FILE D'ACTIONS PRIORITAIRES",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color(0xFFB45309)
+                            color = if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
                         )
                         if (urgentTickets > 0) {
                             PriorityActionRow(
@@ -335,10 +343,11 @@ fun AdminOverviewTabContent(
 
         // Synthèse Bêta Testeur
         item {
+            val isDark = isSystemInDarkTheme()
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = DogAmberLight.copy(alpha = 0.6f),
-                border = BorderStroke(1.dp, DogAmberDark.copy(alpha = 0.45f)),
+                color = if (isDark) Color(0xFF2D220B) else DogAmberLight.copy(alpha = 0.6f),
+                border = BorderStroke(1.dp, DogAmberDark.copy(alpha = 0.5f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
@@ -354,13 +363,13 @@ fun AdminOverviewTabContent(
                             text = "🧪 Synthèse Période de Test Bêta",
                             fontWeight = FontWeight.Black,
                             fontSize = 13.5.sp,
-                            color = DogAmberDark
+                            color = if (isDark) Color(0xFFFBBF24) else DogAmberDark
                         )
                         Text(
                             text = "Voir les retours →",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = DogAmberDark
+                            color = if (isDark) Color(0xFFFBBF24) else DogAmberDark
                         )
                     }
                     if (betaStats.totalCount == 0) {
@@ -572,11 +581,13 @@ fun AdminInboxTicketCard(
     onResendGmail: (AdminInboxItem) -> Unit,
     onReplyDirectInApp: (item: AdminInboxItem, replyText: String) -> Unit,
     onUpdateStatus: (item: AdminInboxItem, newStatus: String, processed: Boolean) -> Unit,
+    onDeleteItem: (AdminInboxItem) -> Unit = {},
     onMonitorAuthor: ((AdminInboxItem) -> Unit)? = null,
     onOpenModerationForAuthor: ((AdminInboxItem) -> Unit)? = null,
     onSuggestAiReply: (suspend (AdminInboxItem, String) -> Result<String>)? = null,
     photoPreview: @Composable (photoUri: String?, photoBase64: String?) -> Unit
 ) {
+    val isDark = isSystemInDarkTheme()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val sdf = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE) }
@@ -659,12 +670,12 @@ fun AdminInboxTicketCard(
                 }
                 if (item.priority == "URGENTE") {
                     item {
-                        Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFFFEBEE)) {
+                        Surface(shape = RoundedCornerShape(6.dp), color = if (isDark) Color(0xFF451218) else Color(0xFFFFEBEE)) {
                             Text(
                                 text = "🔴 URGENT",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = PassRed,
+                                color = if (isDark) Color(0xFFFCA5A5) else PassRed,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
@@ -674,14 +685,33 @@ fun AdminInboxTicketCard(
                     item {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFFFFF3E0),
+                            color = if (isDark) Color(0xFF33210A) else Color(0xFFFFF3E0),
                             border = BorderStroke(1.dp, Color(0xFFE65100).copy(alpha = 0.5f))
                         ) {
                             Text(
                                 text = "🧪 Retour Bêta",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFE65100),
+                                color = if (isDark) Color(0xFFFDBA74) else Color(0xFFE65100),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+                if (item.isProcessed) {
+                    val refTime = BackgroundEmailHelper.processedReferenceTimestampMillis(item)
+                    val remainingMs = (BackgroundEmailHelper.PROCESSED_TICKET_RETENTION_MILLIS - (System.currentTimeMillis() - refTime)).coerceAtLeast(0L)
+                    val remainingDays = ((remainingMs + 86_399_999L) / 86_400_000L).toInt()
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = if (remainingDays <= 0) "🧹 Suppression auto imminente" else "🧹 Auto-suppr. dans ${remainingDays}j",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
@@ -690,13 +720,21 @@ fun AdminInboxTicketCard(
                 item {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isDelivered) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        color = if (isDelivered) {
+                            if (isDark) Color(0xFF103320) else Color(0xFFE8F5E9)
+                        } else {
+                            if (isDark) Color(0xFF451218) else Color(0xFFFFEBEE)
+                        }
                     ) {
                         Text(
                             text = deliveryLabel,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDelivered) Color(0xFF1B5E20) else Color(0xFFC62828),
+                            color = if (isDelivered) {
+                                if (isDark) Color(0xFF86EFAC) else Color(0xFF1B5E20)
+                            } else {
+                                if (isDark) Color(0xFFFCA5A5) else Color(0xFFC62828)
+                            },
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -707,7 +745,7 @@ fun AdminInboxTicketCard(
                 Text(
                     text = "Détail Gmail API : ${item.deliveryError}",
                     fontSize = 10.sp,
-                    color = Color(0xFFC62828)
+                    color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFC62828)
                 )
             }
 
@@ -961,7 +999,7 @@ fun AdminInboxTicketCard(
                 }
             }
 
-            // Changement rapide de statut & actions superviseur sur l'auteur (adaptatif grandes polices)
+            // Changement rapide de statut, suppression & actions superviseur sur l'auteur
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -970,38 +1008,59 @@ fun AdminInboxTicketCard(
                 if (item.senderUserId.isNotBlank() && onMonitorAuthor != null) {
                     TextButton(
                         onClick = { onMonitorAuthor(item) },
-                        modifier = Modifier.heightIn(min = 44.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text("👁️ Surveiller", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C))
+                        Text("👁️ Surveiller", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB71C1C))
                     }
                 }
                 if (onOpenModerationForAuthor != null) {
                     TextButton(
                         onClick = { onOpenModerationForAuthor(item) },
-                        modifier = Modifier.heightIn(min = 44.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text("🚨 Modération", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                        Text("🚨 Modération", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFC62828))
                     }
                 }
                 if (item.ticketStatus != "EN_COURS" && !item.isProcessed) {
                     TextButton(
                         onClick = { onUpdateStatus(item, "EN_COURS", false) },
-                        modifier = Modifier.heightIn(min = 44.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text("🔎 En cours", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                        Text("🔎 En cours", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1565C0))
                     }
                 }
                 if (item.ticketStatus != "RESOLU") {
                     TextButton(
                         onClick = { onUpdateStatus(item, "RESOLU", true) },
-                        modifier = Modifier.heightIn(min = 44.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text("✅ Résolu", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                        Text("✅ Résolu", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isDark) Color(0xFF86EFAC) else Color(0xFF2E7D32))
                     }
+                }
+                TextButton(
+                    onClick = { onDeleteItem(item) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("admin_delete_ticket_${item.id}"),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        Icons.Default.DeleteOutline,
+                        contentDescription = "Supprimer le message",
+                        tint = if (isDark) Color(0xFFFCA5A5) else PassRed,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Supprimer",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) Color(0xFFFCA5A5) else PassRed
+                    )
                 }
             }
         }

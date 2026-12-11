@@ -101,8 +101,11 @@ fun SimplifiedWalkAndCheckInScreen(
         base.take(5)
     }
 
-    val scheduledWalks = remember(matches) {
-        matches.mapNotNull { m -> m.scheduledWalk?.let { m to it } }
+    val walkEligibleMatches = remember(matches) {
+        MatchSafetyHelper.filterWalkEligibleMatches(matches)
+    }
+    val scheduledWalks = remember(walkEligibleMatches) {
+        walkEligibleMatches.mapNotNull { m -> m.scheduledWalk?.let { m to it } }
     }
     val activeDangers = remember(dangerAlerts) {
         dangerAlerts.filter { !it.isResolved }
@@ -485,7 +488,7 @@ fun SimplifiedWalkAndCheckInScreen(
                     }
                 }
             }
-        } else if (matches.isEmpty()) {
+        } else if (walkEligibleMatches.isEmpty()) {
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -502,9 +505,9 @@ fun SimplifiedWalkAndCheckInScreen(
             }
         }
 
-        // Proposer une balade rapide avec choix de lieu de RDV à un match existant
-        if (matches.isNotEmpty()) {
-            items(matches.take(4), key = { "invite_${it.id}" }) { match ->
+        // Proposer une balade rapide avec choix de lieu de RDV à un match existant (hors compte admin officiel)
+        if (walkEligibleMatches.isNotEmpty()) {
+            items(walkEligibleMatches.take(4), key = { "invite_${it.id}" }) { match ->
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = cardBg,

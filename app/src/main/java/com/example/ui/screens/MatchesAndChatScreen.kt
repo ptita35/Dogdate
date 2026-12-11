@@ -196,7 +196,7 @@ private fun MatchesListView(
         matches.find { it.id == "match_admin_official" || it.profile.id == "admin_official_support" }
     }
     val regularMatches = remember(matches) {
-        matches.filterNot { it.id == "match_admin_official" || it.profile.id == "admin_official_support" }
+        matches.filterNot { MatchSafetyHelper.isAdminOrOfficialMatch(it) }
     }
     val filteredRegularMatches = remember(regularMatches, searchQuery) {
         ChatFilterHelper.filterMatches(regularMatches, searchQuery)

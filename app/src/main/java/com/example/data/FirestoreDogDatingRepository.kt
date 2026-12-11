@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import android.util.Log
 import com.example.R
+import com.example.billing.SubscriptionCatalog
 import com.example.model.*
 import com.example.ui.UserProfileData
 import com.google.firebase.Timestamp
@@ -329,8 +330,139 @@ class FirestoreDogDatingRepository(
         return try {
             val snapshot = db.collection("users").document(userId).get().await()
             if (!snapshot.exists()) return null
-
             val data = snapshot.data ?: return null
+            parseUserProfileData(userId, data)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error fetching user profile from Firestore", e)
+            null
+        }
+    }
+
+    /**
+     * Écoute en temps réel le document privé /users/{userId} pour refléter immédiatement
+     * les changements d'abonnement (Pro, Pro+, Premium) ou de certification validés par le Superviseur.
+     */
+    fun observeOwnUserProfile(userId: String): Flow<UserProfileData?> = callbackFlow {
+        if (userId.isBlank() || userId == "current_user" || userId == "user_dogdate_guest" || auth.currentUser == null) {
+            close()
+            return@callbackFlow
+        }
+        val listener = db.collection("users").document(userId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Error observing own user profile $userId", error)
+                    return@addSnapshotListener
+                }
+                val data = snapshot?.data
+                if (snapshot != null && snapshot.exists() && data != null) {
+                    trySend(parseUserProfileData(userId, data))
+                }
+            }
+        awaitClose { listener.remove() }
+    }
+
+    /**
+     * Écoute en temps réel la collection /users (réservé au Superviseur) afin de voir et gérer
+     * l'ensemble des comptes inscrits, même sans profil public dans /dating_profiles.
+     */
+    fun observeAllUsersForAdmin(): Flow<List<DatingProfile>> = callbackFlow {
+        if (!com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(auth.currentUser)) {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+        val listener = db.collection("users")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Error observing /users for admin", error)
+                    return@addSnapshotListener
+                }
+                val list = snapshot?.documents?.mapNotNull { doc ->
+                    val data = doc.data ?: return@mapNotNull null
+                    val user = parseUserProfileData(doc.id, data) ?: return@mapNotNull null
+                    if (isDemoOrTestProfile(doc.id, user.firstName, user.dogName)) return@mapNotNull null
+                    if (user.isAdmin || user.email.equals(com.example.utils.BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT, ignoreCase = true)) {
+                        return@mapNotNull null
+                    }
+                    val primaryDog = user.allDogs.firstOrNull() ?: DogProfile(
+                        name = user.dogName,
+                        breed = user.dogBreed,
+                        customBreedName = user.customBreedName,
+                        ageYears = user.dogAgeYears,
+                        ageMonths = user.dogAgeMonths,
+                        gender = user.dogGender,
+                        size = user.dogSize,
+                        energy = user.dogEnergy,
+                        goodWithKids = user.goodWithKids,
+                        temperament = user.dogTemperament,
+                        favoriteWalkType = user.favoriteWalkSpot,
+                        photoUris = user.dogPhotos
+                    )
+                    DatingProfile(
+                        id = doc.id,
+                        human = HumanProfile(
+                            id = "human_${doc.id}",
+                            name = user.firstName.ifBlank { user.email.substringBefore("@").ifBlank { "Membre" } },
+                            age = user.calculatedAge.coerceAtLeast(18),
+                            isAdultVerified = user.isAdultVerified,
+                            gender = user.gender,
+                            datingIntent = user.datingIntent,
+                            hasPet = user.hasPet,
+                            petPartnerPreference = user.petPartnerPreference,
+                            profession = user.profession,
+                            bio = user.bio,
+                            city = user.locality.ifBlank { "France" },
+                            distanceKm = 0.0,
+                            latitude = user.latitude,
+                            longitude = user.longitude,
+                            favoriteSpots = listOf(user.favoriteWalkSpot),
+                            walkHabits = data["walkHabits"] as? String ?: "",
+                            isCertifiedMaster = user.isCertifiedMaster,
+                            certificationStatus = user.certificationStatus,
+                            certificationPhotoUri = user.certificationPhotoUri,
+                            certificationPhotoBase64 = data["certificationPhotoBase64"] as? String,
+                            certificationText = user.certificationText,
+                            email = user.email,
+                            isAdmin = user.isAdmin,
+                            isPremium = user.isPremium,
+                            isProAccount = user.isProAccount,
+                            isProSubscribed = user.isProSubscribed,
+                            proBusinessName = user.proBusinessName,
+                            proSiretNumber = user.proSiretNumber,
+                            proHasAcaced = user.proHasAcaced,
+                            proAcacedNumber = user.proAcacedNumber,
+                            proHasRcProInsurance = user.proHasRcProInsurance,
+                            proExperienceYears = user.proExperienceYears,
+                            proServiceTypes = user.proServiceTypes,
+                            proInterventionSectors = user.proInterventionSectors,
+                            proRateSummary = user.proRateSummary,
+                            proDescription = user.proDescription,
+                            proHasVehicle = user.proHasVehicle,
+                            proAcceptedDogSizes = user.proAcceptedDogSizes,
+                            selfieDuoPhotoUri = user.selfieDuoPhotoUri,
+                            personPhotoUri = user.personPhotoUri,
+                            isUnderSurveillance = data["isUnderSurveillance"] as? Boolean ?: false,
+                            surveillanceReason = data["surveillanceReason"] as? String ?: "",
+                            surveillanceSinceMillis = (data["surveillanceSinceMillis"] as? Number)?.toLong() ?: 0L,
+                            surveillanceUntilMillis = (data["surveillanceUntilMillis"] as? Number)?.toLong() ?: 0L,
+                            surveillanceReportCount = (data["surveillanceReportCount"] as? Number)?.toInt() ?: 0,
+                            lastActiveAtMillis = (data["lastActiveAtMillis"] as? Number)?.toLong() ?: 0L,
+                            isOnline = data["isOnline"] as? Boolean ?: false
+                        ),
+                        dog = primaryDog,
+                        dogs = if (user.hasPet) user.allDogs else emptyList(),
+                        compatibilityPercentage = 95,
+                        selfieDuoPhotoUri = user.selfieDuoPhotoUri,
+                        personPhotoUri = user.personPhotoUri
+                    )
+                }.orEmpty()
+                trySend(list)
+            }
+        awaitClose { listener.remove() }
+    }
+
+    private fun parseUserProfileData(userId: String, data: Map<String, Any>): UserProfileData? {
+        return try {
             val breedName = data["dogBreed"] as? String ?: DogBreed.GOLDEN_RETRIEVER.name
             val dogBreed = DogBreed.entries.find { it.name == breedName } ?: DogBreed.GOLDEN_RETRIEVER
             val customBreedName = data["customBreedName"] as? String ?: ""
@@ -432,6 +564,7 @@ class FirestoreDogDatingRepository(
                 profession = data["profession"] as? String ?: "Passionné(e) de nature",
                 bio = data["bio"] as? String ?: "",
                 isCertifiedMaster = data["isCertifiedMaster"] as? Boolean ?: false,
+                certificationStatus = data["certificationStatus"] as? String ?: "NOT_REQUESTED",
                 certificationPhotoUri = data["certificationPhotoUri"] as? String,
                 certificationText = data["certificationText"] as? String ?: "",
                 isAdmin = data["isAdmin"] as? Boolean ?: false,
@@ -485,7 +618,7 @@ class FirestoreDogDatingRepository(
                 dogs = parsedDogs
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Error fetching user profile from Firestore", e)
+            Log.e(TAG, "Error parsing user profile $userId from Firestore", e)
             null
         }
     }
@@ -1926,6 +2059,77 @@ class FirestoreDogDatingRepository(
         }
     }
 
+    suspend fun updateUserPlanAdmin(
+        userIdOrEmail: String,
+        isProAccount: Boolean,
+        isProSubscribed: Boolean,
+        isPremium: Boolean,
+        businessName: String? = null
+    ): Result<Unit> {
+        if (!com.example.utils.BackgroundEmailHelper.isAuthenticatedSupervisor(auth.currentUser)) {
+            return Result.failure(IllegalStateException("Session superviseur Gmail non vérifiée."))
+        }
+        val rawKey = userIdOrEmail.trim()
+        if (rawKey.isBlank()) {
+            return Result.failure(IllegalArgumentException("Identifiant utilisateur vide."))
+        }
+        return try {
+            val targetIds = mutableSetOf<String>()
+            if (rawKey.contains("@")) {
+                val usersSnap = db.collection("users").whereEqualTo("email", rawKey).get().await()
+                usersSnap.documents.forEach { targetIds.add(it.id) }
+            } else {
+                targetIds.add(rawKey)
+            }
+            if (targetIds.isEmpty()) {
+                return Result.failure(IllegalStateException("Aucun compte trouvé pour $rawKey."))
+            }
+
+            val effectiveProAccount = isProAccount || isProSubscribed
+            val productId = when {
+                isProSubscribed && isPremium -> "${SubscriptionCatalog.SKU_PRO_MONTHLY},${SubscriptionCatalog.SKU_PREMIUM_MONTHLY}"
+                isProSubscribed -> SubscriptionCatalog.SKU_PRO_MONTHLY
+                isPremium -> SubscriptionCatalog.SKU_PREMIUM_MONTHLY
+                else -> ""
+            }
+            val userUpdates = mutableMapOf<String, Any>(
+                "isProAccount" to effectiveProAccount,
+                "isProSubscribed" to isProSubscribed,
+                "isPremium" to isPremium,
+                "subscriptionProductId" to productId,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            val publicUpdates = mutableMapOf<String, Any>(
+                "isProAccount" to effectiveProAccount,
+                "isProSubscribed" to isProSubscribed,
+                "isPremium" to isPremium,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (businessName != null) {
+                val cleanBiz = businessName.trim()
+                userUpdates["proBusinessName"] = cleanBiz
+                publicUpdates["proBusinessName"] = cleanBiz
+            }
+
+            for (uid in targetIds) {
+                db.collection("users").document(uid).set(userUpdates, SetOptions.merge()).await()
+                val datingRef = db.collection("dating_profiles").document(uid)
+                val datingSnap = try {
+                    datingRef.get().await()
+                } catch (_: Exception) {
+                    null
+                }
+                if (datingSnap != null && datingSnap.exists()) {
+                    datingRef.set(publicUpdates, SetOptions.merge()).await()
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error updating user plan via admin", e)
+            Result.failure(e)
+        }
+    }
+
     suspend fun updateProAccountStatus(userId: String, isPro: Boolean, businessName: String): Boolean {
         return try {
             val updates = mapOf(
@@ -1935,8 +2139,13 @@ class FirestoreDogDatingRepository(
             )
             db.collection("users").document(userId).set(updates, SetOptions.merge()).await()
             try {
-                db.collection("dating_profiles").document(userId).set(updates, SetOptions.merge()).await()
-            } catch (_: Exception) {}
+                val datingRef = db.collection("dating_profiles").document(userId)
+                if (datingRef.get().await().exists()) {
+                    datingRef.set(updates, SetOptions.merge()).await()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Sync dating_profiles Pro status skipped for $userId", e)
+            }
             true
         } catch (e: Exception) {
             Log.e(TAG, "Error updating Pro account status", e)
@@ -1961,13 +2170,19 @@ class FirestoreDogDatingRepository(
             )
             db.collection("users").document(userId).set(updates, SetOptions.merge()).await()
             try {
-                val publicUpdates = mapOf(
-                    "isPremium" to isPremium,
-                    "isProSubscribed" to isProSubscribed,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-                db.collection("dating_profiles").document(userId).set(publicUpdates, SetOptions.merge()).await()
-            } catch (_: Exception) {}
+                val datingRef = db.collection("dating_profiles").document(userId)
+                if (datingRef.get().await().exists()) {
+                    val publicUpdates = mapOf(
+                        "isPremium" to isPremium,
+                        "isProSubscribed" to isProSubscribed,
+                        "isProAccount" to isProSubscribed,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    datingRef.set(publicUpdates, SetOptions.merge()).await()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Sync dating_profiles subscription skipped for $userId", e)
+            }
             true
         } catch (e: Exception) {
             Log.e(TAG, "Error updating subscription status", e)

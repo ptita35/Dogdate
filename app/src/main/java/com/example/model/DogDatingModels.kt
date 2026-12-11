@@ -1486,3 +1486,100 @@ object WalkTimeParser {
     }
 }
 
+object MatchSafetyHelper {
+    private val ADMIN_EMAILS = setOf(
+        "servicesp12345@gmail.com",
+        "dogdate@netc.fr",
+        "dogdate-france@netc.fr"
+    )
+
+    fun isAdminOrOfficialProfile(profile: DatingProfile): Boolean {
+        val emailLower = profile.human.email.trim().lowercase(java.util.Locale.ROOT)
+        val nameTrimmed = profile.human.name.trim()
+        return profile.id == "admin_official_support" ||
+            profile.human.id == "admin_official_support" ||
+            profile.human.isAdmin ||
+            emailLower in ADMIN_EMAILS ||
+            nameTrimmed.equals("DogDate", ignoreCase = true) ||
+            nameTrimmed.equals("DogDate France", ignoreCase = true) ||
+            nameTrimmed.equals("Dogdate - France", ignoreCase = true) ||
+            nameTrimmed.contains("Équipe DogDate", ignoreCase = true) ||
+            nameTrimmed.contains("Superviseur", ignoreCase = true)
+    }
+
+    fun isAdminOrOfficialMatch(match: MatchItem): Boolean {
+        return match.id == "match_admin_official" || isAdminOrOfficialProfile(match.profile)
+    }
+
+    fun filterWalkEligibleMatches(matches: List<MatchItem>): List<MatchItem> {
+        return matches.filterNot { isAdminOrOfficialMatch(it) }
+    }
+}
+
+enum class AdminUserPlanPreset(
+    val label: String,
+    val emoji: String,
+    val isProAccount: Boolean,
+    val isProSubscribed: Boolean,
+    val isPremium: Boolean
+) {
+    STANDARD("Standard", "👤", isProAccount = false, isProSubscribed = false, isPremium = false),
+    PREMIUM("Premium", "✨", isProAccount = false, isProSubscribed = false, isPremium = true),
+    PRO("Pro", "💼", isProAccount = true, isProSubscribed = false, isPremium = false),
+    PRO_PLUS("Pro+", "⭐", isProAccount = true, isProSubscribed = true, isPremium = false),
+    PRO_PREMIUM("Pro+ & Premium", "👑", isProAccount = true, isProSubscribed = true, isPremium = true)
+}
+
+object AdminAccountHelper {
+    fun resolvePlanPreset(human: HumanProfile): AdminUserPlanPreset = when {
+        human.isProSubscribed && human.isPremium -> AdminUserPlanPreset.PRO_PREMIUM
+        human.isProSubscribed -> AdminUserPlanPreset.PRO_PLUS
+        human.isProAccount && human.isPremium -> AdminUserPlanPreset.PRO_PREMIUM
+        human.isProAccount -> AdminUserPlanPreset.PRO
+        human.isPremium -> AdminUserPlanPreset.PREMIUM
+        else -> AdminUserPlanPreset.STANDARD
+    }
+
+    fun applyPlanToProfile(profile: DatingProfile, preset: AdminUserPlanPreset): DatingProfile {
+        return profile.copy(
+            human = profile.human.copy(
+                isProAccount = preset.isProAccount,
+                isProSubscribed = preset.isProSubscribed,
+                isPremium = preset.isPremium
+            )
+        )
+    }
+
+    fun mergeProfilesAndAdminUsers(
+        datingProfiles: List<DatingProfile>,
+        adminUsers: List<DatingProfile>
+    ): List<DatingProfile> {
+        if (adminUsers.isEmpty()) return datingProfiles
+        val usersById = adminUsers.associateBy { it.id }
+        val merged = datingProfiles.map { publicProfile ->
+            val privateUser = usersById[publicProfile.id] ?: return@map publicProfile
+            publicProfile.copy(
+                human = publicProfile.human.copy(
+                    email = privateUser.human.email.ifBlank { publicProfile.human.email },
+                    isProAccount = privateUser.human.isProAccount,
+                    isProSubscribed = privateUser.human.isProSubscribed,
+                    isPremium = privateUser.human.isPremium,
+                    isCertifiedMaster = privateUser.human.isCertifiedMaster || publicProfile.human.isCertifiedMaster,
+                    certificationStatus = privateUser.human.certificationStatus.takeIf { it != "NOT_REQUESTED" }
+                        ?: publicProfile.human.certificationStatus,
+                    certificationPhotoBase64 = privateUser.human.certificationPhotoBase64
+                        ?: publicProfile.human.certificationPhotoBase64,
+                    certificationPhotoUri = privateUser.human.certificationPhotoUri
+                        ?: publicProfile.human.certificationPhotoUri,
+                    proBusinessName = privateUser.human.proBusinessName.ifBlank { publicProfile.human.proBusinessName },
+                    isAdmin = privateUser.human.isAdmin || publicProfile.human.isAdmin
+                )
+            )
+        }
+        val existingIds = datingProfiles.map { it.id }.toSet()
+        val onlyInUsers = adminUsers.filter { it.id !in existingIds }
+        return merged + onlyInUsers
+    }
+}
+
+

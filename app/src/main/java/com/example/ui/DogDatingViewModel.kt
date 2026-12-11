@@ -292,7 +292,8 @@ data class DogDatingUiState(
     val sponsorAds: List<SponsorAd> = emptyList(),
     val totalSwipesCount: Int = 0,
     val activeSponsorAdModal: SponsorAd? = null,
-    val isSponsorPartnerFallbackModalOpen: Boolean = false
+    val isSponsorPartnerFallbackModalOpen: Boolean = false,
+    val adminUsers: List<DatingProfile> = emptyList()
 )
 
 class DogDatingViewModel(
@@ -336,6 +337,8 @@ class DogDatingViewModel(
     private var surveillanceJob: Job? = null
     private var sponsorAdsJob: Job? = null
     private var dangerAlertsJob: Job? = null
+    private var adminUsersJob: Job? = null
+    private var ownUserProfileJob: Job? = null
     private val latestSurveillanceMap = mutableMapOf<String, com.example.data.ProfileSurveillanceStatus>()
     private val knownProfileIds = mutableSetOf<String>()
     private var isFirstProfilesEmission = true
@@ -407,6 +410,8 @@ class DogDatingViewModel(
         surveillanceJob?.cancel()
         sponsorAdsJob?.cancel()
         dangerAlertsJob?.cancel()
+        adminUsersJob?.cancel()
+        ownUserProfileJob?.cancel()
     }
 
     private fun startAllRealtimeObservers() {
@@ -425,6 +430,7 @@ class DogDatingViewModel(
         startObservingDangerAlerts()
         if (isCurrentUserAdmin()) {
             startObservingModerationReports()
+            startObservingAdminUsers()
         }
         startObservingPetSittingOffers()
         startObservingProAppointments()
@@ -434,6 +440,9 @@ class DogDatingViewModel(
         startObservingSponsorAds()
 
         val uid = getEffectiveUserId()
+        if (!isCurrentUserAdmin()) {
+            startObservingOwnUserProfile(uid)
+        }
         startListeningToIncomingSwipes(uid)
         startObservingAdminAnnouncements()
         startObservingUserConversations()
@@ -924,13 +933,8 @@ class DogDatingViewModel(
     }
 
     private fun isIgnoredOrAdminProfile(p: DatingProfile): Boolean {
-        return p.human.isAdmin ||
-                p.id == "admin_official_support" ||
+        return MatchSafetyHelper.isAdminOrOfficialProfile(p) ||
                 p.id == "user_prime_sascha" ||
-                p.human.id == "admin_official_support" ||
-                p.human.email.equals(BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT, ignoreCase = true) ||
-                BackgroundEmailHelper.isSupportMailboxEmail(p.human.email) ||
-                p.human.name.contains("Superviseur", ignoreCase = true) ||
                 p.human.name.equals("PRIME Sascha", ignoreCase = true) ||
                 p.human.name.equals("Michel", ignoreCase = true) ||
                 p.dog.name.equals("Rocky", ignoreCase = true) ||
@@ -1054,6 +1058,44 @@ class DogDatingViewModel(
         sponsorAdsJob = viewModelScope.launch {
             repo.observeSponsorAds().collect { ads ->
                 _uiState.update { it.copy(sponsorAds = ads) }
+            }
+        }
+    }
+
+    private fun startObservingAdminUsers() {
+        val repo = repository ?: return
+        if (!isCurrentUserAdmin()) return
+        adminUsersJob?.cancel()
+        adminUsersJob = viewModelScope.launch {
+            repo.observeAllUsersForAdmin().collect { usersList ->
+                val enriched = usersList.map { applySurveillanceToProfile(it) }
+                _uiState.update { it.copy(adminUsers = enriched) }
+            }
+        }
+    }
+
+    private fun startObservingOwnUserProfile(userId: String) {
+        val repo = repository ?: return
+        if (isCurrentUserAdmin() || userId.isBlank()) return
+        ownUserProfileJob?.cancel()
+        ownUserProfileJob = viewModelScope.launch {
+            repo.observeOwnUserProfile(userId).collect { remote ->
+                if (remote != null) {
+                    val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
+                    _uiState.update { state ->
+                        val updated = state.userProfile.copy(
+                            isProAccount = remote.isProAccount || remote.isProSubscribed,
+                            isProSubscribed = remote.isProSubscribed,
+                            isPremium = remote.isPremium,
+                            subscriptionProductId = remote.subscriptionProductId,
+                            isCertifiedMaster = remote.isCertifiedMaster,
+                            certificationStatus = remote.certificationStatus,
+                            proBusinessName = remote.proBusinessName.ifBlank { state.userProfile.proBusinessName }
+                        )
+                        saveUserProfileToPrefs(prefs, updated)
+                        state.copy(userProfile = updated)
+                    }
+                }
             }
         }
     }
@@ -1771,8 +1813,8 @@ class DogDatingViewModel(
                     }
                     val isRemoteAdultEligible = isAdminUser || (verifiedBirthAge >= 18 && remoteProfile.isAdultVerified)
                     _uiState.update {
-                        val mergedPremium = if (isAdminUser) false else (remoteProfile.isPremium || it.userProfile.isPremium)
-                        val mergedProSub = if (isAdminUser) false else (remoteProfile.isProSubscribed || it.userProfile.isProSubscribed)
+                        val mergedPremium = if (isAdminUser) false else remoteProfile.isPremium
+                        val mergedProSub = if (isAdminUser) false else remoteProfile.isProSubscribed
                         val mergedProAccount = if (isAdminUser) false else (remoteProfile.isProAccount || mergedProSub)
                         it.copy(
                             userProfile = remoteProfile.copy(
@@ -3834,10 +3876,12 @@ class DogDatingViewModel(
 
     fun approveCertification(userId: String) {
         _uiState.update { state ->
-            val updatedProfiles = state.profiles.map { p ->
-                if (p.id == userId || p.human.email.equals(userId, ignoreCase = true)) {
-                    p.copy(human = p.human.copy(isCertifiedMaster = true, certificationStatus = "CERTIFIED"))
-                } else p
+            val updateList = { list: List<DatingProfile> ->
+                list.map { p ->
+                    if (p.id == userId || p.human.email.equals(userId, ignoreCase = true)) {
+                        p.copy(human = p.human.copy(isCertifiedMaster = true, certificationStatus = "CERTIFIED"))
+                    } else p
+                }
             }
             val isSelf = state.userProfile.id == userId ||
                 state.firebaseUserId == userId ||
@@ -3845,7 +3889,11 @@ class DogDatingViewModel(
             val updatedUser = if (isSelf) {
                 state.userProfile.copy(isCertifiedMaster = true, certificationStatus = "CERTIFIED")
             } else state.userProfile
-            state.copy(profiles = updatedProfiles, userProfile = updatedUser)
+            state.copy(
+                profiles = updateList(state.profiles),
+                adminUsers = updateList(state.adminUsers),
+                userProfile = updatedUser
+            )
         }
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
         saveUserProfileToPrefs(prefs, _uiState.value.userProfile)
@@ -3856,10 +3904,12 @@ class DogDatingViewModel(
 
     fun rejectCertification(userId: String) {
         _uiState.update { state ->
-            val updatedProfiles = state.profiles.map { p ->
-                if (p.id == userId || p.human.email.equals(userId, ignoreCase = true)) {
-                    p.copy(human = p.human.copy(isCertifiedMaster = false, certificationStatus = "REJECTED"))
-                } else p
+            val updateList = { list: List<DatingProfile> ->
+                list.map { p ->
+                    if (p.id == userId || p.human.email.equals(userId, ignoreCase = true)) {
+                        p.copy(human = p.human.copy(isCertifiedMaster = false, certificationStatus = "REJECTED"))
+                    } else p
+                }
             }
             val isSelf = state.userProfile.id == userId ||
                 state.firebaseUserId == userId ||
@@ -3867,7 +3917,11 @@ class DogDatingViewModel(
             val updatedUser = if (isSelf) {
                 state.userProfile.copy(isCertifiedMaster = false, certificationStatus = "REJECTED")
             } else state.userProfile
-            state.copy(profiles = updatedProfiles, userProfile = updatedUser)
+            state.copy(
+                profiles = updateList(state.profiles),
+                adminUsers = updateList(state.adminUsers),
+                userProfile = updatedUser
+            )
         }
         val prefs = getApplication<Application>().getSharedPreferences("dog_dating_prefs", Context.MODE_PRIVATE)
         saveUserProfileToPrefs(prefs, _uiState.value.userProfile)
@@ -3879,7 +3933,7 @@ class DogDatingViewModel(
     fun sendAdminBroadcastMessage(title: String, message: String, targetUserId: String?) {
         val now = SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date())
         val targetProfile = if (!targetUserId.isNullOrBlank()) {
-            _uiState.value.profiles.find {
+            (_uiState.value.profiles + _uiState.value.adminUsers).find {
                 it.id == targetUserId || it.human.email.equals(targetUserId, ignoreCase = true)
             }
         } else null
@@ -3930,7 +3984,10 @@ class DogDatingViewModel(
 
     fun deleteUserAdmin(userId: String) {
         _uiState.update { state ->
-            state.copy(profiles = state.profiles.filterNot { it.id == userId })
+            state.copy(
+                profiles = state.profiles.filterNot { it.id == userId },
+                adminUsers = state.adminUsers.filterNot { it.id == userId }
+            )
         }
         viewModelScope.launch {
             repository?.deleteUserProfile(userId)
@@ -4738,21 +4795,23 @@ class DogDatingViewModel(
         }
     }
 
-    fun toggleUserProStatusAdmin(userId: String, isPro: Boolean) {
-        if (userId == getEffectiveUserId() && isCurrentUserAdmin()) return
-        _uiState.update { state ->
-            val updatedProfiles = state.profiles.map { p ->
-                if (p.id == userId) p.copy(human = p.human.copy(isProAccount = isPro)) else p
-            }
-            val updatedOwn = if (userId == getEffectiveUserId()) {
-                state.userProfile.copy(isProAccount = isPro)
-            } else state.userProfile
-            state.copy(profiles = updatedProfiles, userProfile = updatedOwn)
+    fun toggleUserProStatusAdmin(
+        userId: String,
+        isPro: Boolean,
+        onResult: ((Boolean, String) -> Unit)? = null
+    ) {
+        val currentTarget = AdminAccountHelper.mergeProfilesAndAdminUsers(_uiState.value.profiles, _uiState.value.adminUsers)
+            .find { it.id == userId }
+        val currentPreset = currentTarget?.human?.let { AdminAccountHelper.resolvePlanPreset(it) }
+        val nextPreset = when {
+            isPro && currentPreset == AdminUserPlanPreset.PREMIUM -> AdminUserPlanPreset.PRO_PREMIUM
+            isPro && currentPreset == AdminUserPlanPreset.PRO_PLUS -> AdminUserPlanPreset.PRO_PLUS
+            isPro && currentPreset == AdminUserPlanPreset.PRO_PREMIUM -> AdminUserPlanPreset.PRO_PREMIUM
+            isPro -> AdminUserPlanPreset.PRO
+            !isPro && (currentTarget?.human?.isPremium == true) -> AdminUserPlanPreset.PREMIUM
+            else -> AdminUserPlanPreset.STANDARD
         }
-        viewModelScope.launch {
-            val targetName = _uiState.value.profiles.find { it.id == userId }?.human?.proBusinessName ?: ""
-            repository?.updateProAccountStatus(userId, isPro, targetName)
-        }
+        setUserPlanPresetAdmin(userId, nextPreset, onResult)
     }
 
     fun publishPetSittingOffer(
@@ -6174,59 +6233,104 @@ class DogDatingViewModel(
         }
     }
 
-    fun toggleUserPremiumAdmin(userId: String, isPremium: Boolean) {
-        if (!isCurrentUserAdmin()) return
-        if (userId == getEffectiveUserId()) return
-        val existingProfile = _uiState.value.profiles.find { it.id == userId }
-        val currentProSub = existingProfile?.human?.isProSubscribed ?: false
+    fun setUserPlanPresetAdmin(
+        userId: String,
+        preset: AdminUserPlanPreset,
+        onResult: ((Boolean, String) -> Unit)? = null
+    ) {
+        if (!isCurrentUserAdmin()) {
+            onResult?.invoke(false, "Action refusée : session superviseur Gmail non vérifiée.")
+            return
+        }
+        if (userId == getEffectiveUserId()) {
+            onResult?.invoke(false, "Le compte Superviseur système conserve son rôle administrateur.")
+            return
+        }
+        val repo = repository
+        if (repo == null) {
+            onResult?.invoke(false, "Connexion Cloud Firestore indisponible.")
+            return
+        }
+
+        val allMerged = AdminAccountHelper.mergeProfilesAndAdminUsers(_uiState.value.profiles, _uiState.value.adminUsers)
+        val previousProfile = allMerged.find { it.id == userId }
+        val targetName = previousProfile?.human?.name ?: "Ce membre"
+
         _uiState.update { state ->
-            state.copy(
-                profiles = state.profiles.map { p ->
-                    if (p.id == userId) p.copy(human = p.human.copy(isPremium = isPremium)) else p
+            val patch: (List<DatingProfile>) -> List<DatingProfile> = { list ->
+                list.map { p ->
+                    if (p.id == userId) AdminAccountHelper.applyPlanToProfile(p, preset) else p
                 }
+            }
+            state.copy(
+                profiles = patch(state.profiles),
+                adminUsers = patch(state.adminUsers)
             )
         }
+
         viewModelScope.launch {
-            repository?.updateSubscriptionStatus(
-                userId = userId,
-                isPremium = isPremium,
-                isProSubscribed = currentProSub,
-                productId = if (isPremium) SubscriptionCatalog.SKU_PREMIUM_MONTHLY else ""
+            val res = repo.updateUserPlanAdmin(
+                userIdOrEmail = userId,
+                isProAccount = preset.isProAccount,
+                isProSubscribed = preset.isProSubscribed,
+                isPremium = preset.isPremium
             )
+            res.onSuccess {
+                onResult?.invoke(true, "$targetName est désormais en formule ${preset.emoji} ${preset.label}")
+            }.onFailure { err ->
+                if (previousProfile != null) {
+                    _uiState.update { state ->
+                        val revert: (List<DatingProfile>) -> List<DatingProfile> = { list ->
+                            list.map { p -> if (p.id == userId) previousProfile else p }
+                        }
+                        state.copy(
+                            profiles = revert(state.profiles),
+                            adminUsers = revert(state.adminUsers)
+                        )
+                    }
+                }
+                onResult?.invoke(false, "Échec de mise à jour : ${err.localizedMessage ?: "erreur Firestore"}")
+            }
         }
     }
 
-    fun toggleUserProSubscribedAdmin(userId: String, isProSubscribed: Boolean) {
-        if (!isCurrentUserAdmin()) return
-        if (userId == getEffectiveUserId()) return
-        val existingProfile = _uiState.value.profiles.find { it.id == userId }
-        val currentPremium = existingProfile?.human?.isPremium ?: false
-        val businessName = existingProfile?.human?.proBusinessName ?: ""
-        _uiState.update { state ->
-            state.copy(
-                profiles = state.profiles.map { p ->
-                    if (p.id == userId) {
-                        p.copy(
-                            human = p.human.copy(
-                                isProSubscribed = isProSubscribed,
-                                isProAccount = p.human.isProAccount || isProSubscribed
-                            )
-                        )
-                    } else p
-                }
-            )
+    fun toggleUserPremiumAdmin(
+        userId: String,
+        isPremium: Boolean,
+        onResult: ((Boolean, String) -> Unit)? = null
+    ) {
+        val currentTarget = AdminAccountHelper.mergeProfilesAndAdminUsers(_uiState.value.profiles, _uiState.value.adminUsers)
+            .find { it.id == userId }
+        val hasProSub = currentTarget?.human?.isProSubscribed == true
+        val hasPro = currentTarget?.human?.isProAccount == true
+        val nextPreset = when {
+            isPremium && (hasProSub || hasPro) -> AdminUserPlanPreset.PRO_PREMIUM
+            isPremium -> AdminUserPlanPreset.PREMIUM
+            hasProSub -> AdminUserPlanPreset.PRO_PLUS
+            hasPro -> AdminUserPlanPreset.PRO
+            else -> AdminUserPlanPreset.STANDARD
         }
-        viewModelScope.launch {
-            if (isProSubscribed && existingProfile?.human?.isProAccount != true) {
-                repository?.updateProAccountStatus(userId, true, businessName)
-            }
-            repository?.updateSubscriptionStatus(
-                userId = userId,
-                isPremium = currentPremium,
-                isProSubscribed = isProSubscribed,
-                productId = if (isProSubscribed) SubscriptionCatalog.SKU_PRO_MONTHLY else ""
-            )
+        setUserPlanPresetAdmin(userId, nextPreset, onResult)
+    }
+
+    fun toggleUserProSubscribedAdmin(
+        userId: String,
+        isProSubscribed: Boolean,
+        onResult: ((Boolean, String) -> Unit)? = null
+    ) {
+        val currentTarget = AdminAccountHelper.mergeProfilesAndAdminUsers(_uiState.value.profiles, _uiState.value.adminUsers)
+            .find { it.id == userId }
+        val hasPremium = currentTarget?.human?.isPremium == true
+        val hasPro = currentTarget?.human?.isProAccount == true
+        val nextPreset = when {
+            isProSubscribed && hasPremium -> AdminUserPlanPreset.PRO_PREMIUM
+            isProSubscribed -> AdminUserPlanPreset.PRO_PLUS
+            hasPremium && hasPro -> AdminUserPlanPreset.PRO_PREMIUM
+            hasPremium -> AdminUserPlanPreset.PREMIUM
+            hasPro -> AdminUserPlanPreset.PRO
+            else -> AdminUserPlanPreset.STANDARD
         }
+        setUserPlanPresetAdmin(userId, nextPreset, onResult)
     }
 
     private fun currentQuotaDateKey(): String =

@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -40,7 +41,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.model.AdminAccountHelper
 import com.example.model.AdminInboxItem
+import com.example.model.AdminUserPlanPreset
 import com.example.model.DatingProfile
 import com.example.model.DogWalkCheckIn
 import com.example.model.LostDogAlert
@@ -103,6 +106,7 @@ fun AdminDashboardDialog(
     onSuggestAiAnnouncement: (suspend (topicHint: String) -> Result<Pair<String, String>>)? = null,
     onToggleUserPremium: (userId: String, isPremium: Boolean) -> Unit = { _, _ -> },
     onToggleUserProSubscribed: (userId: String, isProSubscribed: Boolean) -> Unit = { _, _ -> },
+    onSetUserPlanPreset: (userId: String, preset: AdminUserPlanPreset, onResult: (Boolean, String) -> Unit) -> Unit = { _, _, _ -> },
     sponsorAds: List<SponsorAd> = emptyList(),
     onSaveSponsorAd: (sponsorName: String, title: String, description: String, category: String, promoCode: String, ctaLabel: String, targetUrl: String) -> Unit = { _, _, _, _, _, _, _ -> },
     onToggleSponsorAdActive: (adId: String, isActive: Boolean) -> Unit = { _, _ -> },
@@ -110,6 +114,7 @@ fun AdminDashboardDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
     val coroutineScope = rememberCoroutineScope()
     var currentTab by remember(initialTab) { mutableStateOf(initialTab) }
     var inboxItems by remember { mutableStateOf(BackgroundEmailHelper.loadInboxItems(context)) }
@@ -135,6 +140,14 @@ fun AdminDashboardDialog(
         val id = inspectingProfile?.id
         if (!id.isNullOrBlank()) {
             onLoadSurveillanceLogs(id)
+        }
+    }
+
+    // Purge automatique au lancement des messages support traités depuis plus de 7 jours
+    LaunchedEffect(Unit) {
+        val localPurged = BackgroundEmailHelper.purgeExpiredProcessedInboxItems(context)
+        if (localPurged > 0) {
+            inboxItems = BackgroundEmailHelper.loadInboxItems(context)
         }
     }
 
@@ -190,8 +203,17 @@ fun AdminDashboardDialog(
                                     )
                                 } catch (_: Exception) { null }
                             }
+                            val now = System.currentTimeMillis()
+                            BackgroundEmailHelper.purgeExpiredProcessedInboxItems(
+                                context = context,
+                                cloudItems = cloudItems,
+                                nowMillis = now
+                            )
                             val localItems = BackgroundEmailHelper.loadInboxItems(context)
-                            val combined = (cloudItems + localItems).distinctBy { it.id }.sortedByDescending { it.timestampMillis }
+                            val combined = (cloudItems + localItems)
+                                .distinctBy { it.id }
+                                .filterNot { BackgroundEmailHelper.isExpiredProcessedTicket(it, now) }
+                                .sortedByDescending { it.timestampMillis }
                             inboxItems = combined
                         }
                     }
@@ -270,62 +292,94 @@ fun AdminDashboardDialog(
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFFF59E0B),
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("⚡", fontSize = 22.sp)
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Console Superviseur",
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 17.sp,
-                                        color = Color.White
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = Color(0xFFF59E0B).copy(alpha = 0.2f)
-                                    ) {
-                                        Text(
-                                            text = "ADMIN",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFF59E0B),
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFFF59E0B),
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("⚡", fontSize = 22.sp)
                                     }
                                 }
-                                Text(
-                                    text = "$adminEmail • DogDate France",
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp,
-                                    color = Color(0xFFCBD5E1),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "Console Superviseur",
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 17.sp,
+                                            color = Color.White
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = Color(0xFFF59E0B).copy(alpha = 0.22f)
+                                        ) {
+                                            Text(
+                                                text = "ADMIN",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFFBBF24),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "$adminEmail • DogDate France",
+                                        fontSize = 11.sp,
+                                        lineHeight = 14.sp,
+                                        color = Color(0xFFCBD5E1),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("admin_close_button")
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Fermer la console", tint = Color.White)
                             }
                         }
 
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("admin_close_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Fermer la console", tint = Color.White)
+                            val headerMetrics = listOf(
+                                Triple("📩 $unprocessedTicketsCount support", if (unprocessedTicketsCount > 0) Color(0xFFF59E0B) else Color(0xFF94A3B8), AdminTab.INBOX),
+                                Triple("🛡️ $pendingCertifsCount certifs", if (pendingCertifsCount > 0) Color(0xFF38BDF8) else Color(0xFF94A3B8), AdminTab.CERTIFICATIONS),
+                                Triple("👥 ${profiles.size} membres", Color(0xFF34D399), AdminTab.USERS)
+                            )
+                            headerMetrics.forEach { (label, accent, targetTab) ->
+                                Surface(
+                                    onClick = { currentTab = targetTab },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -460,9 +514,15 @@ fun AdminDashboardDialog(
                                                 }
                                                 Surface(
                                                     shape = RoundedCornerShape(6.dp),
-                                                    color = Color(0xFFFFF3E0)
+                                                    color = if (isDark) Color(0xFF3E2712) else Color(0xFFFFF3E0)
                                                 ) {
-                                                    Text("En attente ⏳", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                                    Text(
+                                                        "En attente ⏳",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isDark) Color(0xFFFDBA74) else Color(0xFFE65100),
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
                                                 }
                                             }
 
@@ -574,9 +634,15 @@ fun AdminDashboardDialog(
                                                 }
                                                 Surface(
                                                     shape = RoundedCornerShape(6.dp),
-                                                    color = Color(0xFFFFF3E0)
+                                                    color = if (isDark) Color(0xFF3E2712) else Color(0xFFFFF3E0)
                                                 ) {
-                                                    Text("PJ Reçue ⏳", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                                    Text(
+                                                        "PJ Reçue ⏳",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isDark) Color(0xFFFDBA74) else Color(0xFFE65100),
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
                                                 }
                                             }
 
@@ -687,6 +753,8 @@ fun AdminDashboardDialog(
                                 val matchesFilter = when (userFilterKey) {
                                     "CERTIFIED" -> p.human.isCertifiedMaster
                                     "PRO" -> p.human.isProAccount
+                                    "PRO_PLUS" -> p.human.isProSubscribed
+                                    "PREMIUM" -> p.human.isPremium
                                     "PETLESS" -> !p.human.hasPet
                                     "SURVEILLANCE" -> p.human.isUnderSurveillance
                                     else -> true
@@ -737,9 +805,9 @@ fun AdminDashboardDialog(
                                 }
                                 item {
                                     FilterChip(
-                                        selected = userFilterKey == "CERTIFIED",
-                                        onClick = { userFilterKey = "CERTIFIED" },
-                                        label = { Text("🛡️ Certifiés (${profiles.count { it.human.isCertifiedMaster }})", fontSize = 11.sp) }
+                                        selected = userFilterKey == "PREMIUM",
+                                        onClick = { userFilterKey = "PREMIUM" },
+                                        label = { Text("✨ Premium (${profiles.count { it.human.isPremium }})", fontSize = 11.sp) }
                                     )
                                 }
                                 item {
@@ -747,6 +815,20 @@ fun AdminDashboardDialog(
                                         selected = userFilterKey == "PRO",
                                         onClick = { userFilterKey = "PRO" },
                                         label = { Text("💼 Pros (${profiles.count { it.human.isProAccount }})", fontSize = 11.sp) }
+                                    )
+                                }
+                                item {
+                                    FilterChip(
+                                        selected = userFilterKey == "PRO_PLUS",
+                                        onClick = { userFilterKey = "PRO_PLUS" },
+                                        label = { Text("⭐ Pro+ (${profiles.count { it.human.isProSubscribed }})", fontSize = 11.sp) }
+                                    )
+                                }
+                                item {
+                                    FilterChip(
+                                        selected = userFilterKey == "CERTIFIED",
+                                        onClick = { userFilterKey = "CERTIFIED" },
+                                        label = { Text("🛡️ Certifiés (${profiles.count { it.human.isCertifiedMaster }})", fontSize = 11.sp) }
                                     )
                                 }
                                 item {
@@ -760,7 +842,7 @@ fun AdminDashboardDialog(
                                     FilterChip(
                                         selected = userFilterKey == "SURVEILLANCE",
                                         onClick = { userFilterKey = "SURVEILLANCE" },
-                                        label = { Text("👁️ Sous surveillance (${profiles.count { it.human.isUnderSurveillance }})", fontSize = 11.sp) }
+                                        label = { Text("👁️ Surveillés (${profiles.count { it.human.isUnderSurveillance }})", fontSize = 11.sp) }
                                     )
                                 }
                             }
@@ -793,16 +875,26 @@ fun AdminDashboardDialog(
 
                             LazyColumn(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 items(filteredUsers, key = { it.id }) { profile ->
+                                    val activePreset = AdminAccountHelper.resolvePlanPreset(profile.human)
+                                    val alertBg = if (isDark) Color(0xFF3B1518) else Color(0xFFFFEBEE)
+                                    val alertFg = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB71C1C)
+                                    val planSectionBg = if (isDark) Color(0xFF172030) else Color(0xFFF8FAFC)
+                                    val emailColor = if (isDark) Color(0xFF5EEAD4) else DogTealDark
+
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (profile.human.isUnderSurveillance) Color(0xFFC62828).copy(alpha = 0.55f)
+                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                        ),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -812,14 +904,20 @@ fun AdminDashboardDialog(
                                                     Text(if (profile.human.hasPet) profile.dog.breed.emoji else "💚", fontSize = 24.sp)
                                                     Spacer(modifier = Modifier.width(10.dp))
                                                     Column {
-                                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                                            Text(profile.human.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                        FlowRow(
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            Text(
+                                                                profile.human.name,
+                                                                fontWeight = FontWeight.Bold,
+                                                                fontSize = 13.5.sp,
+                                                                color = MaterialTheme.colorScheme.onSurface
+                                                            )
                                                             if (profile.human.isCertifiedMaster) {
-                                                                Spacer(modifier = Modifier.width(4.dp))
-                                                                Text("🛡️", fontSize = 11.sp)
+                                                                Text("🛡️", fontSize = 12.sp)
                                                             }
                                                             if (profile.human.isProAccount) {
-                                                                Spacer(modifier = Modifier.width(4.dp))
                                                                 Surface(
                                                                     shape = RoundedCornerShape(6.dp),
                                                                     color = Color(0xFF0F766E)
@@ -834,13 +932,12 @@ fun AdminDashboardDialog(
                                                                 }
                                                             }
                                                             if (profile.human.isPremium) {
-                                                                Spacer(modifier = Modifier.width(4.dp))
                                                                 Surface(
                                                                     shape = RoundedCornerShape(6.dp),
-                                                                    color = Color(0xFFF59E0B)
+                                                                    color = Color(0xFFD97706)
                                                                 ) {
                                                                     Text(
-                                                                        text = "PREMIUM",
+                                                                        text = "PREMIUM ✨",
                                                                         fontSize = 9.sp,
                                                                         fontWeight = FontWeight.Bold,
                                                                         color = Color.White,
@@ -849,17 +946,16 @@ fun AdminDashboardDialog(
                                                                 }
                                                             }
                                                             if (profile.human.isUnderSurveillance) {
-                                                                Spacer(modifier = Modifier.width(4.dp))
                                                                 Surface(
                                                                     shape = RoundedCornerShape(6.dp),
-                                                                    color = Color(0xFFFFEBEE),
+                                                                    color = alertBg,
                                                                     border = BorderStroke(1.dp, Color(0xFFC62828))
                                                                 ) {
                                                                     Text(
                                                                         text = "👁️ SURVEILLÉ",
                                                                         fontSize = 9.sp,
                                                                         fontWeight = FontWeight.ExtraBold,
-                                                                        color = Color(0xFFB71C1C),
+                                                                        color = alertFg,
                                                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                                                     )
                                                                 }
@@ -871,14 +967,14 @@ fun AdminDashboardDialog(
                                                             } else {
                                                                 "Profil Sans animal • ${profile.human.city}"
                                                             },
-                                                            fontSize = 10.sp,
+                                                            fontSize = 10.5.sp,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
                                                         if (profile.human.email.isNotBlank()) {
                                                             Text(
                                                                 text = profile.human.email,
                                                                 fontSize = 10.sp,
-                                                                color = DogTealDark
+                                                                color = emailColor
                                                             )
                                                         }
                                                         if (profile.human.isUnderSurveillance && profile.human.surveillanceReason.isNotBlank()) {
@@ -886,7 +982,52 @@ fun AdminDashboardDialog(
                                                                 text = "Motif surveillance : ${profile.human.surveillanceReason}",
                                                                 fontSize = 10.sp,
                                                                 fontWeight = FontWeight.SemiBold,
-                                                                color = Color(0xFFB71C1C)
+                                                                color = alertFg
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            // Sélecteur direct de formule (synchronisé Firestore + feedback réel)
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = planSectionBg,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "💎 Formule du compte (${activePreset.emoji} ${activePreset.label}) :",
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    FlowRow(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        AdminUserPlanPreset.entries.forEach { preset ->
+                                                            val selected = activePreset == preset
+                                                            FilterChip(
+                                                                selected = selected,
+                                                                onClick = {
+                                                                    onSetUserPlanPreset(profile.id, preset) { _, message ->
+                                                                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                                                    }
+                                                                },
+                                                                label = {
+                                                                    Text(
+                                                                        text = "${preset.emoji} ${preset.label}",
+                                                                        fontSize = 10.5.sp,
+                                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                                    )
+                                                                },
+                                                                modifier = Modifier.testTag("user_plan_chip_${profile.id}_${preset.name.lowercase()}")
                                                             )
                                                         }
                                                     }
@@ -902,75 +1043,11 @@ fun AdminDashboardDialog(
                                                     onClick = { inspectingProfile = profile },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("user_inspect_button_${profile.id}")
                                                 ) {
                                                     Text("👁️ Fiche", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                                                }
-
-                                                OutlinedButton(
-                                                    onClick = {
-                                                        val nextPro = !profile.human.isProAccount
-                                                        onToggleUserProStatus(profile.id, nextPro)
-                                                        Toast.makeText(
-                                                            context,
-                                                            if (nextPro) "Statut Compte Pro activé pour ${profile.human.name}" else "Statut Pro retiré pour ${profile.human.name}",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 48.dp)
-                                                ) {
-                                                    Text(
-                                                        text = if (profile.human.isProAccount) "Retirer Pro" else "+ Pro",
-                                                        fontSize = 10.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFF0F766E)
-                                                    )
-                                                }
-
-                                                OutlinedButton(
-                                                    onClick = {
-                                                        val nextPremium = !profile.human.isPremium
-                                                        onToggleUserPremium(profile.id, nextPremium)
-                                                        Toast.makeText(
-                                                            context,
-                                                            if (nextPremium) "Premium activé pour ${profile.human.name}" else "Premium retiré pour ${profile.human.name}",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 48.dp)
-                                                ) {
-                                                    Text(
-                                                        text = if (profile.human.isPremium) "Retirer Premium" else "+ Premium ✨",
-                                                        fontSize = 10.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFFD97706)
-                                                    )
-                                                }
-
-                                                OutlinedButton(
-                                                    onClick = {
-                                                        val nextProSub = !profile.human.isProSubscribed
-                                                        onToggleUserProSubscribed(profile.id, nextProSub)
-                                                        Toast.makeText(
-                                                            context,
-                                                            if (nextProSub) "Pro Payant activé pour ${profile.human.name}" else "Pro Payant retiré pour ${profile.human.name}",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.heightIn(min = 48.dp)
-                                                ) {
-                                                    Text(
-                                                        text = if (profile.human.isProSubscribed) "Retirer Pro+" else "+ Pro+ ⭐",
-                                                        fontSize = 10.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFFB45309)
-                                                    )
                                                 }
 
                                                 OutlinedButton(
@@ -991,7 +1068,7 @@ fun AdminDashboardDialog(
                                                         text = if (profile.human.isCertifiedMaster) "Retirer 🛡️" else "+ Certifier 🛡️",
                                                         fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFF1565C0)
+                                                        color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1565C0)
                                                     )
                                                 }
 
@@ -1012,7 +1089,11 @@ fun AdminDashboardDialog(
                                                         text = if (profile.human.isUnderSurveillance) "Lever 👁️" else "👁️ Surveiller",
                                                         fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (profile.human.isUnderSurveillance) Color(0xFF2E7D32) else Color(0xFFB71C1C)
+                                                        color = if (profile.human.isUnderSurveillance) {
+                                                            if (isDark) Color(0xFF86EFAC) else Color(0xFF2E7D32)
+                                                        } else {
+                                                            alertFg
+                                                        }
                                                     )
                                                 }
 
@@ -1030,7 +1111,7 @@ fun AdminDashboardDialog(
                                                     onClick = { pendingDeleteProfile = profile },
                                                     modifier = Modifier.size(48.dp)
                                                 ) {
-                                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Supprimer", tint = Color(0xFFC62828), modifier = Modifier.size(18.dp))
+                                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Supprimer", tint = alertFg, modifier = Modifier.size(18.dp))
                                                 }
                                             }
                                         }
@@ -1323,13 +1404,18 @@ fun AdminDashboardDialog(
                         val filteredInbox = remember(inboxItems, inboxSearchQuery, inboxFilterKey) {
                             AdminConsoleAnalytics.filterInboxItems(inboxItems, inboxSearchQuery, inboxFilterKey)
                         }
+                        val processedCount = remember(inboxItems) { inboxItems.count { it.isProcessed } }
+                        val gmailPanelBg = if (isDark) Color(0xFF0E291A) else Color(0xFFE8F5E9)
+                        val gmailPanelBorder = if (isDark) Color(0xFF22C55E).copy(alpha = 0.55f) else Color(0xFF4CAF50)
+                        val gmailTitleColor = if (isDark) Color(0xFF86EFAC) else Color(0xFF1B5E20)
+                        val gmailSubtitleColor = if (isDark) Color(0xFFD1FAE5) else Color(0xFF374151)
 
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             // Panneau API Officielle Gmail (OAuth 2.0 Google Identity Services)
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFFE8F5E9),
-                                border = BorderStroke(1.dp, Color(0xFF4CAF50)),
+                                color = gmailPanelBg,
+                                border = BorderStroke(1.dp, gmailPanelBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1343,17 +1429,19 @@ fun AdminDashboardDialog(
                                                 text = "🔐 API Officielle Gmail (${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT})",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
-                                                color = Color(0xFF1B5E20)
+                                                color = gmailTitleColor
                                             )
                                             Text(
                                                 text = "Expéditeur : ${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT} → Boîtes : Dogdate - France (${BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}) & Dogdate - Rennes (${BackgroundEmailHelper.DOGDATE_RENNES_EMAIL})",
                                                 fontSize = 10.sp,
-                                                color = Color(0xFF374151)
+                                                color = gmailSubtitleColor
                                             )
                                         }
                                         TextButton(
                                             onClick = { isGmailPanelExpanded = !isGmailPanelExpanded },
-                                            modifier = Modifier.testTag("toggle_gmail_config_button")
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("toggle_gmail_config_button")
                                         ) {
                                             Text(
                                                 text = if (isGmailPanelExpanded) "Masquer" else "Tester / OAuth",
@@ -1375,7 +1463,10 @@ fun AdminDashboardDialog(
                                                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                                     }
                                                 },
-                                                modifier = Modifier.weight(1f).testTag("authorize_gmail_oauth_button"),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("authorize_gmail_oauth_button"),
                                                 shape = RoundedCornerShape(10.dp)
                                             ) {
                                                 Text("🔑 Autoriser Gmail", fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1392,7 +1483,10 @@ fun AdminDashboardDialog(
                                                 },
                                                 enabled = !isTestingGmail,
                                                 colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                                                modifier = Modifier.weight(1f).testTag("test_gmail_api_button"),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("test_gmail_api_button"),
                                                 shape = RoundedCornerShape(10.dp)
                                             ) {
                                                 if (isTestingGmail) {
@@ -1407,7 +1501,57 @@ fun AdminDashboardDialog(
                                                 text = gmailTestStatusMessage!!,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = if (gmailTestStatusMessage!!.startsWith("✅") || gmailTestStatusMessage!!.startsWith("🔑")) Color(0xFF1B5E20) else Color(0xFFC62828)
+                                                color = if (gmailTestStatusMessage!!.startsWith("✅") || gmailTestStatusMessage!!.startsWith("🔑")) gmailTitleColor else Color(0xFFEF4444)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Bandeau d'hygiène & purge Support (auto > 7j + purge manuelle)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDark) Color(0xFF172030) else Color(0xFFF1F5F9),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "🧹 Auto-purge : les tickets traités > 7 jours sont supprimés automatiquement.",
+                                        fontSize = 10.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (processedCount > 0) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        TextButton(
+                                            onClick = {
+                                                val currentSnapshot = inboxItems
+                                                BackgroundEmailHelper.purgeAllProcessedInboxItems(context, currentSnapshot) { removedCount ->
+                                                    inboxItems = BackgroundEmailHelper.loadInboxItems(context)
+                                                    Toast.makeText(
+                                                        context,
+                                                        "$removedCount message(s) traité(s) supprimé(s) 🗑️",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                                inboxItems = inboxItems.filterNot { it.isProcessed }
+                                            },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("admin_purge_processed_inbox_button")
+                                        ) {
+                                            Text(
+                                                text = "🗑️ Purger ($processedCount)",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFC62828)
                                             )
                                         }
                                     }
@@ -1444,7 +1588,7 @@ fun AdminDashboardDialog(
                                     "BETA" to "🧪 Bêta",
                                     "CERTIFS" to "🛡️ Certifs",
                                     "GMAIL_ERROR" to "⚠️ Non livrés Gmail ($gmailErrorsCount)",
-                                    "PROCESSED" to "✅ Traités"
+                                    "PROCESSED" to "✅ Traités ($processedCount)"
                                 )
                                 items(filterTabs) { (key, label) ->
                                     FilterChip(
@@ -1518,6 +1662,13 @@ fun AdminDashboardDialog(
                                                 )
                                                 inboxItems = BackgroundEmailHelper.loadInboxItems(context)
                                                 Toast.makeText(context, "Statut mis à jour : $newStatus", Toast.LENGTH_SHORT).show()
+                                            },
+                                            onDeleteItem = { targetItem ->
+                                                BackgroundEmailHelper.deleteInboxItem(context, targetItem.id) { _, msg ->
+                                                    inboxItems = inboxItems.filterNot { it.id == targetItem.id }
+                                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                }
+                                                inboxItems = inboxItems.filterNot { it.id == targetItem.id }
                                             },
                                             onMonitorAuthor = { targetItem ->
                                                 if (targetItem.senderUserId.isNotBlank()) {
@@ -1955,8 +2106,8 @@ fun AdminDashboardDialog(
                                     val isAuditing = auditingUserId == watched.id
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFFFFF3E0),
-                                        border = BorderStroke(1.dp, Color(0xFFE65100).copy(alpha = 0.45f)),
+                                        color = if (isDark) Color(0xFF331D0B) else Color(0xFFFFF3E0),
+                                        border = BorderStroke(1.dp, Color(0xFFE65100).copy(alpha = 0.55f)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
@@ -1973,7 +2124,7 @@ fun AdminDashboardDialog(
                                                         text = "👁️ ${watched.human.name} (${watched.human.city})",
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 13.sp,
-                                                        color = Color(0xFFB71C1C)
+                                                        color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB71C1C)
                                                     )
                                                     if (watched.human.surveillanceReason.isNotBlank()) {
                                                         Text(
@@ -1986,7 +2137,7 @@ fun AdminDashboardDialog(
                                                         text = "Signalements : ${maxOf(1, watched.human.surveillanceReportCount)} • Jour $elapsedDay/14 ($remainingDays j restants)",
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.SemiBold,
-                                                        color = Color(0xFFE65100)
+                                                        color = if (isDark) Color(0xFFFDBA74) else Color(0xFFE65100)
                                                     )
                                                 }
                                                 Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFE65100)) {
@@ -2002,7 +2153,7 @@ fun AdminDashboardDialog(
                                             if (watched.human.surveillanceAiAuditSummary.isNotBlank()) {
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
-                                                    color = Color.White.copy(alpha = 0.85f),
+                                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                                                     border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.4f)),
                                                     modifier = Modifier.fillMaxWidth()
                                                 ) {
@@ -2011,12 +2162,12 @@ fun AdminDashboardDialog(
                                                             text = "🤖 Vérif IA Gemini (Risque : ${watched.human.surveillanceAiAuditRiskLevel.ifBlank { "MODERE" }})",
                                                             fontWeight = FontWeight.Bold,
                                                             fontSize = 10.5.sp,
-                                                            color = DogTealDark
+                                                            color = if (isDark) Color(0xFF5EEAD4) else DogTealDark
                                                         )
                                                         Text(
                                                             text = watched.human.surveillanceAiAuditSummary,
                                                             fontSize = 10.sp,
-                                                            color = Color(0xFF1F2937)
+                                                            color = MaterialTheme.colorScheme.onSurface
                                                         )
                                                     }
                                                 }
@@ -2086,8 +2237,8 @@ fun AdminDashboardDialog(
                                 items(activeLostAlerts, key = { "sos_${it.id}" }) { alert ->
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFFFFEBEE),
-                                        border = BorderStroke(1.dp, PassRed.copy(alpha = 0.4f)),
+                                        color = if (isDark) Color(0xFF3B1518) else Color(0xFFFFEBEE),
+                                        border = BorderStroke(1.dp, PassRed.copy(alpha = 0.45f)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
@@ -2096,7 +2247,7 @@ fun AdminDashboardDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text("🚨 ${alert.dogName} (${alert.breed})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PassRed)
+                                                Text("🚨 ${alert.dogName} (${alert.breed})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (isDark) Color(0xFFFCA5A5) else PassRed)
                                                 Text("Secteur : ${alert.lastSeenSector} • Contact : ${alert.ownerPhone.ifBlank { alert.ownerName }}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             Button(
@@ -2106,7 +2257,8 @@ fun AdminDashboardDialog(
                                                 },
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                                                 shape = RoundedCornerShape(8.dp),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
                                                 Text("Clôturer ✅", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                                             }
@@ -2168,13 +2320,13 @@ fun AdminDashboardDialog(
                                             )
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = Color(0xFFFFCDD2)
+                                                color = if (isDark) Color(0xFF451A1D) else Color(0xFFFFCDD2)
                                             ) {
                                                 Text(
                                                     text = report.reason,
                                                     fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFFB71C1C),
+                                                    color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB71C1C),
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 )
                                             }
@@ -2373,9 +2525,15 @@ fun AdminDashboardDialog(
                                             }
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFFC8E6C9)
+                                                color = if (isDark) Color(0xFF143522) else Color(0xFFC8E6C9)
                                             ) {
-                                                Text("${checkIn.remainingMinutes} min", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+                                                Text(
+                                                    "${checkIn.remainingMinutes} min",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isDark) Color(0xFF86EFAC) else Color(0xFF1B5E20),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                                )
                                             }
                                         }
                                     }
@@ -2400,6 +2558,9 @@ fun AdminDashboardDialog(
             onTogglePro = { nextPro -> onToggleUserProStatus(freshProfile.id, nextPro) },
             onTogglePremium = { nextPremium -> onToggleUserPremium(freshProfile.id, nextPremium) },
             onToggleProSubscribed = { nextProSub -> onToggleUserProSubscribed(freshProfile.id, nextProSub) },
+            onSetUserPlanPreset = { preset, onResult ->
+                onSetUserPlanPreset(freshProfile.id, preset, onResult)
+            },
             onToggleCertif = { grant ->
                 if (grant) onApproveCertification(freshProfile.id) else onRejectCertification(freshProfile.id)
             },

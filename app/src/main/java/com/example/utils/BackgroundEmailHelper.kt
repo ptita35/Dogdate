@@ -1103,6 +1103,145 @@ object BackgroundEmailHelper {
         return list.sortedByDescending { it.timestampMillis }
     }
 
+    const val PROCESSED_TICKET_RETENTION_MILLIS = 7L * 24L * 60L * 60L * 1000L
+
+    fun processedReferenceTimestampMillis(item: AdminInboxItem): Long =
+        item.adminRepliedAtMillis.takeIf { it > 0L } ?: item.timestampMillis
+
+    fun isExpiredProcessedTicket(
+        item: AdminInboxItem,
+        nowMillis: Long = System.currentTimeMillis(),
+        retentionMillis: Long = PROCESSED_TICKET_RETENTION_MILLIS
+    ): Boolean {
+        if (!item.isProcessed) return false
+        val refTime = processedReferenceTimestampMillis(item)
+        if (refTime <= 0L) return false
+        return (nowMillis - refTime) >= retentionMillis
+    }
+
+    private fun removeLocalInboxItems(prefs: android.content.SharedPreferences, itemIds: Collection<String>) {
+        if (itemIds.isEmpty()) return
+        val currentIds = prefs.getStringSet("inbox_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val editor = prefs.edit()
+        val suffixes = listOf(
+            "sender_uid", "sender", "recipient", "user", "dog", "subject", "message",
+            "photo", "photo_b64", "type", "time", "processed", "channel", "error",
+            "category", "priority", "status", "reply", "reply_time", "reply_by", "thread"
+        )
+        for (itemId in itemIds) {
+            currentIds.remove(itemId)
+            for (suffix in suffixes) {
+                editor.remove("item_${itemId}_$suffix")
+            }
+        }
+        editor.putStringSet("inbox_ids", currentIds).apply()
+    }
+
+    fun deleteInboxItem(
+        context: Context,
+        itemId: String,
+        onCompleted: ((Boolean, String) -> Unit)? = null
+    ) {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences("dog_dating_admin_inbox", Context.MODE_PRIVATE)
+        removeLocalInboxItems(prefs, listOf(itemId))
+
+        CoroutineScope(Dispatchers.IO).launch {
+            var cloudOk = true
+            var statusMsg = "Message supprimé 🗑️"
+            if (isAuthenticatedSupervisor()) {
+                try {
+                    val databaseId = appContext.getString(R.string.firestore_database_id)
+                    val db = FirebaseFirestore.getInstance(databaseId)
+                    db.collection("support_requests").document(itemId).delete().await()
+                } catch (e: Exception) {
+                    cloudOk = false
+                    statusMsg = "Supprimé localement (erreur Cloud : ${e.localizedMessage ?: "réseau"})"
+                    Log.w(TAG, "Error deleting support_requests/$itemId", e)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                onCompleted?.invoke(cloudOk, statusMsg)
+            }
+        }
+    }
+
+    fun purgeExpiredProcessedInboxItems(
+        context: Context,
+        cloudItems: List<AdminInboxItem> = emptyList(),
+        nowMillis: Long = System.currentTimeMillis(),
+        onCompleted: ((Int) -> Unit)? = null
+    ): Int {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences("dog_dating_admin_inbox", Context.MODE_PRIVATE)
+        val combined = (cloudItems + loadInboxItems(appContext)).distinctBy { it.id }
+        val expiredIds = combined
+            .filter { isExpiredProcessedTicket(it, nowMillis) }
+            .map { it.id }
+            .distinct()
+        if (expiredIds.isEmpty()) return 0
+
+        removeLocalInboxItems(prefs, expiredIds)
+
+        CoroutineScope(Dispatchers.IO).launch {
+            if (isAuthenticatedSupervisor()) {
+                try {
+                    val databaseId = appContext.getString(R.string.firestore_database_id)
+                    val db = FirebaseFirestore.getInstance(databaseId)
+                    for (id in expiredIds) {
+                        try {
+                            db.collection("support_requests").document(id).delete().await()
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed auto-purge delete for support_requests/$id", e)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed auto-purge batch", e)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                onCompleted?.invoke(expiredIds.size)
+            }
+        }
+        return expiredIds.size
+    }
+
+    fun purgeAllProcessedInboxItems(
+        context: Context,
+        cloudItems: List<AdminInboxItem> = emptyList(),
+        onCompleted: ((Int) -> Unit)? = null
+    ): Int {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences("dog_dating_admin_inbox", Context.MODE_PRIVATE)
+        val combined = (cloudItems + loadInboxItems(appContext)).distinctBy { it.id }
+        val processedIds = combined.filter { it.isProcessed }.map { it.id }.distinct()
+        if (processedIds.isEmpty()) return 0
+
+        removeLocalInboxItems(prefs, processedIds)
+
+        CoroutineScope(Dispatchers.IO).launch {
+            if (isAuthenticatedSupervisor()) {
+                try {
+                    val databaseId = appContext.getString(R.string.firestore_database_id)
+                    val db = FirebaseFirestore.getInstance(databaseId)
+                    for (id in processedIds) {
+                        try {
+                            db.collection("support_requests").document(id).delete().await()
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed purge delete for support_requests/$id", e)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed purge processed batch", e)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                onCompleted?.invoke(processedIds.size)
+            }
+        }
+        return processedIds.size
+    }
+
     fun markItemProcessed(context: Context, itemId: String) {
         updateTicketStatus(context, itemId, ticketStatus = "RESOLU", isProcessed = true)
     }
@@ -1113,21 +1252,31 @@ object BackgroundEmailHelper {
         ticketStatus: String,
         isProcessed: Boolean
     ) {
+        val now = System.currentTimeMillis()
         val prefs = context.getSharedPreferences("dog_dating_admin_inbox", Context.MODE_PRIVATE)
-        prefs.edit()
-            .putBoolean("item_${itemId}_processed", isProcessed)
-            .putString("item_${itemId}_status", ticketStatus)
-            .apply()
+        val existingReplyTime = prefs.getLong("item_${itemId}_reply_time", 0L)
+        prefs.edit().apply {
+            putBoolean("item_${itemId}_processed", isProcessed)
+            putString("item_${itemId}_status", ticketStatus)
+            if (isProcessed && existingReplyTime <= 0L) {
+                putLong("item_${itemId}_reply_time", now)
+            }
+            apply()
+        }
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val databaseId = context.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(databaseId)
+                val payload = mutableMapOf<String, Any>(
+                    "isProcessed" to isProcessed,
+                    "ticketStatus" to ticketStatus
+                )
+                if (isProcessed && existingReplyTime <= 0L) {
+                    payload["adminRepliedAtMillis"] = now
+                }
                 db.collection("support_requests").document(itemId).set(
-                    mapOf(
-                        "isProcessed" to isProcessed,
-                        "ticketStatus" to ticketStatus
-                    ),
+                    payload,
                     SetOptions.merge()
                 ).await()
             } catch (_: Exception) {}
