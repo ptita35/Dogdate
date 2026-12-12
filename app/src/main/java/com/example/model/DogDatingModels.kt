@@ -1491,7 +1491,7 @@ object MatchSafetyHelper {
         "servicesp12345@gmail.com",
         "dogdate@netc.fr",
         "dogdate-assistance@netc.fr",
-        "dogdate-pro@netc.fr",
+        "dogdate-france-pro@netc.fr",
         "dogdate-rennes@netc.fr",
         "dogdate-france@netc.fr",
         "noreply-dogdate@netc.fr"

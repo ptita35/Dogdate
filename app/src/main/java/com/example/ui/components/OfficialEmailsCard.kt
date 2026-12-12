@@ -114,15 +114,21 @@ fun OfficialEmailsDirectoryList(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        Text(
+                            text = entry.label,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = entry.email,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.sp,
+                                color = if (entry.isNoReply) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                             )
                             if (entry.isNoReply) {
                                 Surface(
@@ -141,8 +147,8 @@ fun OfficialEmailsDirectoryList(
                         }
                         Text(
                             text = entry.description,
-                            fontSize = 10.5.sp,
-                            lineHeight = 14.sp,
+                            fontSize = 10.sp,
+                            lineHeight = 13.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

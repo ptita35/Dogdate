@@ -4752,7 +4752,7 @@ fun MyProfileScreen(
                     )
                     CguSection(
                         title = "7. Contact & Réclamations",
-                        body = "Pour toute question, choisissez l'adresse adaptée :\n• dogdate@netc.fr : contact général\n• dogdate-assistance@netc.fr : bugs, aide technique et gestion des comptes\n• dogdate-pro@netc.fr : professionnels, partenaires, sponsors et refuges\n• dogdate-rennes@netc.fr : communauté et demandes locales à Rennes\n• dogdate-france@netc.fr : communauté et demandes locales hors Rennes\n• noreply-dogdate@netc.fr : messages système automatiques (validation de compte, mot de passe, changement d'e-mail, activation 2FA) — merci de ne pas y répondre."
+                        body = "Pour toute question, choisissez l'adresse adaptée :\n• dogdate@netc.fr : contact général\n• dogdate-assistance@netc.fr : bugs, aide technique et gestion des comptes\n• dogdate-france-pro@netc.fr : professionnels, partenaires, sponsors et refuges\n• dogdate-rennes@netc.fr : communauté et demandes locales à Rennes\n• dogdate-france@netc.fr : communauté et demandes locales hors Rennes\n• noreply-dogdate@netc.fr : messages système automatiques (validation de compte, mot de passe, changement d'e-mail, activation 2FA) — merci de ne pas y répondre."
                     )
                 }
             },

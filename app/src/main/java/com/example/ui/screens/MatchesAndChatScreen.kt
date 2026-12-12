@@ -1597,7 +1597,7 @@ private fun ChatDetailView(
                                 fontSize = 14.sp
                             )
                             Text(
-                                text = "Écrivez directement ci-dessous ou ouvrez un ticket structuré (catégorie, urgence, pièce jointe) vers nos boîtes officielles (Général : dogdate@netc.fr · Assistance : dogdate-assistance@netc.fr · Pro : dogdate-pro@netc.fr · Rennes : dogdate-rennes@netc.fr · France : dogdate-france@netc.fr).",
+                                text = "Écrivez directement ci-dessous ou ouvrez un ticket structuré (catégorie, urgence, pièce jointe) vers nos boîtes officielles (Dogdate : dogdate@netc.fr · Assistance : dogdate-assistance@netc.fr · Pro : dogdate-france-pro@netc.fr · Rennes : dogdate-rennes@netc.fr · France : dogdate-france@netc.fr).",
                                 fontSize = 11.5.sp,
                                 color = onPastelAmberText.copy(alpha = 0.92f),
                                 textAlign = TextAlign.Center

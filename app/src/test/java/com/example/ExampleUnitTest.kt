@@ -899,7 +899,7 @@ class ExampleUnitTest {
       longitude = 2.3522
     )
     assertEquals("dogdate-france@netc.fr", parisGps?.email)
-    assertEquals("Dogdate - France", parisGps?.label)
+    assertEquals("Dogdate - France_communauté", parisGps?.label)
 
     val rennesLocality = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
       locality = "Cesson-Sévigné",
@@ -929,13 +929,13 @@ class ExampleUnitTest {
     )
     assertTrue(allSummary.contains("dogdate@netc.fr"))
     assertTrue(allSummary.contains("dogdate-assistance@netc.fr"))
-    assertTrue(allSummary.contains("dogdate-pro@netc.fr"))
+    assertTrue(allSummary.contains("dogdate-france-pro@netc.fr"))
     assertTrue(allSummary.contains("Dogdate - Rennes : dogdate-rennes@netc.fr"))
-    assertTrue(allSummary.contains("Dogdate - France : dogdate-france@netc.fr"))
+    assertTrue(allSummary.contains("Dogdate - France_communauté : dogdate-france@netc.fr"))
 
     assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate@netc.fr"))
     assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-assistance@netc.fr"))
-    assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-pro@netc.fr"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-france-pro@netc.fr"))
     assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-rennes@netc.fr"))
     assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-france@netc.fr"))
     assertFalse(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("noreply-dogdate@netc.fr"))
@@ -950,7 +950,12 @@ class ExampleUnitTest {
     val directory = com.example.utils.BackgroundEmailHelper.OFFICIAL_EMAIL_DIRECTORY
     assertEquals(6, directory.size)
     assertTrue(directory.all { it.description.isNotBlank() })
-    assertTrue(directory.any { it.email == "dogdate-assistance@netc.fr" })
+    assertEquals("Dogdate", directory.firstOrNull { it.email == "dogdate@netc.fr" }?.label)
+    assertEquals("Assistance Dogdate", directory.firstOrNull { it.email == "dogdate-assistance@netc.fr" }?.label)
+    assertEquals("Dogdate - France_Pro & partenaires", directory.firstOrNull { it.email == "dogdate-france-pro@netc.fr" }?.label)
+    assertEquals("Dogdate - Rennes", directory.firstOrNull { it.email == "dogdate-rennes@netc.fr" }?.label)
+    assertEquals("Dogdate - France_communauté", directory.firstOrNull { it.email == "dogdate-france@netc.fr" }?.label)
+    assertEquals("Dogdate - France_système", directory.firstOrNull { it.email == "noreply-dogdate@netc.fr" }?.label)
     assertEquals(true, directory.firstOrNull { it.email == "noreply-dogdate@netc.fr" }?.isNoReply)
     assertEquals(5, directory.count { !it.isNoReply })
   }

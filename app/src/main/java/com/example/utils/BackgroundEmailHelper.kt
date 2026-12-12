@@ -52,7 +52,7 @@ object BackgroundEmailHelper {
     const val DOGDATE_RENNES_EMAIL = "dogdate-rennes@netc.fr"
     const val DOGDATE_FRANCE_EMAIL = "dogdate-france@netc.fr"
     const val DOGDATE_TECH_SUPPORT_EMAIL = "dogdate-assistance@netc.fr"
-    const val DOGDATE_PRO_EMAIL = "dogdate-pro@netc.fr"
+    const val DOGDATE_PRO_EMAIL = "dogdate-france-pro@netc.fr"
     const val DOGDATE_NOREPLY_EMAIL = "noreply-dogdate@netc.fr"
     const val DOGDATE_NOREPLY_PURPOSE = "validation de compte, mot de passe, changement d'e-mail, activation 2FA"
     const val DOGDATE_SUPPORT_EMAIL = DOGDATE_TECH_SUPPORT_EMAIL
@@ -79,21 +79,21 @@ object BackgroundEmailHelper {
     )
 
     val GENERAL_CHANNEL = SupportContactChannel(
-        label = "Dogdate - Général",
+        label = "Dogdate",
         email = DOGDATE_GENERAL_EMAIL,
         isRennesLocal = false,
         description = "Contact général"
     )
 
     val TECH_SUPPORT_CHANNEL = SupportContactChannel(
-        label = "Dogdate - Assistance",
+        label = "Assistance Dogdate",
         email = DOGDATE_TECH_SUPPORT_EMAIL,
         isRennesLocal = false,
         description = "Bugs, aide technique et gestion des comptes"
     )
 
     val PRO_CHANNEL = SupportContactChannel(
-        label = "Dogdate - Pro & Partenaires",
+        label = "Dogdate - France_Pro & partenaires",
         email = DOGDATE_PRO_EMAIL,
         isRennesLocal = false,
         description = "Professionnels, partenaires, sponsors et refuges"
@@ -107,7 +107,7 @@ object BackgroundEmailHelper {
     )
 
     val FRANCE_CHANNEL = SupportContactChannel(
-        label = "Dogdate - France",
+        label = "Dogdate - France_communauté",
         email = DOGDATE_FRANCE_EMAIL,
         isRennesLocal = false,
         description = "Communauté et demandes locales hors Rennes"
@@ -117,17 +117,17 @@ object BackgroundEmailHelper {
 
     val OFFICIAL_EMAIL_DIRECTORY: List<OfficialEmailInfo> = listOf(
         OfficialEmailInfo(
-            label = "Général",
+            label = "Dogdate",
             email = DOGDATE_GENERAL_EMAIL,
             description = "Contact général"
         ),
         OfficialEmailInfo(
-            label = "Assistance",
+            label = "Assistance Dogdate",
             email = DOGDATE_TECH_SUPPORT_EMAIL,
             description = "Bugs, aide technique et gestion des comptes"
         ),
         OfficialEmailInfo(
-            label = "Pro & Partenaires",
+            label = "Dogdate - France_Pro & partenaires",
             email = DOGDATE_PRO_EMAIL,
             description = "Professionnels, partenaires, sponsors et refuges"
         ),
@@ -137,12 +137,12 @@ object BackgroundEmailHelper {
             description = "Communauté et demandes locales à Rennes"
         ),
         OfficialEmailInfo(
-            label = "Dogdate - France",
+            label = "Dogdate - France_communauté",
             email = DOGDATE_FRANCE_EMAIL,
             description = "Communauté et demandes locales hors Rennes"
         ),
         OfficialEmailInfo(
-            label = "Système (no-reply)",
+            label = "Dogdate - France_système",
             email = DOGDATE_NOREPLY_EMAIL,
             description = "Messages système automatiques (validation de compte, mot de passe, changement d'e-mail, activation 2FA)",
             isNoReply = true
