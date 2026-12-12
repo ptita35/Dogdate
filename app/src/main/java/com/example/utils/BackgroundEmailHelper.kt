@@ -48,9 +48,14 @@ object BackgroundEmailHelper {
 
     private const val TAG = "BackgroundEmailHelper"
     const val ADMIN_GMAIL_ACCOUNT = "servicesp12345@gmail.com"
-    const val DOGDATE_RENNES_EMAIL = "dogdate@netc.fr"
+    const val DOGDATE_GENERAL_EMAIL = "dogdate@netc.fr"
+    const val DOGDATE_RENNES_EMAIL = "dogdate-rennes@netc.fr"
     const val DOGDATE_FRANCE_EMAIL = "dogdate-france@netc.fr"
-    const val DOGDATE_SUPPORT_EMAIL = DOGDATE_FRANCE_EMAIL
+    const val DOGDATE_TECH_SUPPORT_EMAIL = "dogdate-assistance@netc.fr"
+    const val DOGDATE_PRO_EMAIL = "dogdate-pro@netc.fr"
+    const val DOGDATE_NOREPLY_EMAIL = "noreply-dogdate@netc.fr"
+    const val DOGDATE_NOREPLY_PURPOSE = "validation de compte, mot de passe, changement d'e-mail, activation 2FA"
+    const val DOGDATE_SUPPORT_EMAIL = DOGDATE_TECH_SUPPORT_EMAIL
     private const val GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 
     private const val RENNES_CENTER_LAT = 48.1173
@@ -62,22 +67,87 @@ object BackgroundEmailHelper {
     data class SupportContactChannel(
         val label: String,
         val email: String,
-        val isRennesLocal: Boolean
+        val isRennesLocal: Boolean,
+        val description: String
+    )
+
+    data class OfficialEmailInfo(
+        val label: String,
+        val email: String,
+        val description: String,
+        val isNoReply: Boolean = false
+    )
+
+    val GENERAL_CHANNEL = SupportContactChannel(
+        label = "Dogdate - Général",
+        email = DOGDATE_GENERAL_EMAIL,
+        isRennesLocal = false,
+        description = "Contact général"
+    )
+
+    val TECH_SUPPORT_CHANNEL = SupportContactChannel(
+        label = "Dogdate - Assistance",
+        email = DOGDATE_TECH_SUPPORT_EMAIL,
+        isRennesLocal = false,
+        description = "Bugs, aide technique et gestion des comptes"
+    )
+
+    val PRO_CHANNEL = SupportContactChannel(
+        label = "Dogdate - Pro & Partenaires",
+        email = DOGDATE_PRO_EMAIL,
+        isRennesLocal = false,
+        description = "Professionnels, partenaires, sponsors et refuges"
     )
 
     val RENNES_CHANNEL = SupportContactChannel(
         label = "Dogdate - Rennes",
         email = DOGDATE_RENNES_EMAIL,
-        isRennesLocal = true
+        isRennesLocal = true,
+        description = "Communauté et demandes locales à Rennes"
     )
 
     val FRANCE_CHANNEL = SupportContactChannel(
         label = "Dogdate - France",
         email = DOGDATE_FRANCE_EMAIL,
-        isRennesLocal = false
+        isRennesLocal = false,
+        description = "Communauté et demandes locales hors Rennes"
     )
 
-    val ALL_SUPPORT_CHANNELS = listOf(RENNES_CHANNEL, FRANCE_CHANNEL)
+    val ALL_SUPPORT_CHANNELS = listOf(GENERAL_CHANNEL, TECH_SUPPORT_CHANNEL, PRO_CHANNEL, RENNES_CHANNEL, FRANCE_CHANNEL)
+
+    val OFFICIAL_EMAIL_DIRECTORY: List<OfficialEmailInfo> = listOf(
+        OfficialEmailInfo(
+            label = "Général",
+            email = DOGDATE_GENERAL_EMAIL,
+            description = "Contact général"
+        ),
+        OfficialEmailInfo(
+            label = "Assistance",
+            email = DOGDATE_TECH_SUPPORT_EMAIL,
+            description = "Bugs, aide technique et gestion des comptes"
+        ),
+        OfficialEmailInfo(
+            label = "Pro & Partenaires",
+            email = DOGDATE_PRO_EMAIL,
+            description = "Professionnels, partenaires, sponsors et refuges"
+        ),
+        OfficialEmailInfo(
+            label = "Dogdate - Rennes",
+            email = DOGDATE_RENNES_EMAIL,
+            description = "Communauté et demandes locales à Rennes"
+        ),
+        OfficialEmailInfo(
+            label = "Dogdate - France",
+            email = DOGDATE_FRANCE_EMAIL,
+            description = "Communauté et demandes locales hors Rennes"
+        ),
+        OfficialEmailInfo(
+            label = "Système (no-reply)",
+            email = DOGDATE_NOREPLY_EMAIL,
+            description = "Messages système automatiques (validation de compte, mot de passe, changement d'e-mail, activation 2FA)",
+            isNoReply = true
+        )
+    )
 
     const val FEEDBACK_MESSAGE = "✅ Votre message a bien été transmis au support officiel et enregistré pour l'équipe Dogdate !"
 
@@ -152,14 +222,21 @@ object BackgroundEmailHelper {
         return if (resolved != null) {
             "${resolved.label} : ${resolved.email}"
         } else {
-            "${RENNES_CHANNEL.label} : ${RENNES_CHANNEL.email} • ${FRANCE_CHANNEL.label} : ${FRANCE_CHANNEL.email}"
+            "${GENERAL_CHANNEL.label} : ${GENERAL_CHANNEL.email} • Support : ${TECH_SUPPORT_CHANNEL.email} • Pro : ${PRO_CHANNEL.email} • ${RENNES_CHANNEL.label} : ${RENNES_CHANNEL.email} • ${FRANCE_CHANNEL.label} : ${FRANCE_CHANNEL.email}"
         }
     }
 
     fun isSupportMailboxEmail(email: String?): Boolean {
         if (email.isNullOrBlank()) return false
-        return email.equals(DOGDATE_RENNES_EMAIL, ignoreCase = true) ||
+        return email.equals(DOGDATE_GENERAL_EMAIL, ignoreCase = true) ||
+            email.equals(DOGDATE_TECH_SUPPORT_EMAIL, ignoreCase = true) ||
+            email.equals(DOGDATE_PRO_EMAIL, ignoreCase = true) ||
+            email.equals(DOGDATE_RENNES_EMAIL, ignoreCase = true) ||
             email.equals(DOGDATE_FRANCE_EMAIL, ignoreCase = true)
+    }
+
+    fun isSystemNoReplyEmail(email: String?): Boolean {
+        return !email.isNullOrBlank() && email.equals(DOGDATE_NOREPLY_EMAIL, ignoreCase = true)
     }
 
     fun isAuthenticatedSupervisor(
@@ -237,6 +314,9 @@ object BackgroundEmailHelper {
         val effectiveSenderUid = firebaseUser?.uid?.takeIf { it.isNotBlank() } ?: senderUserId
         val isSupervisorDevice = isAuthenticatedSupervisor(firebaseUser)
         val targetChannel = when {
+            targetRecipientEmail.equals(DOGDATE_GENERAL_EMAIL, ignoreCase = true) -> GENERAL_CHANNEL
+            targetRecipientEmail.equals(DOGDATE_TECH_SUPPORT_EMAIL, ignoreCase = true) -> TECH_SUPPORT_CHANNEL
+            targetRecipientEmail.equals(DOGDATE_PRO_EMAIL, ignoreCase = true) -> PRO_CHANNEL
             targetRecipientEmail.equals(DOGDATE_RENNES_EMAIL, ignoreCase = true) -> RENNES_CHANNEL
             targetRecipientEmail.equals(DOGDATE_FRANCE_EMAIL, ignoreCase = true) -> FRANCE_CHANNEL
             else -> resolveEffectiveSupportChannel(locality = locality, latitude = latitude, longitude = longitude)
@@ -427,9 +507,9 @@ object BackgroundEmailHelper {
                 supportRequestId = null,
                 fromEmail = ADMIN_GMAIL_ACCOUNT,
                 toEmail = DOGDATE_SUPPORT_EMAIL,
-                replyToEmail = DOGDATE_SUPPORT_EMAIL,
+                replyToEmail = DOGDATE_NOREPLY_EMAIL,
                 subject = "[DogDate Test Gmail API] Vérification boîte $DOGDATE_SUPPORT_EMAIL",
-                bodyText = "Bonjour,\n\nCeci est un test de diagnostic envoyé via l'API officielle Gmail (OAuth 2.0) depuis DogDate France le $nowStr.\nExpéditeur : $ADMIN_GMAIL_ACCOUNT\nDestinataire : $DOGDATE_SUPPORT_EMAIL\n\nSi vous lisez ce message dans votre boîte DogDate, l'envoi sécurisé fonctionne parfaitement !\n\nÉquipe DogDate",
+                bodyText = "Bonjour,\n\nCeci est un test de diagnostic envoyé via l'API officielle Gmail (OAuth 2.0) depuis DogDate France le $nowStr.\nExpéditeur : $ADMIN_GMAIL_ACCOUNT\nMessages système ($DOGDATE_NOREPLY_PURPOSE) : $DOGDATE_NOREPLY_EMAIL\nDestinataire : $DOGDATE_SUPPORT_EMAIL\n\nSi vous lisez ce message dans votre boîte DogDate, l'envoi sécurisé fonctionne parfaitement !\n\nÉquipe DogDate",
                 attachmentBytes = null,
                 attachmentFilename = ""
             )
@@ -501,7 +581,7 @@ object BackgroundEmailHelper {
         toEmail: String,
         subject: String,
         bodyText: String,
-        replyToEmail: String? = DOGDATE_SUPPORT_EMAIL,
+        replyToEmail: String? = DOGDATE_NOREPLY_EMAIL,
         context: Context? = null
     ): Boolean = withContext(Dispatchers.IO) {
         val appContext = context?.applicationContext ?: return@withContext false

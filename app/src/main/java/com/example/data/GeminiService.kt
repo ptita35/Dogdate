@@ -233,7 +233,7 @@ class GeminiService {
         contextPage: String,
         userQuestion: String,
         recentHistory: List<Pair<String, String>> = emptyList(),
-        supportContactSummary: String = "Dogdate - Rennes : dogdate@netc.fr • Dogdate - France : dogdate-france@netc.fr"
+        supportContactSummary: String = "Général : dogdate@netc.fr • Support technique : dogdate-assistance@netc.fr • Pro & Partenaires : dogdate-pro@netc.fr • Dogdate - Rennes : dogdate-rennes@netc.fr • Dogdate - France : dogdate-france@netc.fr"
     ): Result<String> = withContext(Dispatchers.IO) {
         if (isQueryOffTopic(userQuestion)) {
             return@withContext Result.success(OFF_TOPIC_WARNING)
@@ -245,11 +245,11 @@ class GeminiService {
             append("INSTRUCTION IMPORTANTE SUR LA COMPRÉHENSION DE LA DEMANDE :\n")
             append("- Analyse d'abord l'intention réelle de l'utilisateur avec bon sens et bienveillance.\n")
             append("- Si l'utilisateur demande le contact, l'adresse email de l'équipe, comment joindre le support, ou pose une question sur son compte, la connexion, les balades ou son chien, réponds TOUJOURS directement et gentiment.\n")
-            append("- Les adresses email officielles de contact et support sont : Dogdate - Rennes (dogdate@netc.fr) pour le secteur de Rennes, et Dogdate - France (dogdate-france@netc.fr) pour le reste de la France. Contact recommandé selon la position actuelle : $supportContactSummary\n")
-            append("- RÈGLE ESSENTIELLE : Si tu ne peux pas répondre avec certitude, si la question dépasse tes connaissances de l'application, ou s'il s'agit d'un souci technique/compte nécessitant l'intervention de l'équipe, indique clairement que tu ne peux pas répondre à cette demande et propose-lui expressément d'envoyer un mail à : $supportContactSummary.\n")
+            append("- Les adresses email officielles sont : Général (dogdate@netc.fr), Support technique / bugs / compte / certification (dogdate-assistance@netc.fr), Pros / partenaires / sponsors / refuges (dogdate-pro@netc.fr), Dogdate - Rennes (dogdate-rennes@netc.fr) pour le secteur de Rennes, et Dogdate - France (dogdate-france@netc.fr) pour le reste de la France. Les messages système automatiques (validation de compte, modification du mot de passe, modification du mail du compte, activation de la 2FA) utilisent noreply-dogdate@netc.fr (ne pas orienter l'utilisateur vers cette adresse pour écrire au support). Contact recommandé selon la position actuelle : $supportContactSummary\n")
+            append("- RÈGLE ESSENTIELLE : Si tu ne peux pas répondre avec certitude, si la question dépasse tes connaissances de l'application, ou s'il s'agit d'un souci technique/compte nécessitant l'intervention de l'équipe, indique clairement que tu ne peux pas répondre à cette demande et propose-lui expressément d'envoyer un mail à : dogdate-assistance@netc.fr ($supportContactSummary).\n")
             append("- Ne refuse de répondre QUE si la demande est TOTALEMENT malveillante (ex: piratage, devoirs scolaires, trading crypto).\n\n")
             append("Connaissances clés de l'application Dogdate - France :\n")
-            append("- Support & Contact par email : $supportContactSummary (Dogdate - Rennes : dogdate@netc.fr · Dogdate - France : dogdate-france@netc.fr)\n")
+            append("- Support & Contact par email : $supportContactSummary (Général : dogdate@netc.fr · Support : dogdate-assistance@netc.fr · Pro : dogdate-pro@netc.fr · Dogdate - Rennes : dogdate-rennes@netc.fr · Dogdate - France : dogdate-france@netc.fr · Système no-reply : noreply-dogdate@netc.fr pour validation de compte, modification du mot de passe, modification du mail du compte et activation de la 2FA)\n")
             append("- Connexion : Google Sign-In ou Email et mot de passe sécurisé.\n")
             append("- Profil : Nom, prénom, date de naissance (18+ ans), ville/secteur en France (avec géocodage et GPS), infos du chien (race, énergie, style de jeu, sociabilité enfants) et photos ou avatars emoji personnalisés.\n")
             append("- Styles de jeu canin : 5 styles (Sprinter, Lutteur, Calme Renifleur, Timide & Doux, Balle/Jouet) pour éviter qu'un chien vif effraie un chien réservé.\n")
@@ -309,18 +309,18 @@ class GeminiService {
             if (text.startsWith("VALIDE")) {
                 Pair(true, text.removePrefix("VALIDE:").trim())
             } else {
-                Pair(false, text.removePrefix("DOUTE:").trim().ifBlank { "Nécessite vérification humaine (Dogdate - France : dogdate-france@netc.fr · Dogdate - Rennes : dogdate@netc.fr)" })
+                Pair(false, text.removePrefix("DOUTE:").trim().ifBlank { "Nécessite vérification humaine (Général : dogdate@netc.fr · Rennes : dogdate-rennes@netc.fr · France : dogdate-france@netc.fr)" })
             }
         } catch (e: Exception) {
             Log.e(TAG, "Certification AI check fallback", e)
-            Pair(false, "Vérification humaine recommandée (Dogdate - France : dogdate-france@netc.fr · Dogdate - Rennes : dogdate@netc.fr)")
+            Pair(false, "Vérification humaine recommandée (Général : dogdate@netc.fr · Rennes : dogdate-rennes@netc.fr · France : dogdate-france@netc.fr)")
         }
     }
 
     private fun getSupportFallback(
         contextPage: String,
         question: String,
-        supportContactSummary: String = "Dogdate - Rennes : dogdate@netc.fr • Dogdate - France : dogdate-france@netc.fr"
+        supportContactSummary: String = "Général : dogdate@netc.fr • Dogdate - Rennes : dogdate-rennes@netc.fr • Dogdate - France : dogdate-france@netc.fr"
     ): String {
         val q = question.lowercase()
         return when {

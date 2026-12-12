@@ -1574,7 +1574,7 @@ class FirestoreDogDatingRepository(
                 "content" to message,
                 "targetUserId" to (targetUserId ?: "ALL"),
                 "targetEmail" to (targetEmail ?: if (targetUserId?.contains("@") == true) targetUserId else ""),
-                "sender" to com.example.utils.BackgroundEmailHelper.DOGDATE_SUPPORT_EMAIL,
+                "sender" to com.example.utils.BackgroundEmailHelper.DOGDATE_NOREPLY_EMAIL,
                 "createdAt" to nowMillis,
                 "timestamp" to FieldValue.serverTimestamp()
             )

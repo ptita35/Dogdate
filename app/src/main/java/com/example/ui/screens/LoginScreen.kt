@@ -881,7 +881,7 @@ fun LoginScreen(
                                 Text("✉️", fontSize = 12.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Support : Dogdate - Rennes (dogdate@netc.fr) • Dogdate - France (dogdate-france@netc.fr)",
+                                    text = "Général (dogdate@netc.fr) • Assistance (dogdate-assistance@netc.fr) • Pro (dogdate-pro@netc.fr) • Rennes (dogdate-rennes@netc.fr) • France (dogdate-france@netc.fr)",
                                     fontSize = 10.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

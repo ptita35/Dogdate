@@ -334,7 +334,7 @@ data class AdminInboxItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val senderUserId: String = "",
     val senderEmail: String = "",
-    val recipientEmail: String = "dogdate-france@netc.fr",
+    val recipientEmail: String = "dogdate@netc.fr",
     val userName: String,
     val dogName: String = "",
     val subject: String,
@@ -1490,7 +1490,11 @@ object MatchSafetyHelper {
     private val ADMIN_EMAILS = setOf(
         "servicesp12345@gmail.com",
         "dogdate@netc.fr",
-        "dogdate-france@netc.fr"
+        "dogdate-assistance@netc.fr",
+        "dogdate-pro@netc.fr",
+        "dogdate-rennes@netc.fr",
+        "dogdate-france@netc.fr",
+        "noreply-dogdate@netc.fr"
     )
 
     fun isAdminOrOfficialProfile(profile: DatingProfile): Boolean {

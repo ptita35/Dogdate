@@ -90,9 +90,9 @@ object GmailEmailService {
                             append("Votre inscription avec $dogName pour la balade \"$walkTitle\" est confirmée 🐾\n\n")
                             append("📍 Lieu : $locationName\n")
                             append("📅 Date & heure : $dateTimeDisplay\n\n")
-                            append("À très vite dans les parcs !\nL'équipe ${supportChannel.label} (${supportChannel.email})")
+                            append("À très vite dans les parcs !\nL'équipe ${supportChannel.label} (${supportChannel.email})\n\n---\nMessage automatique envoyé via ${BackgroundEmailHelper.DOGDATE_NOREPLY_EMAIL} (merci de ne pas répondre à cette adresse système).")
                         },
-                        replyToEmail = supportChannel.email,
+                        replyToEmail = BackgroundEmailHelper.DOGDATE_NOREPLY_EMAIL,
                         context = context
                     )
                 } else {
@@ -107,9 +107,10 @@ object GmailEmailService {
                             "userId" to currentUser.uid,
                             "type" to "WALK_REGISTRATION_CONFIRMATION",
                             "fromEmail" to SUPPORT_GMAIL_SENDER,
+                            "systemEmail" to BackgroundEmailHelper.DOGDATE_NOREPLY_EMAIL,
                             "toEmail" to userEmail,
                             "recipientEmail" to userEmail,
-                            "replyToEmail" to supportChannel.email,
+                            "replyToEmail" to BackgroundEmailHelper.DOGDATE_NOREPLY_EMAIL,
                             "senderGmail" to SUPPORT_GMAIL_SENDER,
                             "userName" to userName,
                             "dogName" to dogName,

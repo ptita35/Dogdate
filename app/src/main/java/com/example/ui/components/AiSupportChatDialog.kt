@@ -54,7 +54,7 @@ fun openSupportEmail(
     context: Context,
     subject: String = "Support Dogdate - Assistance",
     body: String = "",
-    targetEmail: String = com.example.utils.BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL
+    targetEmail: String = com.example.utils.BackgroundEmailHelper.DOGDATE_TECH_SUPPORT_EMAIL
 ) {
     try {
         val intent = Intent(Intent.ACTION_SENDTO).apply {
@@ -108,9 +108,9 @@ fun AiSupportChatDialog(
 
     val welcomeMessage = remember(contextPage) {
         if (contextPage == "LOGIN") {
-            "Bonjour ! Je suis l'assistant de support DogDate IA 🐾.\nVous rencontrez un souci pour vous connecter ou créer votre compte ? Posez-moi votre question ou choisissez une suggestion rapide ci-dessous.\n\nSi besoin, vous pouvez également envoyer une demande directe à notre équipe sur dogdate@netc.fr sans quitter l'application."
+            "Bonjour ! Je suis l'assistant de support DogDate IA 🐾.\nVous rencontrez un souci pour vous connecter ou créer votre compte ? Posez-moi votre question ou choisissez une suggestion rapide ci-dessous.\n\nSi besoin, vous pouvez également envoyer une demande directe à notre support technique sur dogdate-assistance@netc.fr sans quitter l'application."
         } else {
-            "Bonjour ! Je suis l'assistant support DogDate IA 🐕.\nBesoin d'aide pour personnaliser votre profil, ajouter des photos, certifier votre compte maître ou comprendre les balades ? Je suis là pour vous guider !\n\nVous pouvez aussi écrire directement à notre support officiel dogdate@netc.fr (via Gmail API) depuis ce support."
+            "Bonjour ! Je suis l'assistant support DogDate IA 🐕.\nBesoin d'aide pour personnaliser votre profil, ajouter des photos, certifier votre compte maître ou comprendre les balades ? Je suis là pour vous guider !\n\nVous pouvez aussi écrire directement à notre support technique dogdate-assistance@netc.fr (via Gmail API) depuis ce support."
         }
     }
 
@@ -132,7 +132,7 @@ fun AiSupportChatDialog(
     val quickQuestions = remember(contextPage) {
         if (contextPage == "LOGIN") {
             listOf(
-                "✉️ Écrire au support par mail (dogdate@netc.fr)",
+                "✉️ Écrire au support par mail (dogdate-assistance@netc.fr)",
                 "🔑 Comment me connecter avec Google ?",
                 "📱 Connexion sans compte Google",
                 "🛡️ Pourquoi créer un profil DogDate ?",
@@ -140,7 +140,7 @@ fun AiSupportChatDialog(
             )
         } else {
             listOf(
-                "✉️ Écrire au support par mail (dogdate@netc.fr)",
+                "✉️ Écrire au support par mail (dogdate-assistance@netc.fr)",
                 "🛡️ Comment devenir 'Maître Certifié' ?",
                 "📸 Comment ajouter plusieurs photos ?",
                 "⭐ Comment fonctionne l'envoi secret en favoris ?",
@@ -281,7 +281,7 @@ fun AiSupportChatDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Support officiel : dogdate@netc.fr • API officielle Gmail",
+                                text = "Support technique : dogdate-assistance@netc.fr • API officielle Gmail",
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -347,6 +347,7 @@ fun AiSupportChatDialog(
 
                             val isWarning = message.text.contains("⚠️")
                             val suggestsEmail = !isUser && (
+                                message.text.contains("dogdate-assistance@netc.fr", ignoreCase = true) ||
                                 message.text.contains("dogdate@netc.fr", ignoreCase = true) ||
                                 message.text.contains("mail", ignoreCase = true) ||
                                 message.text.contains("email", ignoreCase = true) ||
@@ -424,7 +425,7 @@ fun AiSupportChatDialog(
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "✉️ Envoyer un mail (dogdate@netc.fr)",
+                                                text = "✉️ Envoyer un mail (dogdate-assistance@netc.fr)",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White
@@ -646,12 +647,12 @@ fun AiSupportChatDialog(
                             locality = userLocality,
                             latitude = userLatitude,
                             longitude = userLongitude,
-                            targetRecipientEmail = effectiveChannel.email
+                            targetRecipientEmail = BackgroundEmailHelper.DOGDATE_TECH_SUPPORT_EMAIL
                         )
                         messages = messages + SupportChatMessage(
                             id = "msg_ai_sent_${System.currentTimeMillis()}",
                             sender = "AI",
-                            text = "📩 Demande transmise à ${effectiveChannel.label} (${effectiveChannel.email}) !\nObjet : $emailSubject"
+                            text = "📩 Demande transmise à ${BackgroundEmailHelper.TECH_SUPPORT_CHANNEL.label} (${BackgroundEmailHelper.TECH_SUPPORT_CHANNEL.email}) !\nObjet : $emailSubject"
                         )
                         emailBody = ""
                         isEmailComposerOpen = false
@@ -659,7 +660,7 @@ fun AiSupportChatDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = DogCoralPrimary),
                     modifier = Modifier.testTag("ai_support_email_submit_button")
                 ) {
-                    Text("Envoyer à dogdate@netc.fr", fontWeight = FontWeight.Bold)
+                    Text("Envoyer à dogdate-assistance@netc.fr", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

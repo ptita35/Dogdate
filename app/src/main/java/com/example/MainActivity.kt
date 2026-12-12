@@ -609,8 +609,8 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         selectedBreedFilter = uiState.nearbyBreedFilter,
                         minDogAge = uiState.nearbyMinDogAge,
                         maxDogAge = uiState.nearbyMaxDogAge,
-                        userLatitude = uiState.userProfile.latitude,
-                        userLongitude = uiState.userProfile.longitude,
+                        userLatitude = uiState.userLatitude ?: uiState.userProfile.latitude,
+                        userLongitude = uiState.userLongitude ?: uiState.userProfile.longitude,
                         onRadiusChange = { radius -> viewModel.setNearbyRadius(radius) },
                         onBreedFilterChange = { breed -> viewModel.setNearbyBreedFilter(breed) },
                         onDogAgeRangeChange = { minAge, maxAge -> viewModel.setNearbyDogAgeRange(minAge, maxAge) },
@@ -618,7 +618,28 @@ fun DogDatingApp(activityIntent: Intent? = null) {
                         onOpenDetails = { profile -> viewModel.openProfileDetails(profile) },
                         onProposeWalk = { profile -> viewModel.openWalkInviteModal(profile) },
                         onAddToFavorites = { profile -> viewModel.openFavoriteDialog(profile) },
-                        fallbackProfiles = fallbackNearbyProfiles
+                        fallbackProfiles = fallbackNearbyProfiles,
+                        showMapToggle = uiState.appExperienceMode == com.example.ui.components.AppExperienceMode.BASIC,
+                        currentUserId = viewModel.getEffectiveUserId(),
+                        userProfile = uiState.userProfile,
+                        liveParkCheckIns = uiState.liveParkCheckIns,
+                        collectiveWalks = uiState.collectiveWalks,
+                        dangerAlerts = uiState.dangerAlerts,
+                        activeParkCheckIn = uiState.activeParkCheckIn,
+                        favoriteSpotIds = uiState.favoriteSpotIds,
+                        canineWeather = uiState.canineWeather,
+                        onRequestLocation = {
+                            com.example.location.LocationHelper.requestUserLocation(context) { lat, lon ->
+                                viewModel.updateUserLocation(lat, lon)
+                            }
+                        },
+                        onStartParkCheckIn = { park, dur, note, lat, lon, isGoogle, distMeters ->
+                            viewModel.startParkCheckIn(park, dur, note, lat, lon, isGoogle, distMeters)
+                        },
+                        onJoinCollectiveWalk = { viewModel.joinCollectiveWalk(it) },
+                        onLeaveCollectiveWalk = { viewModel.leaveCollectiveWalk(it) },
+                        onConfirmDanger = { viewModel.confirmDanger(it) },
+                        onResolveDanger = { viewModel.resolveDangerAlert(it) }
                     )
                 }
 

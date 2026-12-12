@@ -29,8 +29,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.ui.platform.LocalContext
+import com.example.data.DogDatingData
+import com.example.location.LocationHelper
 import com.example.model.*
+import com.example.ui.UserProfileData
 import com.example.ui.components.AvatarOrPhotoImage
+import com.example.ui.components.GoogleWalkCheckInDialog
+import com.example.ui.components.InteractiveDogMapCard
+import com.example.ui.components.MapGeolocatedProfile
+import com.example.ui.components.MapTargetFilter
+import com.example.ui.components.NearbyMapHelper
+import com.example.ui.components.NearbyMapSelection
+import com.example.ui.components.NearbyMapSelectionCard
 import com.example.ui.components.PresenceStatusPill
 import com.example.ui.theme.*
 
@@ -57,11 +68,34 @@ fun NearbyDogsScreen(
     onProposeWalk: (DatingProfile) -> Unit,
     onAddToFavorites: (DatingProfile) -> Unit,
     fallbackProfiles: List<DatingProfile> = emptyList(),
+    showMapToggle: Boolean = true,
+    currentUserId: String = "",
+    userProfile: UserProfileData = UserProfileData(),
+    liveParkCheckIns: List<DogWalkCheckIn> = emptyList(),
+    collectiveWalks: List<CollectiveWalk> = emptyList(),
+    dangerAlerts: List<DangerAlert> = emptyList(),
+    activeParkCheckIn: DogWalkCheckIn? = null,
+    favoriteSpotIds: Set<String> = emptySet(),
+    canineWeather: CanineWeatherInfo = DogDatingData.DEFAULT_CANINE_WEATHER,
+    onRequestLocation: () -> Unit = {},
+    onStartParkCheckIn: (parkName: String, durationMinutes: Int, note: String, latitude: Double?, longitude: Double?, isGoogleVerified: Boolean, distanceMeters: Int?) -> Unit = { _, _, _, _, _, _, _ -> },
+    onJoinCollectiveWalk: (String) -> Unit = {},
+    onLeaveCollectiveWalk: (String) -> Unit = {},
+    onConfirmDanger: (String) -> Unit = {},
+    onResolveDanger: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val hasLiveGps = userLatitude != null && userLongitude != null
-    val displayLat = userLatitude ?: 0.0
-    val displayLon = userLongitude ?: 0.0
+    val context = LocalContext.current
+    val safeCenter = remember(userLatitude, userLongitude) {
+        NearbyMapHelper.resolveSafeMapCenter(userLatitude, userLongitude)
+    }
+    val hasLiveGps = (userLatitude != null && userLongitude != null && (userLatitude != 0.0 || userLongitude != 0.0))
+    val displayLat = safeCenter.first
+    val displayLon = safeCenter.second
+    var isMapViewSelected by remember { mutableStateOf(false) }
+    var mapTargetFilter by remember { mutableStateOf(MapTargetFilter.TOUT) }
+    var mapSelection by remember { mutableStateOf<NearbyMapSelection?>(null) }
+    var isCheckInDialogOpen by remember { mutableStateOf(false) }
     var isFiltersExpanded by remember { mutableStateOf(false) }
     var isAroundMeDropdownExpanded by remember { mutableStateOf(false) }
     var isLegendVisible by remember { mutableStateOf(false) }
@@ -101,6 +135,37 @@ fun NearbyDogsScreen(
         filteredFallbackProfiles
     }
     val isShowingOutsideRadiusBanner = displayedProfiles.isEmpty() && showOutsideRadius && effectiveProfiles.isNotEmpty()
+    val geolocatedProfilesForMap = remember(effectiveProfiles, fallbackProfiles, displayLat, displayLon) {
+        val source = if (effectiveProfiles.isNotEmpty()) effectiveProfiles else fallbackProfiles
+        source.map { profile ->
+            val coords = LocationHelper.getProfileCoordinates(profile.human.latitude, profile.human.longitude, profile.id)
+            val dist = NearbyMapHelper.haversineDistanceKm(displayLat, displayLon, coords.first, coords.second)
+            MapGeolocatedProfile(
+                profile = profile,
+                latitude = coords.first,
+                longitude = coords.second,
+                distanceKm = dist
+            )
+        }.sortedBy { it.distanceKm }
+    }
+    val liveWalkersBadgeCount = remember(liveParkCheckIns, collectiveWalks) {
+        NearbyMapHelper.filterLiveCheckIns(liveParkCheckIns).size +
+            collectiveWalks.count { it.latitude != 0.0 && it.longitude != 0.0 }
+    }
+
+    if (isCheckInDialogOpen) {
+        GoogleWalkCheckInDialog(
+            userDogName = userProfile.activeWalkDog?.name ?: userProfile.dogName,
+            initialLatitude = userLatitude?.takeIf { it != 0.0 },
+            initialLongitude = userLongitude?.takeIf { it != 0.0 },
+            canineWeather = canineWeather,
+            onDismiss = { isCheckInDialogOpen = false },
+            onConfirmCheckIn = { park, dur, note, lat, lon, isGoogle, distMeters ->
+                onStartParkCheckIn(park, dur, note, lat, lon, isGoogle, distMeters)
+                isCheckInDialogOpen = false
+            }
+        )
+    }
 
     val aroundMeLabel = remember(currentRadiusKm, focusFilter, sortByAffinity) {
         val scope = when {
@@ -174,7 +239,7 @@ fun NearbyDogsScreen(
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("nearby_collapse_toggle_button")
                     ) {
                         Text(
@@ -187,6 +252,61 @@ fun NearbyDogsScreen(
                             imageVector = if (isFiltersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = if (isFiltersExpanded) "Replier les filtres" else "Déplier les filtres",
                             modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                // Sélecteur Liste / Carte OpenStreetMap en temps réel (Mode Basique)
+                if (showMapToggle) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp)
+                            .testTag("nearby_view_mode_row"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = !isMapViewSelected,
+                            onClick = { isMapViewSelected = false },
+                            label = {
+                                Text(
+                                    text = "📋 Liste (${effectiveProfiles.size})",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = DogCoralPrimary,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("nearby_view_mode_list")
+                        )
+                        FilterChip(
+                            selected = isMapViewSelected,
+                            onClick = { isMapViewSelected = true },
+                            label = {
+                                Text(
+                                    text = if (liveWalkersBadgeCount > 0) {
+                                        "🗺️ Carte live ($liveWalkersBadgeCount)"
+                                    } else {
+                                        "🗺️ Carte OSM"
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = DogTealSecondary,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("nearby_view_mode_map")
                         )
                     }
                 }
@@ -579,8 +699,101 @@ fun NearbyDogsScreen(
             }
         }
 
-        // Liste des profils géolocalisés
-        if (effectiveProfiles.isEmpty() && !isLoading) {
+        // Vue Carte OpenStreetMap en temps réel (Mode Basique) ou Liste des profils géolocalisés
+        if (showMapToggle && isMapViewSelected) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("nearby_osm_map_container")
+            ) {
+                InteractiveDogMapCard(
+                    userLatitude = displayLat,
+                    userLongitude = displayLon,
+                    currentUserId = currentUserId,
+                    spots = DogDatingData.FRANCE_PARK_SPOTS,
+                    geolocatedProfiles = geolocatedProfilesForMap,
+                    liveParkCheckIns = liveParkCheckIns,
+                    collectiveWalks = collectiveWalks,
+                    favoriteSpotIds = favoriteSpotIds,
+                    selectedRoute = null,
+                    mapTargetFilter = mapTargetFilter,
+                    onMapTargetFilterChange = { mapTargetFilter = it },
+                    selectedProfileId = (mapSelection as? NearbyMapSelection.ProfileSelection)?.profile?.id,
+                    selectedCheckInId = (mapSelection as? NearbyMapSelection.CheckInSelection)?.checkIn?.id,
+                    selectedCollectiveWalkId = (mapSelection as? NearbyMapSelection.WalkSelection)?.walk?.id,
+                    activeParkCheckIn = activeParkCheckIn,
+                    onSelectSpot = { spot ->
+                        mapSelection = NearbyMapSelection.SpotSelection(spot)
+                    },
+                    onSelectProfile = { profile ->
+                        val dist = geolocatedProfilesForMap.find { it.profile.id == profile.id }?.distanceKm ?: profile.human.distanceKm
+                        mapSelection = NearbyMapSelection.ProfileSelection(profile, dist)
+                    },
+                    onSelectCheckIn = { checkIn ->
+                        mapSelection = NearbyMapSelection.CheckInSelection(checkIn)
+                    },
+                    onSelectCollectiveWalk = { walk ->
+                        mapSelection = NearbyMapSelection.WalkSelection(walk)
+                    },
+                    dangerAlerts = dangerAlerts,
+                    selectedDangerId = (mapSelection as? NearbyMapSelection.DangerSelection)?.alert?.id,
+                    onSelectDanger = { alert ->
+                        mapSelection = NearbyMapSelection.DangerSelection(alert)
+                    },
+                    onRequestLocation = onRequestLocation,
+                    onOpenCheckInModal = { isCheckInDialogOpen = true },
+                    fillAvailableHeight = true,
+                    showLiveStatusBar = true
+                )
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = mapSelection != null,
+                    enter = fadeIn() + slideInVertically { it / 2 },
+                    exit = fadeOut() + slideOutVertically { it / 2 },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 8.dp, end = 8.dp, bottom = 68.dp)
+                ) {
+                    mapSelection?.let { rawSelection ->
+                        val freshSelection = when (rawSelection) {
+                            is NearbyMapSelection.ProfileSelection -> {
+                                val latest = geolocatedProfilesForMap.find { it.profile.id == rawSelection.profile.id }
+                                if (latest != null) NearbyMapSelection.ProfileSelection(latest.profile, latest.distanceKm) else rawSelection
+                            }
+                            is NearbyMapSelection.CheckInSelection -> {
+                                val latest = NearbyMapHelper.filterLiveCheckIns(liveParkCheckIns)
+                                    .find { it.id == rawSelection.checkIn.id }
+                                if (latest != null) NearbyMapSelection.CheckInSelection(latest) else rawSelection
+                            }
+                            is NearbyMapSelection.WalkSelection -> {
+                                val latest = collectiveWalks.find { it.id == rawSelection.walk.id }
+                                if (latest != null) NearbyMapSelection.WalkSelection(latest) else rawSelection
+                            }
+                            is NearbyMapSelection.DangerSelection -> {
+                                val latest = dangerAlerts.find { it.id == rawSelection.alert.id && !it.isResolved }
+                                if (latest != null) NearbyMapSelection.DangerSelection(latest) else rawSelection
+                            }
+                            is NearbyMapSelection.SpotSelection -> rawSelection
+                        }
+                        NearbyMapSelectionCard(
+                            selection = freshSelection,
+                            context = context,
+                            currentUserId = currentUserId,
+                            onDismiss = { mapSelection = null },
+                            onOpenDetails = onOpenDetails,
+                            onLikeProfile = onLikeProfile,
+                            onProposeWalk = onProposeWalk,
+                            onAddToFavorites = onAddToFavorites,
+                            onJoinCollectiveWalk = onJoinCollectiveWalk,
+                            onLeaveCollectiveWalk = onLeaveCollectiveWalk,
+                            onConfirmDanger = onConfirmDanger,
+                            onResolveDanger = onResolveDanger
+                        )
+                    }
+                }
+            }
+        } else if (effectiveProfiles.isEmpty() && !isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

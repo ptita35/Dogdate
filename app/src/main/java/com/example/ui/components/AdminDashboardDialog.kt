@@ -1502,7 +1502,7 @@ fun AdminDashboardDialog(
                                                 color = gmailTitleColor
                                             )
                                             Text(
-                                                text = "Expéditeur : ${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT} → Boîtes : Dogdate - France (${BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}) & Dogdate - Rennes (${BackgroundEmailHelper.DOGDATE_RENNES_EMAIL})",
+                                                text = "Expéditeur : ${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT} • Système (${BackgroundEmailHelper.DOGDATE_NOREPLY_PURPOSE}) : ${BackgroundEmailHelper.DOGDATE_NOREPLY_EMAIL} → Boîtes : Général (${BackgroundEmailHelper.DOGDATE_GENERAL_EMAIL}), Support (${BackgroundEmailHelper.DOGDATE_TECH_SUPPORT_EMAIL}), Pro (${BackgroundEmailHelper.DOGDATE_PRO_EMAIL}), Dogdate - Rennes (${BackgroundEmailHelper.DOGDATE_RENNES_EMAIL}) & Dogdate - France (${BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL})",
                                                 fontSize = 10.sp,
                                                 color = gmailSubtitleColor
                                             )
@@ -1522,6 +1522,9 @@ fun AdminDashboardDialog(
                                     }
 
                                     if (isGmailPanelExpanded) {
+                                        OfficialEmailsDirectoryList(
+                                            title = "Répartition des boîtes e-mail DogDate"
+                                        )
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)

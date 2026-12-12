@@ -264,7 +264,7 @@ fun UserAdminMessagingDialog(
                                     text = if (detectedChannel != null) {
                                         "${detectedChannel.label} : ${detectedChannel.email}"
                                     } else {
-                                        "Dogdate - Rennes : ${BackgroundEmailHelper.DOGDATE_RENNES_EMAIL} • Dogdate - France : ${BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}"
+                                        "Général : ${BackgroundEmailHelper.DOGDATE_GENERAL_EMAIL} • Support : ${BackgroundEmailHelper.DOGDATE_TECH_SUPPORT_EMAIL} • Pro : ${BackgroundEmailHelper.DOGDATE_PRO_EMAIL} • Rennes : ${BackgroundEmailHelper.DOGDATE_RENNES_EMAIL} • France : ${BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}"
                                     },
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp,
@@ -369,6 +369,11 @@ fun UserAdminMessagingDialog(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        OfficialEmailsDirectoryList(
+                            title = "À quelle adresse écrire ?",
+                            includeNoReply = false
+                        )
+
                         Text("1. Motif de votre message", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),

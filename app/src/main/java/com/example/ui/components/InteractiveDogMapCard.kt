@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.delay
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -84,6 +86,88 @@ object MapConfigHelper {
     }
 }
 
+data class RealtimeMapSummary(
+    val liveWalkersCount: Int,
+    val collectiveWalksCount: Int,
+    val nearbyUsersCount: Int,
+    val activeDangersCount: Int
+)
+
+object NearbyMapHelper {
+    /**
+     * Retourne un centre GPS sûr (repli sur le centre de la France si non initialisé à 0,0).
+     */
+    fun resolveSafeMapCenter(latitude: Double?, longitude: Double?): Pair<Double, Double> {
+        val lat = latitude ?: 0.0
+        val lon = longitude ?: 0.0
+        return if (lat == 0.0 && lon == 0.0) {
+            LocationHelper.DEFAULT_FRANCE_LAT to LocationHelper.DEFAULT_FRANCE_LON
+        } else {
+            lat to lon
+        }
+    }
+
+    /**
+     * Distance Haversine pure Kotlin (testable hors Android) arrondie à 0.1 km.
+     */
+    fun haversineDistanceKm(
+        lat1: Double,
+        lon1: Double,
+        lat2: Double,
+        lon2: Double
+    ): Double {
+        val earthRadiusKm = 6371.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = kotlin.math.sin(dLat / 2.0) * kotlin.math.sin(dLat / 2.0) +
+            kotlin.math.cos(Math.toRadians(lat1)) * kotlin.math.cos(Math.toRadians(lat2)) *
+            kotlin.math.sin(dLon / 2.0) * kotlin.math.sin(dLon / 2.0)
+        val c = 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt((1.0 - a).coerceAtLeast(0.0)))
+        return (Math.round(earthRadiusKm * c * 10.0) / 10.0).coerceAtLeast(0.1)
+    }
+
+    /**
+     * Filtre les check-ins expirés et recalcule en temps réel les minutes restantes.
+     */
+    fun filterLiveCheckIns(
+        checkIns: List<DogWalkCheckIn>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<DogWalkCheckIn> {
+        return checkIns.mapNotNull { checkIn ->
+            if (checkIn.expiresAtMillis > 0L) {
+                if (checkIn.expiresAtMillis <= nowMillis) {
+                    null
+                } else {
+                    val freshMinutes = (((checkIn.expiresAtMillis - nowMillis) / 60_000L).toInt()).coerceAtLeast(1)
+                    checkIn.copy(remainingMinutes = freshMinutes)
+                }
+            } else {
+                checkIn
+            }
+        }
+    }
+
+    /**
+     * Construit les compteurs affichés dans le bandeau temps réel de la carte.
+     */
+    fun buildMapSummary(
+        liveCheckIns: List<DogWalkCheckIn>,
+        collectiveWalks: List<CollectiveWalk>,
+        geolocatedProfiles: List<MapGeolocatedProfile>,
+        dangerAlerts: List<DangerAlert>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): RealtimeMapSummary {
+        val activeCheckIns = filterLiveCheckIns(liveCheckIns, nowMillis)
+        val activeDangers = dangerAlerts.count { !it.isResolved && it.latitude != 0.0 && it.longitude != 0.0 }
+        return RealtimeMapSummary(
+            liveWalkersCount = activeCheckIns.size,
+            collectiveWalksCount = collectiveWalks.count { it.latitude != 0.0 && it.longitude != 0.0 },
+            nearbyUsersCount = geolocatedProfiles.size,
+            activeDangersCount = activeDangers
+        )
+    }
+}
+
 @Composable
 fun InteractiveDogMapCard(
     userLatitude: Double,
@@ -110,17 +194,25 @@ fun InteractiveDogMapCard(
     onSelectDanger: (DangerAlert) -> Unit = {},
     onRequestLocation: () -> Unit,
     onOpenCheckInModal: () -> Unit,
+    cardHeight: Dp = 340.dp,
+    fillAvailableHeight: Boolean = false,
+    showLiveStatusBar: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var isFullscreen by remember { mutableStateOf(false) }
+    val cardSizeModifier = if (fillAvailableHeight) {
+        modifier.fillMaxSize()
+    } else {
+        modifier
+            .fillMaxWidth()
+            .height(cardHeight)
+    }
 
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(340.dp)
+        modifier = cardSizeModifier
             .testTag("interactive_dog_map_card")
     ) {
         InteractiveDogMapContent(
@@ -148,6 +240,7 @@ fun InteractiveDogMapCard(
             onSelectDanger = onSelectDanger,
             onRequestLocation = onRequestLocation,
             onOpenCheckInModal = onOpenCheckInModal,
+            showLiveStatusBar = showLiveStatusBar,
             isFullscreen = false,
             onToggleFullscreen = { isFullscreen = true }
         )
@@ -204,6 +297,7 @@ fun InteractiveDogMapCard(
                     },
                     onRequestLocation = onRequestLocation,
                     onOpenCheckInModal = onOpenCheckInModal,
+                    showLiveStatusBar = showLiveStatusBar,
                     isFullscreen = true,
                     onToggleFullscreen = { isFullscreen = false }
                 )
@@ -238,6 +332,7 @@ private fun InteractiveDogMapContent(
     onSelectDanger: (DangerAlert) -> Unit,
     onRequestLocation: () -> Unit,
     onOpenCheckInModal: () -> Unit,
+    showLiveStatusBar: Boolean,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit
 ) {
@@ -248,6 +343,27 @@ private fun InteractiveDogMapContent(
     var zoomCommandNonce by remember { mutableIntStateOf(0) }
     var targetZoomDelta by remember { mutableFloatStateOf(0f) }
     var recenterNonce by remember { mutableIntStateOf(0) }
+    var liveTickMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            liveTickMillis = System.currentTimeMillis()
+        }
+    }
+
+    val freshLiveCheckIns = remember(liveParkCheckIns, liveTickMillis) {
+        NearbyMapHelper.filterLiveCheckIns(liveParkCheckIns, liveTickMillis)
+    }
+    val liveSummary = remember(freshLiveCheckIns, collectiveWalks, geolocatedProfiles, dangerAlerts, liveTickMillis) {
+        NearbyMapHelper.buildMapSummary(
+            liveCheckIns = freshLiveCheckIns,
+            collectiveWalks = collectiveWalks,
+            geolocatedProfiles = geolocatedProfiles,
+            dangerAlerts = dangerAlerts,
+            nowMillis = liveTickMillis
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         OsmDogMapLayer(
@@ -260,7 +376,7 @@ private fun InteractiveDogMapContent(
             currentUserId = currentUserId,
             spots = spots,
             geolocatedProfiles = geolocatedProfiles,
-            liveParkCheckIns = liveParkCheckIns,
+            liveParkCheckIns = freshLiveCheckIns,
             collectiveWalks = collectiveWalks,
             favoriteSpotIds = favoriteSpotIds,
             selectedRoute = selectedRoute,
@@ -278,37 +394,71 @@ private fun InteractiveDogMapContent(
             onSelectDanger = onSelectDanger
         )
 
-        // Filtres horizontaux en haut à gauche
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = Color.White.copy(alpha = 0.95f),
-            shadowElevation = 3.dp,
+        // Filtres horizontaux + bandeau temps réel en haut à gauche
+        Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 8.dp, top = 8.dp, end = 64.dp)
+                .padding(start = 8.dp, top = 8.dp, end = 64.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            LazyRow(
-                modifier = Modifier
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                    .testTag("map_filter_row"),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                shadowElevation = 3.dp
             ) {
-                items(MapTargetFilter.entries) { filter ->
-                    val isSel = mapTargetFilter == filter
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isSel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        modifier = Modifier
-                            .clickable { onMapTargetFilterChange(filter) }
-                            .testTag("map_filter_${filter.name.lowercase()}")
+                LazyRow(
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .testTag("map_filter_row"),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(MapTargetFilter.entries) { filter ->
+                        val isSel = mapTargetFilter == filter
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            modifier = Modifier
+                                .clickable { onMapTargetFilterChange(filter) }
+                                .testTag("map_filter_${filter.name.lowercase()}")
+                        ) {
+                            Text(
+                                text = "${filter.emoji} ${filter.label}",
+                                fontSize = 10.5.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (showLiveStatusBar) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    shadowElevation = 2.dp,
+                    border = BorderStroke(1.dp, DogTealSecondary.copy(alpha = 0.45f)),
+                    modifier = Modifier.testTag("map_live_status_bar")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${filter.emoji} ${filter.label}",
+                            text = "● DIRECT",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF2E7D32)
+                        )
+                        Text(
+                            text = "🟢 ${liveSummary.liveWalkersCount} • 🐕‍🦺 ${liveSummary.collectiveWalksCount} • 🐕 ${liveSummary.nearbyUsersCount}" +
+                                if (liveSummary.activeDangersCount > 0) " • ⚠️ ${liveSummary.activeDangersCount}" else "",
                             fontSize = 10.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else Color(0xFF212121),
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -324,9 +474,9 @@ private fun InteractiveDogMapContent(
         ) {
             Surface(
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.95f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 shadowElevation = 3.dp,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 IconButton(
                     onClick = onToggleFullscreen,
@@ -344,9 +494,9 @@ private fun InteractiveDogMapContent(
             }
             Surface(
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.95f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 shadowElevation = 3.dp,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 IconButton(
                     onClick = {
@@ -367,9 +517,9 @@ private fun InteractiveDogMapContent(
             }
             Surface(
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.95f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 shadowElevation = 3.dp,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 IconButton(
                     onClick = {
@@ -393,10 +543,10 @@ private fun InteractiveDogMapContent(
         // Attribution OpenStreetMap
         Surface(
             shape = RoundedCornerShape(8.dp),
-            color = Color.Black.copy(alpha = 0.55f),
+            color = Color.Black.copy(alpha = 0.58f),
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 8.dp, bottom = 58.dp)
+                .padding(start = 8.dp, bottom = 62.dp)
         ) {
             Text(
                 text = "© OpenStreetMap",
@@ -420,12 +570,12 @@ private fun InteractiveDogMapContent(
                     onRequestLocation()
                     recenterNonce++
                 },
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White.copy(alpha = 0.95f)),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("map_my_location_button")
             ) {
                 Icon(
@@ -453,7 +603,7 @@ private fun InteractiveDogMapContent(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("map_checkin_button")
             ) {
                 Text(
@@ -473,18 +623,18 @@ private fun InteractiveDogMapContent(
                         query = "parc canin à proximité"
                     )
                 },
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White.copy(alpha = 0.95f)),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("map_open_google_maps_button")
             ) {
                 Icon(
                     imageVector = Icons.Default.Map,
                     contentDescription = "Ouvrir le GPS externe",
-                    tint = Color(0xFF212121),
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -492,7 +642,7 @@ private fun InteractiveDogMapContent(
                     text = "GPS Externe",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF212121),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
             }

@@ -1049,7 +1049,8 @@ private fun FranceParksMapContent(
                     selectedProfileForMap = null
                 },
                 onRequestLocation = onRequestLocation,
-                onOpenCheckInModal = { isCheckInModalOpen = true }
+                onOpenCheckInModal = { isCheckInModalOpen = true },
+                showLiveStatusBar = true
             )
         }
 

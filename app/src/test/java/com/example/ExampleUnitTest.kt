@@ -884,13 +884,13 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun `regional support email routes Rennes GPS or city to dogdate netc and France elsewhere or shows both when unknown`() {
+  fun `regional support email routes Rennes to dogdate-rennes, France to dogdate-france, and shows all three when unknown`() {
     val rennesGps = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
       locality = "",
       latitude = 48.1173,
       longitude = -1.6778
     )
-    assertEquals("dogdate@netc.fr", rennesGps?.email)
+    assertEquals("dogdate-rennes@netc.fr", rennesGps?.email)
     assertEquals("Dogdate - Rennes", rennesGps?.label)
 
     val parisGps = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
@@ -906,7 +906,7 @@ class ExampleUnitTest {
       latitude = null,
       longitude = null
     )
-    assertEquals("dogdate@netc.fr", rennesLocality?.email)
+    assertEquals("dogdate-rennes@netc.fr", rennesLocality?.email)
 
     val lyonLocality = com.example.utils.BackgroundEmailHelper.resolveSupportChannelForLocation(
       locality = "Lyon",
@@ -922,13 +922,37 @@ class ExampleUnitTest {
     )
     assertNull(unknown)
 
-    val bothSummary = com.example.utils.BackgroundEmailHelper.formatSupportContactSummary(
+    val allSummary = com.example.utils.BackgroundEmailHelper.formatSupportContactSummary(
       locality = "",
       latitude = 0.0,
       longitude = 0.0
     )
-    assertTrue(bothSummary.contains("Dogdate - Rennes : dogdate@netc.fr"))
-    assertTrue(bothSummary.contains("Dogdate - France : dogdate-france@netc.fr"))
+    assertTrue(allSummary.contains("dogdate@netc.fr"))
+    assertTrue(allSummary.contains("dogdate-assistance@netc.fr"))
+    assertTrue(allSummary.contains("dogdate-pro@netc.fr"))
+    assertTrue(allSummary.contains("Dogdate - Rennes : dogdate-rennes@netc.fr"))
+    assertTrue(allSummary.contains("Dogdate - France : dogdate-france@netc.fr"))
+
+    assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate@netc.fr"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-assistance@netc.fr"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-pro@netc.fr"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-rennes@netc.fr"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("dogdate-france@netc.fr"))
+    assertFalse(com.example.utils.BackgroundEmailHelper.isSupportMailboxEmail("noreply-dogdate@netc.fr"))
+    assertEquals("noreply-dogdate@netc.fr", com.example.utils.BackgroundEmailHelper.DOGDATE_NOREPLY_EMAIL)
+    assertTrue(com.example.utils.BackgroundEmailHelper.DOGDATE_NOREPLY_PURPOSE.contains("validation de compte"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.DOGDATE_NOREPLY_PURPOSE.contains("mot de passe"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.DOGDATE_NOREPLY_PURPOSE.contains("changement d'e-mail"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.DOGDATE_NOREPLY_PURPOSE.contains("2FA"))
+    assertTrue(com.example.utils.BackgroundEmailHelper.isSystemNoReplyEmail("noreply-dogdate@netc.fr"))
+    assertFalse(com.example.utils.BackgroundEmailHelper.isSystemNoReplyEmail("dogdate@netc.fr"))
+
+    val directory = com.example.utils.BackgroundEmailHelper.OFFICIAL_EMAIL_DIRECTORY
+    assertEquals(6, directory.size)
+    assertTrue(directory.all { it.description.isNotBlank() })
+    assertTrue(directory.any { it.email == "dogdate-assistance@netc.fr" })
+    assertEquals(true, directory.firstOrNull { it.email == "noreply-dogdate@netc.fr" }?.isNoReply)
+    assertEquals(5, directory.count { !it.isNoReply })
   }
 
   @Test
@@ -1301,5 +1325,87 @@ class ExampleUnitTest {
     assertNull(mergedNina.human.certificationPhotoUri)
     assertEquals("", mergedNina.human.certificationText)
     assertFalse(com.example.model.AdminAccountHelper.isPendingCertification(mergedNina.human))
+  }
+
+  @Test
+  fun `nearby map helper resolves safe center, filters expired check-ins, and computes realtime summary`() {
+    val defaultCenter = com.example.ui.components.NearbyMapHelper.resolveSafeMapCenter(0.0, 0.0)
+    assertEquals(com.example.location.LocationHelper.DEFAULT_FRANCE_LAT, defaultCenter.first, 0.0001)
+    assertEquals(com.example.location.LocationHelper.DEFAULT_FRANCE_LON, defaultCenter.second, 0.0001)
+
+    val rennesCenter = com.example.ui.components.NearbyMapHelper.resolveSafeMapCenter(48.1173, -1.6778)
+    assertEquals(48.1173, rennesCenter.first, 0.0001)
+    assertEquals(-1.6778, rennesCenter.second, 0.0001)
+
+    val distRennesToThabor = com.example.ui.components.NearbyMapHelper.haversineDistanceKm(
+      48.1173, -1.6778, 48.1144, -1.6700
+    )
+    assertTrue(distRennesToThabor in 0.4..1.2)
+
+    val now = 1_800_000_000_000L
+    val activeCheckIn = com.example.model.DogWalkCheckIn(
+      id = "ci_active",
+      userId = "u1",
+      humanName = "Claire",
+      dogName = "Paco",
+      dogBreed = "Beagle",
+      parkName = "Parc du Thabor",
+      latitude = 48.1144,
+      longitude = -1.6700,
+      remainingMinutes = 45,
+      startedAtMillis = now - 10 * 60_000L,
+      expiresAtMillis = now + 20 * 60_000L
+    )
+    val expiredCheckIn = activeCheckIn.copy(
+      id = "ci_expired",
+      expiresAtMillis = now - 5 * 60_000L
+    )
+
+    val live = com.example.ui.components.NearbyMapHelper.filterLiveCheckIns(
+      listOf(activeCheckIn, expiredCheckIn),
+      nowMillis = now
+    )
+    assertEquals(listOf("ci_active"), live.map { it.id })
+    assertEquals(20, live.first().remainingMinutes)
+
+    val walk = com.example.model.CollectiveWalk(
+      id = "w1",
+      title = "Balade Thabor",
+      description = "",
+      organizerId = "u1",
+      organizerName = "Claire",
+      organizerDogName = "Paco",
+      locationName = "Parc du Thabor",
+      sector = "Rennes",
+      dateTimeDisplay = "Demain 10h",
+      latitude = 48.1144,
+      longitude = -1.6700
+    )
+    val activeDanger = com.example.model.DangerAlert(
+      id = "d1",
+      type = com.example.model.DangerType.VERRE_BRISE,
+      title = "Verre allée nord",
+      sector = "Rennes",
+      locationDetails = "Entrée nord",
+      description = "Attention",
+      authorName = "Lucas",
+      timestampDisplay = "10:00",
+      latitude = 48.1145,
+      longitude = -1.6701,
+      isResolved = false
+    )
+    val resolvedDanger = activeDanger.copy(id = "d2", isResolved = true)
+
+    val summary = com.example.ui.components.NearbyMapHelper.buildMapSummary(
+      liveCheckIns = listOf(activeCheckIn, expiredCheckIn),
+      collectiveWalks = listOf(walk),
+      geolocatedProfiles = emptyList(),
+      dangerAlerts = listOf(activeDanger, resolvedDanger),
+      nowMillis = now
+    )
+    assertEquals(1, summary.liveWalkersCount)
+    assertEquals(1, summary.collectiveWalksCount)
+    assertEquals(0, summary.nearbyUsersCount)
+    assertEquals(1, summary.activeDangersCount)
   }
 }

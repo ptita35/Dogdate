@@ -4030,7 +4030,7 @@ fun MyProfileScreen(
                             }
                             context.startActivity(intent)
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Dogdate - Rennes : ${com.example.utils.BackgroundEmailHelper.DOGDATE_RENNES_EMAIL} • Dogdate - France : ${com.example.utils.BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "Général : ${com.example.utils.BackgroundEmailHelper.DOGDATE_GENERAL_EMAIL} • Rennes : ${com.example.utils.BackgroundEmailHelper.DOGDATE_RENNES_EMAIL} • France : ${com.example.utils.BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL}", Toast.LENGTH_LONG).show()
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
@@ -4338,10 +4338,8 @@ fun MyProfileScreen(
                         fontSize = 12.sp
                     )
                 }
-                Text(
-                    text = "Dogdate - Rennes : dogdate@netc.fr • Dogdate - France : dogdate-france@netc.fr",
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                com.example.ui.components.OfficialEmailsDirectoryList(
+                    title = "Nos adresses e-mail officielles (touchez pour copier)"
                 )
             }
         }
@@ -4462,13 +4460,13 @@ fun MyProfileScreen(
                     )
                 }
                 Text(
-                    text = "Retrouvez le dépôt officiel DogDate sur GitHub :",
+                    text = "Retrouvez les dépôts officiels DogDate sur GitHub :",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "https://github.com/ptita35/Dogdate",
-                    fontSize = 12.sp,
+                    text = "Application Android : https://github.com/ptita35/Dogdate",
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -4501,7 +4499,53 @@ fun MyProfileScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Ouvrir le projet GitHub",
+                        text = "Ouvrir le GitHub de l'app",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(vertical = 2.dp)
+                )
+
+                Text(
+                    text = "Site Web Dogdate - France : https://github.com/ptita35/Site-Dogdate-France",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            val intent = android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://github.com/ptita35/Site-Dogdate-France")
+                            )
+                            context.startActivity(intent)
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                context,
+                                "Lien GitHub site : https://github.com/ptita35/Site-Dogdate-France",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("github_website_link_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInNew,
+                        contentDescription = "Ouvrir le dépôt GitHub du site Web Dogdate - France",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ouvrir le GitHub du site Web",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.5.sp
                     )
@@ -4708,7 +4752,7 @@ fun MyProfileScreen(
                     )
                     CguSection(
                         title = "7. Contact & Réclamations",
-                        body = "Pour toute question relative aux présentes CGU ou à vos données, contactez notre équipe support par e-mail : Dogdate - Rennes (dogdate@netc.fr) ou Dogdate - France (dogdate-france@netc.fr)."
+                        body = "Pour toute question, choisissez l'adresse adaptée :\n• dogdate@netc.fr : contact général\n• dogdate-assistance@netc.fr : bugs, aide technique et gestion des comptes\n• dogdate-pro@netc.fr : professionnels, partenaires, sponsors et refuges\n• dogdate-rennes@netc.fr : communauté et demandes locales à Rennes\n• dogdate-france@netc.fr : communauté et demandes locales hors Rennes\n• noreply-dogdate@netc.fr : messages système automatiques (validation de compte, mot de passe, changement d'e-mail, activation 2FA) — merci de ne pas y répondre."
                     )
                 }
             },
