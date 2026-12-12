@@ -478,6 +478,16 @@ fun AdminOverviewTabContent(
                         Text("📋 Copier rapport", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                OutlinedButton(
+                    onClick = { onNavigateToTab(AdminTab.SETTINGS) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("admin_overview_settings_button")
+                ) {
+                    Text("⚙️ Paramètres console & API Gmail", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

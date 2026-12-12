@@ -74,7 +74,8 @@ enum class AdminTab(val label: String, val emoji: String) {
     ANNOUNCEMENTS("Diffusion", "📢"),
     SPONSORS("Sponsors", "🏷️"),
     REPORTS("Modération", "🚨"),
-    PARK_CHECKINS("En Balade", "🌳")
+    PARK_CHECKINS("En Balade", "🌳"),
+    SETTINGS("Paramètres", "⚙️")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -243,7 +244,6 @@ fun AdminDashboardDialog(
         }
     }
 
-    var isGmailPanelExpanded by remember { mutableStateOf(false) }
     var isTestingGmail by remember { mutableStateOf(false) }
     var gmailTestStatusMessage by remember { mutableStateOf<String?>(null) }
     var resendingItemId by remember { mutableStateOf<String?>(null) }
@@ -1475,161 +1475,8 @@ fun AdminDashboardDialog(
                             AdminConsoleAnalytics.filterInboxItems(inboxItems, inboxSearchQuery, inboxFilterKey)
                         }
                         val processedCount = remember(inboxItems) { inboxItems.count { it.isProcessed } }
-                        val gmailPanelBg = if (isDark) Color(0xFF0E291A) else Color(0xFFE8F5E9)
-                        val gmailPanelBorder = if (isDark) Color(0xFF22C55E).copy(alpha = 0.55f) else Color(0xFF4CAF50)
-                        val gmailTitleColor = if (isDark) Color(0xFF86EFAC) else Color(0xFF1B5E20)
-                        val gmailSubtitleColor = if (isDark) Color(0xFFD1FAE5) else Color(0xFF374151)
 
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Panneau API Officielle Gmail (OAuth 2.0 Google Identity Services)
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = gmailPanelBg,
-                                border = BorderStroke(1.dp, gmailPanelBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "🔐 API Officielle Gmail (${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT})",
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                color = gmailTitleColor
-                                            )
-                                            Text(
-                                                text = "Expéditeur : ${BackgroundEmailHelper.ADMIN_GMAIL_ACCOUNT} • Système (${BackgroundEmailHelper.DOGDATE_NOREPLY_PURPOSE}) : ${BackgroundEmailHelper.DOGDATE_NOREPLY_EMAIL} → Boîtes : Général (${BackgroundEmailHelper.DOGDATE_GENERAL_EMAIL}), Support (${BackgroundEmailHelper.DOGDATE_TECH_SUPPORT_EMAIL}), Pro (${BackgroundEmailHelper.DOGDATE_PRO_EMAIL}), Dogdate - Rennes (${BackgroundEmailHelper.DOGDATE_RENNES_EMAIL}) & Dogdate - France (${BackgroundEmailHelper.DOGDATE_FRANCE_EMAIL})",
-                                                fontSize = 10.sp,
-                                                color = gmailSubtitleColor
-                                            )
-                                        }
-                                        TextButton(
-                                            onClick = { isGmailPanelExpanded = !isGmailPanelExpanded },
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("toggle_gmail_config_button")
-                                        ) {
-                                            Text(
-                                                text = if (isGmailPanelExpanded) "Masquer" else "Tester / OAuth",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-
-                                    if (isGmailPanelExpanded) {
-                                        OfficialEmailsDirectoryList(
-                                            title = "Répartition des boîtes e-mail DogDate"
-                                        )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    BackgroundEmailHelper.authorizeGmailAccess(context) { _, msg ->
-                                                        gmailTestStatusMessage = msg
-                                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                                    }
-                                                },
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("authorize_gmail_oauth_button"),
-                                                shape = RoundedCornerShape(10.dp)
-                                            ) {
-                                                Text("🔑 Autoriser Gmail", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                            Button(
-                                                onClick = {
-                                                    isTestingGmail = true
-                                                    gmailTestStatusMessage = null
-                                                    BackgroundEmailHelper.testGmailApiDelivery(context) { _, msg ->
-                                                        isTestingGmail = false
-                                                        gmailTestStatusMessage = msg
-                                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                                    }
-                                                },
-                                                enabled = !isTestingGmail,
-                                                colors = ButtonDefaults.buttonColors(containerColor = DogTealSecondary),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("test_gmail_api_button"),
-                                                shape = RoundedCornerShape(10.dp)
-                                            ) {
-                                                if (isTestingGmail) {
-                                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.White)
-                                                } else {
-                                                    Text("Tester Gmail API", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                                }
-                                            }
-                                        }
-                                        if (!gmailTestStatusMessage.isNullOrBlank()) {
-                                            Text(
-                                                text = gmailTestStatusMessage!!,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (gmailTestStatusMessage!!.startsWith("✅") || gmailTestStatusMessage!!.startsWith("🔑")) gmailTitleColor else Color(0xFFEF4444)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Bandeau d'hygiène & purge Support (auto > 7j + purge manuelle)
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isDark) Color(0xFF172030) else Color(0xFFF1F5F9),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "🧹 Auto-purge : les tickets traités > 7 jours sont supprimés automatiquement.",
-                                        fontSize = 10.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (processedCount > 0) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        TextButton(
-                                            onClick = {
-                                                val currentSnapshot = inboxItems
-                                                BackgroundEmailHelper.purgeAllProcessedInboxItems(context, currentSnapshot) { removedCount ->
-                                                    inboxItems = BackgroundEmailHelper.loadInboxItems(context)
-                                                    Toast.makeText(
-                                                        context,
-                                                        "$removedCount message(s) traité(s) supprimé(s) 🗑️",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                                inboxItems = inboxItems.filterNot { it.isProcessed }
-                                            },
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("admin_purge_processed_inbox_button")
-                                        ) {
-                                            Text(
-                                                text = "🗑️ Purger ($processedCount)",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFC62828)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
 
                             // Barre de recherche & filtres Boîte Support
                             OutlinedTextField(
@@ -2613,6 +2460,61 @@ fun AdminDashboardDialog(
                                 }
                             }
                         }
+                    }
+
+                    // ==========================================
+                    // 8. PARAMÈTRES DE LA CONSOLE DE SUPERVISION
+                    // ==========================================
+                    AdminTab.SETTINGS -> {
+                        AdminSettingsTabContent(
+                            adminEmail = adminEmail,
+                            profiles = profiles,
+                            inboxItems = inboxItems,
+                            reports = reports,
+                            liveCheckIns = liveCheckIns,
+                            lostDogAlerts = lostDogAlerts,
+                            sponsorAds = sponsorAds,
+                            isTestingGmail = isTestingGmail,
+                            gmailTestStatusMessage = gmailTestStatusMessage,
+                            onAuthorizeGmail = {
+                                BackgroundEmailHelper.authorizeGmailAccess(context) { _, msg ->
+                                    gmailTestStatusMessage = msg
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            onTestGmailApi = {
+                                isTestingGmail = true
+                                gmailTestStatusMessage = null
+                                BackgroundEmailHelper.testGmailApiDelivery(context) { _, msg ->
+                                    isTestingGmail = false
+                                    gmailTestStatusMessage = msg
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            onPurgeProcessedInbox = {
+                                val currentSnapshot = inboxItems
+                                BackgroundEmailHelper.purgeAllProcessedInboxItems(context, currentSnapshot) { removedCount ->
+                                    inboxItems = BackgroundEmailHelper.loadInboxItems(context)
+                                    Toast.makeText(
+                                        context,
+                                        "$removedCount message(s) traité(s) supprimé(s) 🗑️",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                inboxItems = inboxItems.filterNot { it.isProcessed }
+                            },
+                            onRefreshInbox = {
+                                inboxItems = BackgroundEmailHelper.loadInboxItems(context)
+                                Toast.makeText(context, "Boîte support actualisée", Toast.LENGTH_SHORT).show()
+                            },
+                            onCleanupDemoProfiles = onCleanupDemoProfiles,
+                            onCopySummaryReport = { reportText ->
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Rapport Superviseur DogDate", reportText))
+                                Toast.makeText(context, "Rapport copié dans le presse-papiers 📋", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
                 }
